@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import re
+import shutil
 import uuid
 from pathlib import Path
 
 from brick_instruction_builder.models import Job, save_job
+
+# Filenames like 6590093.pdf or 6590093_BI_1.pdf often encode the set number.
+_SET_FROM_NAME = re.compile(r"^(\d{4,7})(?:[_-]|$|\.)")
 
 
 def _hash_file(path: Path) -> str:
@@ -17,6 +22,14 @@ def _hash_file(path: Path) -> str:
     return h.hexdigest()[:16]
 
 
+def infer_set_number(pdf_path: Path, explicit: str | None) -> str | None:
+    """Prefer an explicit ``--set``, else try the PDF filename stem."""
+    if explicit:
+        return explicit.strip()
+    match = _SET_FROM_NAME.match(pdf_path.stem)
+    return match.group(1) if match else None
+
+
 def run_intake(
     pdf_path: Path,
     *,
@@ -24,6 +37,14 @@ def run_intake(
     jobs_root: Path | None = None,
 ) -> Job:
     """Create a job folder and record basic facts about the PDF.
+
+    Job layout after intake::
+
+        jobs/<id>/
+          job.json
+          source/instructions.pdf   # local copy used by later stages
+          pages/                    # filled by the pages stage
+          steps/                    # filled by layout (StepMiniModel shells)
 
     TODO: If set_number is known, load Rebrickable inventory + element maps.
     TODO: Look up the LDraw Official Model Repository; if a community model
@@ -36,22 +57,33 @@ def run_intake(
     jobs_root = (jobs_root or Path("jobs")).resolve()
     jobs_root.mkdir(parents=True, exist_ok=True)
 
+    resolved_set = infer_set_number(pdf_path, set_number)
     job_id = uuid.uuid4().hex[:10]
     job_dir = jobs_root / job_id
     job = Job(
         job_id=job_id,
         job_dir=job_dir,
         pdf_path=pdf_path,
-        set_number=set_number,
+        set_number=resolved_set,
         pdf_hash=_hash_file(pdf_path),
     )
 
-    if set_number:
+    save_job(job)
+
+    # Keep a stable copy inside the job so later stages do not depend on the
+    # original path staying put (and so Tim can archive one folder per run).
+    dest = job.source_dir / "instructions.pdf"
+    shutil.copy2(pdf_path, dest)
+    job.pdf_path = dest
+
+    if resolved_set:
         # Placeholder — inventory loading is not implemented yet.
         job.omr_note = (
-            f"Set {set_number}: inventory and OMR lookup are not wired yet. "
+            f"Set {resolved_set}: inventory and OMR lookup are not wired yet. "
             "When they are, we will offer an existing community model if one exists."
         )
+        if set_number is None:
+            job.omr_note += f" Set number was inferred from the filename `{pdf_path.name}`."
 
     save_job(job)
     return job

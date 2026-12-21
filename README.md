@@ -84,15 +84,37 @@ Download the official building instructions for your set from [LEGO’s building
 
 Please respect LEGO’s rules about instruction booklets — this tool is meant for **your own local use** of PDFs you are allowed to have.
 
-### 5. Run the pipeline
+### 5. Put your PDF somewhere local
 
-**Easiest path** — run stages in order until it needs you:
+Official booklets are copyrighted. Keep them on your machine. A convenient place in this repo is the gitignored `fixtures/` folder (see `fixtures/README.md`):
+
+```bash
+# example: Tim's first test set
+cp /path/to/6590093.pdf fixtures/6590093.pdf
+```
+
+### 6. Run the early pipeline (intake + pages)
+
+For the first real booklet, stop after page pictures and a short report:
+
+```bash
+bib run fixtures/6590093.pdf --set 6590093 --through pages
+```
+
+If the filename starts with the set number (like `6590093.pdf`), you can omit `--set` and intake will infer it.
+
+You should get a `jobs/<job-folder>/` with:
+
+- `source/instructions.pdf` — a copy of the booklet for this job
+- `pages/001.png` … — one picture per PDF page
+- `pages/text/` — text snippets when the PDF has a text layer
+- `report.md` — early-stage report (set id, page count, paths)
+
+**Full stub pipeline** (still stops for human review; layout/ID/place are stubs):
 
 ```bash
 bib run path/to/instructions.pdf --set 12345
 ```
-
-Replace `path/to/instructions.pdf` with the real file path, and `12345` with your set number (or leave `--set` off if you do not know it).
 
 **Or run one stage at a time** (same order a builder would):
 
@@ -109,12 +131,13 @@ bib check jobs/<job-folder>
 
 The `intake` command prints the exact `jobs/...` folder name to use.
 
-### 6. Open the result
+### 7. Open the result
 
-- `jobs/<job-folder>/model.mpd` — open in LeoCAD
-- `jobs/<job-folder>/report.md` — plain list of what was omitted or still needs you
+- `jobs/<job-folder>/report.md` — what happened so far (after `--through pages`, this is the early report)
 - `jobs/<job-folder>/pages/` — pictures of each PDF page
-- `jobs/<job-folder>/steps/` — one mini-model shell per booklet step
+- `jobs/<job-folder>/source/` — booklet copy used for the job
+- `jobs/<job-folder>/model.mpd` — after `bib write`; open in LeoCAD
+- `jobs/<job-folder>/steps/` — one mini-model shell per booklet step (after `bib layout`)
 
 Until vision and placement are implemented, the model file will mainly show the **step structure**, not a finished brick-perfect build. That is expected for this scaffold.
 
@@ -134,6 +157,7 @@ Until vision and placement are implemented, the model file will mainly show the 
 | `bib write JOB` | Write `model.mpd` + `report.md` |
 | `bib check JOB` | Quick sanity status |
 | `bib run PDF [--set N]` | Run the sequence above until review |
+| `bib run PDF --through pages` | Intake + page images + early report only |
 
 Help for any command:
 
@@ -167,6 +191,7 @@ src/brick_instruction_builder/
   models.py              # Job, StepMiniModel, callouts, placements
   pipeline/              # one module per stage (stubs where noted)
   ldraw/                 # writes .mpd from step mini-models
+fixtures/                # local PDFs for Tim (*.pdf gitignored)
 jobs/                    # your local runs land here (not committed)
 tests/                   # small smoke tests
 ```

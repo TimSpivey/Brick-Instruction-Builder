@@ -41,9 +41,11 @@ def cmd_intake(args: argparse.Namespace) -> int:
     )
     print("Started a new job.")
     print(f"  Job folder: {job.job_dir}")
-    print(f"  PDF:        {job.pdf_path}")
+    print(f"  PDF copy:   {job.pdf_path}")
     if job.set_number:
         print(f"  Set number: {job.set_number}")
+    else:
+        print("  Set number: (not given — pass --set if you know it)")
     if job.omr_note:
         print(f"  Note:       {job.omr_note}")
     print()
@@ -56,6 +58,7 @@ def cmd_pages(args: argparse.Namespace) -> int:
     job = run_pages(_job_path(args.job), scale=args.scale)
     print(f"Saved {job.page_count} page picture(s) in:")
     print(f"  {job.pages_dir}")
+    print(f"Early report: {job.report_path}")
     print()
     print("Next: find booklet steps on those pages:")
     print(f"  bib layout {job.job_dir}")
@@ -158,9 +161,13 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    """Run stages in order until the first hard stop (usually human review)."""
+    """Run stages in order until ``--through`` or the first hard stop."""
+    through = getattr(args, "through", "write") or "write"
     print(f"Brick Instruction Builder {__version__}")
-    print("Running the pipeline the way a person builds: one step at a time.")
+    if through == "pages":
+        print("Early path: intake → page pictures + short report.")
+    else:
+        print("Running the pipeline the way a person builds: one step at a time.")
     print()
 
     job = run_intake(
@@ -168,10 +175,23 @@ def cmd_run(args: argparse.Namespace) -> int:
         set_number=args.set,
         jobs_root=Path(args.jobs_root) if args.jobs_root else None,
     )
-    print(f"1/7 Intake  → {job.job_dir}")
+    set_label = job.set_number or "(none)"
+    print(f"1/7 Intake  → {job.job_dir}  (set {set_label})")
 
-    job = run_pages(job.job_dir)
+    job = run_pages(job.job_dir, scale=getattr(args, "scale", 2.0))
     print(f"2/7 Pages   → {job.page_count} page picture(s)")
+    print(f"         Report → {job.report_path}")
+
+    if through == "pages":
+        print()
+        print("Stopped after pages (as requested with --through pages).")
+        print(f"Job folder: {job.job_dir}")
+        print(f"Pages:      {job.pages_dir}")
+        print(f"Report:     {job.report_path}")
+        print()
+        print("StepMiniModel layout is next when you are ready:")
+        print(f"  bib layout {job.job_dir}")
+        return 0
 
     job = run_layout(job.job_dir)
     print(f"3/7 Layout  → {len(job.steps)} step mini-model(s)")
@@ -269,6 +289,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("pdf", help="Path to the instruction PDF.")
     p.add_argument("--set", dest="set", default=None, help="LEGO set number, if you know it.")
     p.add_argument("--jobs-root", default="jobs", help="Folder where jobs are stored.")
+    p.add_argument(
+        "--through",
+        choices=("pages", "write"),
+        default="write",
+        help=(
+            "Stop after this stage. Use 'pages' for intake + page images + "
+            "early report only (recommended for the first real PDF test)."
+        ),
+    )
+    p.add_argument(
+        "--scale",
+        type=float,
+        default=2.0,
+        help="Page render scale when running pages (default 2.0).",
+    )
     p.set_defaults(func=cmd_run)
 
     return parser

@@ -149,8 +149,16 @@ class Job:
     omr_note: str = ""
 
     @property
+    def source_dir(self) -> Path:
+        return self.job_dir / "source"
+
+    @property
     def pages_dir(self) -> Path:
         return self.job_dir / "pages"
+
+    @property
+    def pages_text_dir(self) -> Path:
+        return self.pages_dir / "text"
 
     @property
     def steps_dir(self) -> Path:
@@ -185,6 +193,7 @@ def _to_jsonable(obj: Any) -> Any:
 
 def save_job(job: Job) -> None:
     job.job_dir.mkdir(parents=True, exist_ok=True)
+    job.source_dir.mkdir(exist_ok=True)
     job.pages_dir.mkdir(exist_ok=True)
     job.steps_dir.mkdir(exist_ok=True)
     payload = _to_jsonable(job)
