@@ -4,29 +4,34 @@ Put instruction PDFs you are allowed to use **here** for local runs. Full offici
 
 ## Suggested file for the first real test
 
-Tim’s test booklet is set **6590093**. Copy it into this folder as:
+Tim’s test booklet is **LEGO City 60304** Road Plates. The downloaded instruction PDF is often named `6590093.pdf` (that number is the instruction document id, **not** the set number on the cover). Copy it here as:
 
 ```text
 fixtures/6590093.pdf
 ```
 
-(About 9 MB / ~40 pages.) If you already have it in the Project uploads area, copy from there into this folder before running `bib`.
+(About 9 MB / ~40 pages.)
 
-## Run intake + page render only
+## Run through step detection
 
 From the project root, after `python -m pip install -e .`:
 
 ```bash
-bib run fixtures/6590093.pdf --set 6590093 --through pages
+bib run fixtures/6590093.pdf --set 60304 --through layout
 ```
 
-If you omit `--set`, intake will try to read the set number from the filename (`6590093.pdf` → `6590093`).
+Pass `--set 60304` so the job records the set on the cover. If you omit `--set`, intake may infer `6590093` from the filename.
 
 You should get a job folder under `jobs/` with:
 
 - `source/instructions.pdf` — a copy of the booklet used for this job
 - `pages/001.png` … — one picture per PDF page
-- `pages/text/` — extracted text snippets when the PDF has a text layer
-- `report.md` — a short early-stage report (page count, set id, paths)
+- `steps/index.html` — open in a browser to flip through “what the app thinks is a step”
+- `steps/step_001/` … — `crop.png`, `overlay.png`, `meta.json` per step
+- `steps/layout_report.md` — counts, multi-step pages, cover/parts-list notes
 
-Later stages (`layout`, identify, place, …) are still stubs; use `--through pages` until those are wired.
+## Pages only (no step detection)
+
+```bash
+bib run fixtures/6590093.pdf --set 60304 --through pages
+```
