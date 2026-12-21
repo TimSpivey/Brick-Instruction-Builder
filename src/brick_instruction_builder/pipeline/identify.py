@@ -28,10 +28,13 @@ def run_identify(job_dir: Path) -> Job:
           for the MVP and list them as omitted.
     """
     job = load_job(job_dir)
-    if not job.steps:
+    # Zero steps is a valid layout outcome (blank PDF, cover-only, failed heuristic).
+    # Only insist on layout having been considered when pages exist but layout never ran:
+    # callers should run layout first; empty steps after layout are fine.
+    if job.page_count == 0:
         raise SystemExit(
-            "No steps yet. Run the layout stage first:\n"
-            f"  bib layout {job.job_dir}"
+            "No pages yet. Run the pages stage first:\n"
+            f"  bib pages {job.job_dir}"
         )
 
     for step in job.steps:

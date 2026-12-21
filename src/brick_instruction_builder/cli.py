@@ -67,12 +67,14 @@ def cmd_pages(args: argparse.Namespace) -> int:
 
 def cmd_layout(args: argparse.Namespace) -> int:
     job = run_layout(_job_path(args.job))
-    print(f"Created {len(job.steps)} step mini-model shell(s).")
+    print(f"Detected {len(job.steps)} step(s) and created mini-model shells.")
     print("Each booklet step is its own mini-model (not one flat parts dump).")
-    print(f"  Details: {job.steps_dir}")
+    print(f"  Step folders: {job.steps_dir}")
+    print(f"  Flip through:  {job.steps_dir / 'index.html'}")
+    print(f"  Report:        {job.steps_dir / 'layout_report.md'}")
     print()
-    print("Honest status: layout detection is still a stub.")
-    print("Placeholder steps exist so you can walk the rest of the pipeline.")
+    print("Method: tall step numbers from the PDF text (City-style heuristic).")
+    print("Not ML — check the overlays if a page looks wrong.")
     print()
     print("Next: shortlist parts for each callout:")
     print(f"  bib identify {job.job_dir}")
@@ -166,6 +168,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"Brick Instruction Builder {__version__}")
     if through == "pages":
         print("Early path: intake → page pictures + short report.")
+    elif through == "layout":
+        print("Layout path: intake → page pictures → step detection + review folder.")
     else:
         print("Running the pipeline the way a person builds: one step at a time.")
     print()
@@ -189,12 +193,30 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"Pages:      {job.pages_dir}")
         print(f"Report:     {job.report_path}")
         print()
-        print("StepMiniModel layout is next when you are ready:")
+        print("Step detection is next when you are ready:")
         print(f"  bib layout {job.job_dir}")
         return 0
 
     job = run_layout(job.job_dir)
     print(f"3/7 Layout  → {len(job.steps)} step mini-model(s)")
+    print(f"         Review → {job.steps_dir / 'index.html'}")
+
+    if through == "layout":
+        print()
+        print("Stopped after layout (as requested with --through layout).")
+        print(f"Job folder: {job.job_dir}")
+        print(f"Steps:      {job.steps_dir}")
+        print(f"Open:       {job.steps_dir / 'index.html'}")
+        print(f"Report:     {job.steps_dir / 'layout_report.md'}")
+        return 0
+
+    if not job.steps:
+        print()
+        print("No steps were detected, so identify/place have nothing to do.")
+        print(f"Check the layout report: {job.steps_dir / 'layout_report.md'}")
+        job = run_write(job.job_dir)
+        print(f"Wrote empty step structure → {job.model_path.name}")
+        return 0
 
     job = run_identify(job.job_dir)
     print("4/7 Identify → shortlists (stub; review likely required)")
@@ -291,11 +313,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--jobs-root", default="jobs", help="Folder where jobs are stored.")
     p.add_argument(
         "--through",
-        choices=("pages", "write"),
+        choices=("pages", "layout", "write"),
         default="write",
         help=(
-            "Stop after this stage. Use 'pages' for intake + page images + "
-            "early report only (recommended for the first real PDF test)."
+            "Stop after this stage. Use 'pages' for intake + page images only; "
+            "'layout' adds step detection + an HTML/step-folder review "
+            "(recommended for checking what the app thinks is a step)."
         ),
     )
     p.add_argument(

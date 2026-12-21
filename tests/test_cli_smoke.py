@@ -63,10 +63,12 @@ def test_run_pipeline_stops_for_review(tmp_path: Path, sample_pdf: Path) -> None
     assert (job_dir / "pages" / "001.png").is_file()
     assert (job_dir / "model.mpd").is_file()
     assert (job_dir / "report.md").is_file()
+    assert (job_dir / "steps" / "index.html").is_file()
 
+    # Blank PDF has no tall step digits — layout must not invent placeholders.
     model = (job_dir / "model.mpd").read_text(encoding="utf-8")
-    assert "0 FILE step_001.ldr" in model
+    assert "0 FILE step_001.ldr" not in model
+    assert "0 TODO: no steps detected yet" in model or "no steps" in model.lower()
 
-    # review lists the uncertain placeholder step
     assert main(["review", str(job_dir)]) == 0
     assert main(["check", str(job_dir)]) == 0

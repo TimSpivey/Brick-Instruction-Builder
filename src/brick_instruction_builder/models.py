@@ -109,6 +109,9 @@ class StepMiniModel:
     added_parts: list[PlacedPart] = field(default_factory=list)
     # Optional LDraw submodel name for this step (e.g. "step_003.ldr")
     submodel_name: str = ""
+    # Number printed in the booklet (City books often restart 1..N per bag).
+    # ``step_number`` is our global order in the job; this is what Tim sees on paper.
+    printed_number: int | None = None
     # Parent / previous step this builds on (main sequence or a sub-build)
     builds_on_step: int | None = None
     is_sub_build: bool = False
@@ -245,6 +248,7 @@ def _step_from_dict(data: dict[str, Any]) -> StepMiniModel:
         conf = p.pop("confidence", "unknown")
         added.append(PlacedPart(**p, confidence=Confidence(conf)))
     main = BoundingBox(**data["main_picture"]) if data.get("main_picture") else None
+    printed = data.get("printed_number")
     return StepMiniModel(
         step_number=int(data["step_number"]),
         page=int(data["page"]),
@@ -253,6 +257,7 @@ def _step_from_dict(data: dict[str, Any]) -> StepMiniModel:
         callouts=callouts,
         added_parts=added,
         submodel_name=data.get("submodel_name", ""),
+        printed_number=int(printed) if printed is not None else None,
         builds_on_step=data.get("builds_on_step"),
         is_sub_build=bool(data.get("is_sub_build", False)),
         needs_review=bool(data.get("needs_review", False)),
