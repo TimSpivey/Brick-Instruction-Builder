@@ -12,7 +12,6 @@ build/
 .venv/
 venv/
 .env
-*.egg-info/
 
 # Job working folders (page images, crops, drafts)
 jobs/*/
