@@ -182,6 +182,51 @@ def test_parts_list_harvest_keeps_the_drawing_not_the_quantity() -> None:
     assert reds > 40
 
 
+def test_parts_list_harvest_prefers_the_drawing_over_a_leftover_quantity() -> None:
+    from brick_instruction_builder.pipeline.identify import extract_parts_list_refs
+    from brick_instruction_builder.pipeline.pdftext import PageText, TextRun
+
+    # PDF y grows upward. Each drawing sits a little right of its number, and
+    # the quantity mark from the row above sits on the column center.
+    height = 520
+    image = Image.new("RGB", (180, height), (227, 227, 227))
+    draw = ImageDraw.Draw(image)
+    numbers = []
+    quantities = []
+    for index in range(8):
+        pdf_top = 470 - index * 56
+        image_top = height - pdf_top - 36
+        draw.rectangle([78, image_top, 112, image_top + 28], fill=(32, 32, 32))
+        numbers.append(TextRun(f"61274{index:02d}", 52, pdf_top - 8, 88, pdf_top, followed_by_x=False))
+        quantities.append(TextRun("1", 64, pdf_top + 2, 74, pdf_top + 10, followed_by_x=True))
+        numbers.append(quantities[-1])
+    page = PageText(page=1, width=180, height=height, numbers=numbers, quantities=quantities, raw="")
+    refs = extract_parts_list_refs([page], page_images={1: image}, scale=1.0, inventory=[])
+    assert len(refs) == 8
+    last = next(ref for ref in refs if ref.element_id == "6127407")
+    assert last.crop.size[0] >= 28
+    assert last.crop.size[1] >= 22
+    pixels = list(last.crop.getdata())
+    dark = sum(1 for red, green, blue in pixels if red < 60 and green < 60 and blue < 60)
+    assert dark > 40
+
+
+def test_parts_list_harvest_keeps_a_white_drawing_on_a_light_gray_page() -> None:
+    from brick_instruction_builder.pipeline.identify import extract_parts_list_refs
+
+    # Light gray wash sits close to a white fill. A wide background tolerance
+    # would keep only the dark speck and drop the drawing.
+    image, page = _inventory_page(background=(227, 227, 227), part=(242, 242, 242))
+    refs = extract_parts_list_refs([page], page_images={1: image}, scale=1.0, inventory=[])
+    assert len(refs) == 8
+    white = next(ref for ref in refs if ref.element_id == "6317588")
+    assert white.crop.size[0] >= 40
+    assert white.crop.size[1] >= 30
+    pixels = list(white.crop.getdata())
+    whites = sum(1 for red, green, blue in pixels if red >= 235 and green >= 235 and blue >= 235)
+    assert whites > 40
+
+
 def test_parts_list_harvest_reads_a_gray_page() -> None:
     from brick_instruction_builder.pipeline.identify import extract_parts_list_refs
 
@@ -195,6 +240,58 @@ def test_parts_list_harvest_reads_a_gray_page() -> None:
     whites = sum(1 for r, g, b in pixels if r > 230 and g > 230 and b > 230)
     assert whites > 40
     assert embed_image(white.crop).shape[0] > 10
+
+
+def test_parts_list_harvest_ignores_a_white_margin_beside_a_gray_panel() -> None:
+    from brick_instruction_builder.pipeline.identify import extract_parts_list_refs
+    from brick_instruction_builder.pipeline.pdftext import PageText, TextRun
+
+    image, page = _inventory_page(background=(137, 144, 147), part=(40, 40, 40))
+    wide = Image.new("RGB", (360, 320), (255, 255, 255))
+    wide.paste(image, (80, 0))
+    shifted_numbers = [
+        TextRun(run.text, run.left + 80, run.bottom, run.right + 80, run.top, run.followed_by_x)
+        for run in page.numbers
+    ]
+    shifted_quantities = [
+        TextRun(run.text, run.left + 80, run.bottom, run.right + 80, run.top, run.followed_by_x)
+        for run in page.quantities
+    ]
+    shifted = PageText(
+        page=1,
+        width=360,
+        height=320,
+        numbers=shifted_numbers,
+        quantities=shifted_quantities,
+        raw="",
+    )
+    refs = extract_parts_list_refs([shifted], page_images={1: wide}, scale=1.0, inventory=[])
+    assert len(refs) == 8
+    plate = next(ref for ref in refs if ref.element_id == "6317588")
+    pixels = list(plate.crop.getdata())
+    dark = sum(1 for red, green, blue in pixels if red < 80 and green < 80 and blue < 80)
+    white = sum(1 for red, green, blue in pixels if red > 245 and green > 245 and blue > 245)
+    assert dark > 40
+    assert white < dark
+
+
+def test_parts_list_harvest_ignores_a_panel_beside_the_last_column() -> None:
+    from brick_instruction_builder.pipeline.identify import extract_parts_list_refs
+
+    image, page = _inventory_page(background=(227, 227, 227), part=(180, 40, 40))
+    wide = Image.new("RGB", (460, 320), (227, 227, 227))
+    wide.paste(image, (0, 0))
+    ImageDraw.Draw(wide).rectangle([320, 20, 440, 280], fill=(20, 70, 140))
+    page.width = 460
+    refs = extract_parts_list_refs([page], page_images={1: wide}, scale=1.0, inventory=[])
+    assert len(refs) == 8
+    last = next(ref for ref in refs if ref.element_id == "6265742")
+    assert last.crop.size[0] < 90
+    pixels = list(last.crop.getdata())
+    panel = sum(1 for pixel in pixels if pixel == (20, 70, 140))
+    part = sum(1 for pixel in pixels if pixel == (40, 90, 180))
+    assert panel == 0
+    assert part > 40
 
 
 def test_matcher_keeps_a_second_picture_of_the_same_element() -> None:

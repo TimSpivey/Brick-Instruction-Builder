@@ -270,8 +270,14 @@ def extract_parts_list_refs(
             continue
         rgb = rgb.convert("RGB")
         background = _page_background(rgb)
+        margin = _paper_margin_mask(rgb, background)
         placed: list[dict] = []
+        seen_labels: set[tuple[str, int, int]] = set()
         for element in long_ids:
+            label_key = (element.text, int(round(element.cx)), int(round(element.top)))
+            if label_key in seen_labels:
+                continue
+            seen_labels.add(label_key)
             qty = _quantity_above(element, page.quantities)
             e_left, e_top, e_right, e_bottom = pdf_box_to_image(
                 left=element.left,
@@ -312,12 +318,7 @@ def extract_parts_list_refs(
             cx = item["cx"]
             crop_bottom = item["crop_bottom"]
             col_i = min(range(len(columns)), key=lambda i: abs(columns[i] - cx))
-            crop_left = 6 if col_i == 0 else int((columns[col_i - 1] + columns[col_i]) / 2)
-            crop_right = (
-                rgb.width - 6
-                if col_i == len(columns) - 1
-                else int((columns[col_i] + columns[col_i + 1]) / 2)
-            )
+            crop_left, crop_right = _column_crop_bounds(columns, col_i, rgb.width)
             same_col = [
                 other
                 for other in placed
@@ -331,6 +332,7 @@ def extract_parts_list_refs(
             if crop_bottom - crop_top < 8 or crop_right - crop_left < 8:
                 continue
             cell_area = max(1, (crop_right - crop_left) * (crop_bottom - crop_top))
+            search_left, search_right = _column_search_limits(columns, col_i, rgb.width)
             crop_left, crop_top, crop_right, crop_bottom = _expand_picture_cell(
                 rgb,
                 crop_left,
@@ -339,6 +341,9 @@ def extract_parts_list_refs(
                 crop_bottom,
                 background=background,
                 min_top=crop_top,
+                max_left=search_left,
+                max_right=search_right,
+                margin=margin,
             )
             tight = _component_near_label(
                 rgb,
@@ -348,6 +353,7 @@ def extract_parts_list_refs(
                 bottom=crop_bottom,
                 cx=columns[col_i],
                 background=background,
+                margin=margin,
             )
             if tight is None:
                 fallback = foreground_bbox(
@@ -370,6 +376,9 @@ def extract_parts_list_refs(
             crop_right = min(rgb.width, tight[2] + pad)
             crop_bottom = min(rgb.height, tight[3] + pad)
             crop = rgb.crop((crop_left, crop_top, crop_right, crop_bottom))
+            # A contest banner or customer-service panel is not a parts-list drawing.
+            if crop.size[0] > rgb.width * 0.45 or crop.size[1] > rgb.height * 0.45:
+                continue
             quantity = int(qty.text) if qty is not None else 1
             refs.append(
                 PartsListRef(
@@ -402,11 +411,34 @@ def _page_background(image: Image.Image) -> tuple[int, int, int]:
     return (red, green, blue)
 
 
-def _near_background(pixel: tuple[int, int, int], background: tuple[int, int, int], *, tol: int = 18) -> bool:
+def _background_tolerance(background: tuple[int, int, int]) -> int:
+    """How far a pixel may sit from the page wash and still count as background.
+
+    A light gray parts-list page can print a white drawing only a little
+    brighter than the wash. The usual gray-page tolerance then treats that
+    white fill as background and keeps only dark specks.
+    """
+    red, green, blue = background
+    if (
+        not _city_page_background(background)
+        and min(red, green, blue) >= 200
+        and max(red, green, blue) - min(red, green, blue) <= 12
+    ):
+        return 8
+    return 18
+
+
+def _near_background(
+    pixel: tuple[int, int, int],
+    background: tuple[int, int, int],
+    *,
+    tol: int | None = None,
+) -> bool:
+    limit = _background_tolerance(background) if tol is None else tol
     return (
-        abs(pixel[0] - background[0]) <= tol
-        and abs(pixel[1] - background[1]) <= tol
-        and abs(pixel[2] - background[2]) <= tol
+        abs(pixel[0] - background[0]) <= limit
+        and abs(pixel[1] - background[1]) <= limit
+        and abs(pixel[2] - background[2]) <= limit
     )
 
 
@@ -429,6 +461,54 @@ def _is_page_ink(pixel: tuple[int, int, int], background: tuple[int, int, int]) 
     return True
 
 
+def _paper_margin_mask(image: Image.Image, background: tuple[int, int, int]) -> bytearray:
+    """Mark white paper that touches the page edge.
+
+    Some inventory pages sit on a gray panel with a white margin. That white
+    is not the page wash, and it is not a part. White pieces inside the panel
+    stay unmarked because they do not touch the edge.
+    """
+    from collections import deque
+
+    rgb = image.convert("RGB")
+    pix = rgb.load()
+    width, height = rgb.size
+    mask = bytearray(width * height)
+
+    def paper(x: int, y: int) -> bool:
+        pixel = pix[x, y]
+        if _near_background(pixel, background):
+            return False
+        return pixel[0] >= 245 and pixel[1] >= 245 and pixel[2] >= 245
+
+    queue: deque[tuple[int, int]] = deque()
+
+    def seed(x: int, y: int) -> None:
+        index = y * width + x
+        if mask[index] or not paper(x, y):
+            return
+        mask[index] = 1
+        queue.append((x, y))
+
+    for x in range(width):
+        seed(x, 0)
+        seed(x, height - 1)
+    for y in range(height):
+        seed(0, y)
+        seed(width - 1, y)
+    while queue:
+        x, y = queue.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if nx < 0 or ny < 0 or nx >= width or ny >= height:
+                continue
+            index = ny * width + nx
+            if mask[index] or not paper(nx, ny):
+                continue
+            mask[index] = 1
+            queue.append((nx, ny))
+    return mask
+
+
 def _component_near_label(
     image: Image.Image,
     *,
@@ -438,6 +518,7 @@ def _component_near_label(
     bottom: int,
     cx: float,
     background: tuple[int, int, int] | None = None,
+    margin: bytearray | None = None,
 ) -> tuple[int, int, int, int] | None:
     """Keep the drawing that sits above this label, not a neighbor that spilled in."""
     from collections import deque
@@ -449,6 +530,8 @@ def _component_near_label(
 
     def fg(x: int, y: int) -> bool:
         if x < left or y < top or x >= right or y >= bottom or x < 0 or y < 0 or x >= w or y >= h:
+            return False
+        if margin is not None and margin[y * w + x]:
             return False
         return _is_page_ink(pix[x, y], bg)
 
@@ -485,14 +568,75 @@ def _component_near_label(
     lower_cut = top + 0.35 * max(1, bottom - top)
     lower = [blob for blob in blobs if blob[3] >= lower_cut]
     pool = lower or blobs
-    best = max(
+    tall = [blob for blob in pool if blob[3] - blob[1] >= 12]
+    if tall and any(blob[3] - blob[1] <= 6 for blob in pool):
+        pool = [blob for blob in pool if blob[3] - blob[1] > 6]
+    # A neighbor plate or a customer-service circle can be larger than this
+    # drawing, and a small part such as minifig legs can be smaller. Take the
+    # blob nearest this label. Area only breaks a tie.
+    best = min(
         pool,
         key=lambda blob: (
-            blob[4],
-            -abs(((blob[0] + blob[2]) / 2.0) - cx),
+            abs(((blob[0] + blob[2]) / 2.0) - cx),
+            -blob[4],
         ),
     )
+    # A leftover quantity mark can sit on the column center and still be
+    # much smaller than the drawing just below it.
+    best_h = best[3] - best[1]
+    if best[4] < 160 or best_h < 14:
+        lower_drawings = [
+            blob
+            for blob in pool
+            if blob[3] > best[3] + 4 and blob[4] >= max(160, best[4] * 3)
+        ]
+        if lower_drawings:
+            best = max(lower_drawings, key=lambda blob: (blob[3], blob[4]))
     return best[0], best[1], best[2], best[3]
+
+
+def _column_crop_bounds(columns: list[float], col_i: int, width: int) -> tuple[int, int]:
+    """Left/right of one inventory column.
+
+    The outer edge stays near the column when the page continues past the
+    parts list, for example a contest panel beside the last inventory column.
+    """
+    if not columns:
+        return 6, max(7, width - 6)
+    if len(columns) == 1:
+        return 6, max(7, width - 6)
+    gaps = [columns[i + 1] - columns[i] for i in range(len(columns) - 1)]
+    pitch = sorted(gaps)[len(gaps) // 2]
+    half = max(24.0, pitch / 2.0)
+    if col_i <= 0:
+        left = max(6, int(columns[0] - half))
+    else:
+        left = int((columns[col_i - 1] + columns[col_i]) / 2)
+    if col_i >= len(columns) - 1:
+        right = min(width - 6, int(columns[-1] + half))
+    else:
+        right = int((columns[col_i] + columns[col_i + 1]) / 2)
+    if right <= left:
+        right = min(width, left + 8)
+    return left, right
+
+
+def _column_search_limits(columns: list[float], col_i: int, width: int) -> tuple[int, int]:
+    """How far a drawing may grow before it reaches the next column."""
+    if len(columns) <= 1:
+        return 2, max(3, width - 2)
+    if col_i <= 0:
+        left = 2
+    else:
+        left = max(2, int(columns[col_i - 1]))
+    if col_i >= len(columns) - 1:
+        _bound_left, bound_right = _column_crop_bounds(columns, col_i, width)
+        right = min(width - 2, bound_right)
+    else:
+        right = min(width - 2, int(columns[col_i + 1]))
+    if right <= left:
+        right = min(width - 2, left + 8)
+    return left, right
 
 
 def _column_centers(xs: list[float], *, gap: float = 70.0) -> list[float]:
@@ -517,22 +661,29 @@ def _expand_picture_cell(
     *,
     background: tuple[int, int, int] | None = None,
     min_top: int | None = None,
+    max_left: int | None = None,
+    max_right: int | None = None,
+    margin: bytearray | None = None,
 ) -> tuple[int, int, int, int]:
     """Grow a label cell if the drawing is wider than the printed number."""
     rgb = image.convert("RGB")
     pix = rgb.load()
     bg = background or _page_background(rgb)
     floor = 2 if min_top is None else max(2, min_top)
+    left_limit = 2 if max_left is None else max(2, max_left)
+    right_limit = rgb.width - 2 if max_right is None else min(rgb.width - 2, max_right)
 
-    def is_ink(pixel: tuple[int, int, int]) -> bool:
-        return _is_page_ink(pixel, bg)
+    def is_ink(x: int, y: int) -> bool:
+        if margin is not None and margin[y * rgb.width + x]:
+            return False
+        return _is_page_ink(pix[x, y], bg)
 
     def fg_col(x: int) -> bool:
         if x < 0 or x >= rgb.width:
             return False
         hits = 0
         for y in range(max(0, top), min(rgb.height, bottom), 2):
-            if is_ink(pix[x, y]):
+            if is_ink(x, y):
                 hits += 1
                 if hits >= 2:
                     return True
@@ -543,7 +694,7 @@ def _expand_picture_cell(
             return False
         hits = 0
         for x in range(max(0, left), min(rgb.width, right), 2):
-            if is_ink(pix[x, y]):
+            if is_ink(x, y):
                 hits += 1
                 if hits >= 2:
                     return True
@@ -551,11 +702,11 @@ def _expand_picture_cell(
 
     # Only expand when the drawing is cut by the cell edge.
     guard = 0
-    while left > 2 and fg_col(left) and fg_col(left - 1) and guard < 80:
+    while left > left_limit and fg_col(left) and fg_col(left - 1) and guard < 80:
         left -= 2
         guard += 1
     guard = 0
-    while right < rgb.width - 2 and fg_col(right - 1) and fg_col(right) and guard < 80:
+    while right < right_limit and fg_col(right - 1) and fg_col(right) and guard < 80:
         right += 2
         guard += 1
     guard = 0
