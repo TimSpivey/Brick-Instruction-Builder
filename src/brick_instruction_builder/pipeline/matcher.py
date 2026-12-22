@@ -230,4 +230,17 @@ def _foreground_mask(arr: np.ndarray) -> np.ndarray:
     white = (red >= 245) & (green >= 245) & (blue >= 245)
     pale = (red >= 165) & (green >= 200) & (blue >= 220) & (blue > red + 15) & (green > red)
     callout = (blue > red + 20) & (green > red + 10) & (red > 150) & (blue > 200)
-    return ~(white | pale | callout)
+    background = white | pale | callout
+    # Some parts-list pages use a flat gray wash. White pieces stay visible there.
+    if arr.shape[0] >= 2 and arr.shape[1] >= 2:
+        border = np.concatenate(
+            [arr[0], arr[-1], arr[:, 0], arr[:, -1]],
+            axis=0,
+        ).astype(np.int16)
+        bg = np.median(border, axis=0)
+        border_delta = np.max(np.abs(border - bg), axis=1)
+        city_blue = float(bg[2]) >= 235 and float(bg[1]) >= 220 and float(bg[2]) > float(bg[0]) + 15
+        if float(np.median(border_delta)) <= 12 and not city_blue:
+            near = np.max(np.abs(arr.astype(np.int16) - bg), axis=2) <= 18
+            return ~near
+    return ~background

@@ -123,6 +123,80 @@ def test_harvest_labels_write_element_numbers(tmp_path: Path) -> None:
     assert (tmp_path / "0002_6265742.png").is_file()
 
 
+def _inventory_page(*, background: tuple[int, int, int], part: tuple[int, int, int]) -> tuple[Image.Image, object]:
+    from brick_instruction_builder.pipeline.pdftext import PageText, TextRun
+
+    image = Image.new("RGB", (280, 320), background)
+    draw = ImageDraw.Draw(image)
+    # Two columns. Image y grows downward; each drawing sits above its number.
+    draw.rectangle([24, 28, 72, 66], fill=part)
+    draw.rectangle([164, 28, 220, 66], fill=(40, 90, 180))
+    draw.rectangle([24, 88, 72, 126], fill=(30, 140, 60))
+    draw.rectangle([164, 88, 220, 126], fill=(180, 40, 40))
+    draw.rectangle([24, 148, 72, 186], fill=(200, 160, 40))
+    draw.rectangle([164, 148, 220, 186], fill=(90, 50, 140))
+    draw.rectangle([24, 208, 72, 246], fill=(20, 20, 20))
+    draw.rectangle([164, 208, 220, 246], fill=(240, 120, 40))
+    numbers = []
+    quantities = []
+    labels = [
+        (20, 250, "6317588", "1"),
+        (160, 250, "6265742", "2"),
+        (20, 190, "4243821", "5"),
+        (160, 190, "4560184", "4"),
+        (20, 130, "4211052", "6"),
+        (160, 130, "6329595", "1"),
+        (20, 70, "6170708", "4"),
+        (160, 70, "6334233", "2"),
+    ]
+    for x, top, element_id, qty in labels:
+        numbers.append(
+            TextRun(element_id, x, top - 8, x + 36, top, followed_by_x=False)
+        )
+        quantities.append(
+            TextRun(qty, x, top + 2, x + 10, top + 10, followed_by_x=True)
+        )
+        numbers.append(quantities[-1])
+    page = PageText(
+        page=1,
+        width=280,
+        height=320,
+        numbers=numbers,
+        quantities=quantities,
+        raw="",
+    )
+    return image, page
+
+
+def test_parts_list_harvest_keeps_the_drawing_not_the_quantity() -> None:
+    from brick_instruction_builder.pipeline.identify import extract_parts_list_refs
+
+    image, page = _inventory_page(background=(178, 215, 243), part=(220, 30, 30))
+    refs = extract_parts_list_refs([page], page_images={1: image}, scale=1.0, inventory=[])
+    assert len(refs) == 8
+    sign = next(ref for ref in refs if ref.element_id == "6317588")
+    assert sign.crop.size[0] >= 30
+    assert sign.crop.size[1] >= 30
+    pixels = list(sign.crop.getdata())
+    reds = sum(1 for r, g, b in pixels if r > 180 and g < 80 and b < 80)
+    assert reds > 40
+
+
+def test_parts_list_harvest_reads_a_gray_page() -> None:
+    from brick_instruction_builder.pipeline.identify import extract_parts_list_refs
+
+    image, page = _inventory_page(background=(137, 144, 147), part=(245, 245, 245))
+    refs = extract_parts_list_refs([page], page_images={1: image}, scale=1.0, inventory=[])
+    assert len(refs) == 8
+    white = next(ref for ref in refs if ref.element_id == "6317588")
+    assert white.crop.size[0] < 80
+    assert white.crop.size[1] < 80
+    pixels = list(white.crop.getdata())
+    whites = sum(1 for r, g, b in pixels if r > 230 and g > 230 and b > 230)
+    assert whites > 40
+    assert embed_image(white.crop).shape[0] > 10
+
+
 def test_matcher_keeps_a_second_picture_of_the_same_element() -> None:
     labeled = [
         LabeledCrop("6317588", 1, _sign()),

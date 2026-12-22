@@ -269,6 +269,7 @@ def extract_parts_list_refs(
         if rgb is None:
             continue
         rgb = rgb.convert("RGB")
+        background = _page_background(rgb)
         placed: list[dict] = []
         for element in long_ids:
             qty = _quantity_above(element, page.quantities)
@@ -329,8 +330,15 @@ def extract_parts_list_refs(
             crop_top = max(0, crop_top)
             if crop_bottom - crop_top < 8 or crop_right - crop_left < 8:
                 continue
+            cell_area = max(1, (crop_right - crop_left) * (crop_bottom - crop_top))
             crop_left, crop_top, crop_right, crop_bottom = _expand_picture_cell(
-                rgb, crop_left, crop_top, crop_right, crop_bottom
+                rgb,
+                crop_left,
+                crop_top,
+                crop_right,
+                crop_bottom,
+                background=background,
+                min_top=crop_top,
             )
             tight = _component_near_label(
                 rgb,
@@ -338,21 +346,29 @@ def extract_parts_list_refs(
                 top=crop_top,
                 right=crop_right,
                 bottom=crop_bottom,
-                cx=cx,
-            ) or foreground_bbox(
-                rgb,
-                left=crop_left,
-                top=crop_top,
-                right=crop_right,
-                bottom=crop_bottom,
-                ignore_blue=False,
+                cx=columns[col_i],
+                background=background,
             )
-            if tight:
-                pad = 3
-                crop_left = max(0, tight[0] - pad)
-                crop_top = max(0, tight[1] - pad)
-                crop_right = min(rgb.width, tight[2] + pad)
-                crop_bottom = min(rgb.height, tight[3] + pad)
+            if tight is None:
+                fallback = foreground_bbox(
+                    rgb,
+                    left=crop_left,
+                    top=crop_top,
+                    right=crop_right,
+                    bottom=crop_bottom,
+                    ignore_blue=False,
+                )
+                if fallback is not None:
+                    fallback_area = max(1, (fallback[2] - fallback[0]) * (fallback[3] - fallback[1]))
+                    if fallback_area < 0.7 * cell_area:
+                        tight = fallback
+            if tight is None:
+                continue
+            pad = 3
+            crop_left = max(0, tight[0] - pad)
+            crop_top = max(0, tight[1] - pad)
+            crop_right = min(rgb.width, tight[2] + pad)
+            crop_bottom = min(rgb.height, tight[3] + pad)
             crop = rgb.crop((crop_left, crop_top, crop_right, crop_bottom))
             quantity = int(qty.text) if qty is not None else 1
             refs.append(
@@ -366,6 +382,53 @@ def extract_parts_list_refs(
     return refs
 
 
+def _page_background(image: Image.Image) -> tuple[int, int, int]:
+    """Median color of a coarse page sample. City pages are light blue; others may be gray."""
+    rgb = image.convert("RGB")
+    w, h = rgb.size
+    pix = rgb.load()
+    samples: list[tuple[int, int, int]] = []
+    step_x = max(1, w // 24)
+    step_y = max(1, h // 24)
+    for y in range(2, max(3, h - 2), step_y):
+        for x in range(2, max(3, w - 2), step_x):
+            samples.append(pix[x, y])
+    if not samples:
+        return (255, 255, 255)
+    mid = len(samples) // 2
+    red = sorted(sample[0] for sample in samples)[mid]
+    green = sorted(sample[1] for sample in samples)[mid]
+    blue = sorted(sample[2] for sample in samples)[mid]
+    return (red, green, blue)
+
+
+def _near_background(pixel: tuple[int, int, int], background: tuple[int, int, int], *, tol: int = 18) -> bool:
+    return (
+        abs(pixel[0] - background[0]) <= tol
+        and abs(pixel[1] - background[1]) <= tol
+        and abs(pixel[2] - background[2]) <= tol
+    )
+
+
+def _city_page_background(background: tuple[int, int, int]) -> bool:
+    red, green, blue = background
+    return blue >= 235 and green >= 220 and blue > red + 15
+
+
+def _is_page_ink(pixel: tuple[int, int, int], background: tuple[int, int, int]) -> bool:
+    """True when a pixel belongs to a drawing rather than the page wash."""
+    if _near_background(pixel, background):
+        return False
+    if not _city_page_background(background):
+        return True
+    red, green, blue = pixel
+    if red >= 245 and green >= 245 and blue >= 245:
+        return False
+    if 190 <= red <= 225 and 220 <= green <= 245 and 240 <= blue <= 255:
+        return False
+    return True
+
+
 def _component_near_label(
     image: Image.Image,
     *,
@@ -374,6 +437,7 @@ def _component_near_label(
     right: int,
     bottom: int,
     cx: float,
+    background: tuple[int, int, int] | None = None,
 ) -> tuple[int, int, int, int] | None:
     """Keep the drawing that sits above this label, not a neighbor that spilled in."""
     from collections import deque
@@ -381,20 +445,15 @@ def _component_near_label(
     rgb = image.convert("RGB")
     pix = rgb.load()
     w, h = rgb.size
+    bg = background or _page_background(rgb)
 
     def fg(x: int, y: int) -> bool:
         if x < left or y < top or x >= right or y >= bottom or x < 0 or y < 0 or x >= w or y >= h:
             return False
-        r, g, b = pix[x, y]
-        if r >= 245 and g >= 245 and b >= 245:
-            return False
-        if 190 <= r <= 225 and 220 <= g <= 245 and 240 <= b <= 255:
-            return False
-        return True
+        return _is_page_ink(pix[x, y], bg)
 
     seen: set[tuple[int, int]] = set()
-    best = None
-    best_score = 1e9
+    blobs: list[tuple[int, int, int, int, int]] = []
     for y in range(max(0, top), min(h, bottom)):
         for x in range(max(0, left), min(w, right)):
             if (x, y) in seen or not fg(x, y):
@@ -418,13 +477,22 @@ def _component_near_label(
                     maxy = max(maxy, ny)
             if area < 20:
                 continue
-            blob_cx = (minx + maxx) / 2.0
-            # Prefer the blob just above the label.
-            score = abs(blob_cx - cx) + 0.25 * max(0, bottom - maxy)
-            if score < best_score:
-                best_score = score
-                best = (minx, miny, maxx + 1, maxy + 1)
-    return best
+            blobs.append((minx, miny, maxx + 1, maxy + 1, area))
+    if not blobs:
+        return None
+    # A leftover label from the row above sits at the top of the cell.
+    # The drawing for this label sits lower, nearer the printed number.
+    lower_cut = top + 0.35 * max(1, bottom - top)
+    lower = [blob for blob in blobs if blob[3] >= lower_cut]
+    pool = lower or blobs
+    best = max(
+        pool,
+        key=lambda blob: (
+            blob[4],
+            -abs(((blob[0] + blob[2]) / 2.0) - cx),
+        ),
+    )
+    return best[0], best[1], best[2], best[3]
 
 
 def _column_centers(xs: list[float], *, gap: float = 70.0) -> list[float]:
@@ -446,24 +514,28 @@ def _expand_picture_cell(
     top: int,
     right: int,
     bottom: int,
+    *,
+    background: tuple[int, int, int] | None = None,
+    min_top: int | None = None,
 ) -> tuple[int, int, int, int]:
     """Grow a label cell if the drawing is wider than the printed number."""
     rgb = image.convert("RGB")
     pix = rgb.load()
+    bg = background or _page_background(rgb)
+    floor = 2 if min_top is None else max(2, min_top)
+
+    def is_ink(pixel: tuple[int, int, int]) -> bool:
+        return _is_page_ink(pixel, bg)
 
     def fg_col(x: int) -> bool:
         if x < 0 or x >= rgb.width:
             return False
         hits = 0
         for y in range(max(0, top), min(rgb.height, bottom), 2):
-            r, g, b = pix[x, y]
-            if r >= 245 and g >= 245 and b >= 245:
-                continue
-            if 190 <= r <= 225 and 220 <= g <= 245 and 240 <= b <= 255:
-                continue
-            hits += 1
-            if hits >= 2:
-                return True
+            if is_ink(pix[x, y]):
+                hits += 1
+                if hits >= 2:
+                    return True
         return False
 
     def fg_row(y: int) -> bool:
@@ -471,14 +543,10 @@ def _expand_picture_cell(
             return False
         hits = 0
         for x in range(max(0, left), min(rgb.width, right), 2):
-            r, g, b = pix[x, y]
-            if r >= 245 and g >= 245 and b >= 245:
-                continue
-            if 190 <= r <= 225 and 220 <= g <= 245 and 240 <= b <= 255:
-                continue
-            hits += 1
-            if hits >= 2:
-                return True
+            if is_ink(pix[x, y]):
+                hits += 1
+                if hits >= 2:
+                    return True
         return False
 
     # Only expand when the drawing is cut by the cell edge.
@@ -491,7 +559,7 @@ def _expand_picture_cell(
         right += 2
         guard += 1
     guard = 0
-    while top > 2 and fg_row(top) and fg_row(top - 1) and guard < 40:
+    while top > floor and fg_row(top) and fg_row(top - 1) and guard < 40:
         top -= 2
         guard += 1
     return left, top, right, bottom
