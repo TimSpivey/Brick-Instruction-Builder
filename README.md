@@ -15,9 +15,9 @@ This tool reads the booklet in **four passes**, the way Tim asked to check the w
 1. **Find the step numbers** — only the printed numbers, nothing else.
 2. **Check that the steps look complete** — each run should count 1, 2, 3… without a gap. City books often restart at 1 for each small build; that is normal.
 3. **For each step, find the assembly picture and the parts list.**
-4. **Identify each part** in that list against the set inventory (and LDraw renders, if the LDraw library is installed). You get a shortlist and a confidence label, not a forced guess.
+4. **Identify each part** in that list. The tool first copies the pictures from the back of the booklet and pairs each picture with the element number printed under it. It then fits a small local matcher on those labeled pictures and scores the step callouts again. You still get a shortlist and a confidence label, not a forced guess.
 
-If matching stays weak on later sets, a small custom vision model can be considered **later**. It is **not** trained now. Rebrickable catalog data must not be used to train a model.
+This matcher is a **first cut on one booklet** (LEGO City 60304). It is **not** a finished vision model, and one booklet is not enough to claim high accuracy. Later, more of Tim’s own manuals can add more labeled pictures. Rebrickable catalog photos must not be used to train it.
 
 Each booklet step is stored as its own mini-model. That matches how a person builds.
 
@@ -36,7 +36,7 @@ Each booklet step is stored as its own mini-model. That matches how a person bui
 - One-click conversion of any booklet
 - 3D placement of every piece
 - Technic, minifigures, stickers
-- A trained vision model
+- A finished vision model that works on every booklet
 
 ---
 
@@ -110,8 +110,10 @@ That page links to all four passes.
 
 - Open `jobs/<job-folder>/passes/04-identify/index.html`
 - Each part picture gets a shortlist from the 60304 inventory
+- The matcher was fitted on this booklet’s own parts-list pictures
 - High confidence = the top match was clearly ahead
 - Medium / low = please look
+- Compare a row with the shortlist picture: the callout is on the left, then the top three inventory pictures
 
 Optional: install the [LDraw parts library](https://library.ldraw.org/) and set `LDRAWDIR` to that folder so pass 4 can compare against simple part renders.
 
@@ -155,7 +157,7 @@ bib identify jobs/<job-folder>
 - A high confidence label means the top picture match was clearly ahead. It is not proof the part is right. Similar gray tiles often score close together.
 - Printed parts (signs, solar tile, road stripe) are harder than plain bricks.
 - Part ID is a shortlist, not proof. Placement is not done.
-- No mini vision model is trained in this version.
+- The mini matcher is a first cut on the 60304 booklet only. More of Tim’s own manuals later. It was not trained on Rebrickable images.
 
 Inventory mapping for set 60304 uses booklet element numbers plus [Rebrickable](https://rebrickable.com/downloads/) catalog data (please credit Rebrickable). LDraw geometry, when used, comes from the LDraw Parts Library.
 

@@ -1,14 +1,14 @@
 """Pass 4 — identify each part in the step parts list.
 
 Evidence order:
-  1. Match the callout crop to pictures on the booklet parts-list page
-     (same drawing style, and that page prints the LEGO element number).
-  2. Compare with a small LDraw render of inventory candidates, when the
-     LDraw library is installed.
-  3. Color against the set inventory.
+  1. Harvest the booklet parts-list pictures and pair each with its element number.
+  2. Fit a small local matcher on those labeled crops only.
+  3. Re-score each step callout with that matcher, plus the booklet picture
+     and an LDraw render when the LDraw library is installed.
 
-Always returns a shortlist plus confidence. Does **not** train a vision model.
-If matching is weak, that is noted as later work.
+Always returns a shortlist plus confidence. The matcher is a first cut on
+one booklet. It is not trained on Rebrickable images, and it is not a claim
+of high accuracy.
 """
 
 from __future__ import annotations
@@ -34,6 +34,12 @@ from brick_instruction_builder.models import (
     save_job,
 )
 from brick_instruction_builder.pipeline.boxes import foreground_bbox
+from brick_instruction_builder.pipeline.matcher import (
+    FittedMatcher,
+    LabeledCrop,
+    fit_matcher,
+    write_harvest_labels,
+)
 from brick_instruction_builder.pipeline.pdftext import extract_page_texts, pdf_box_to_image
 from brick_instruction_builder.pipeline.regions import run_regions
 from brick_instruction_builder.pipeline.review_html import write_html
@@ -89,8 +95,19 @@ def run_identify(job_dir: Path) -> Job:
     for key, img in renders.items():
         safe = key.replace(":", "_").replace("/", "_")
         img.save(renders_dir / f"{safe}.png")
-    for ref in refs:
-        ref.crop.save(refs_dir / f"{ref.element_id}.png")
+    labeled = [
+        LabeledCrop(element_id=ref.element_id, quantity=ref.quantity, crop=ref.crop)
+        for ref in refs
+    ]
+    write_harvest_labels(labeled, refs_dir)
+    matcher = fit_matcher(labeled)
+    matcher_note = (
+        matcher.note
+        if matcher is not None
+        else "Not enough labeled parts-list pictures to fit a matcher."
+    )
+    if matcher is not None:
+        matcher.save(out / "matcher.json")
 
     weak = 0
     total_parts = 0
@@ -118,6 +135,7 @@ def run_identify(job_dir: Path) -> Job:
                 inventory=job.inventory,
                 refs=refs,
                 renders=renders,
+                matcher=matcher,
             )
             callout.candidates = shortlist
             callout.confidence = _confidence_from_shortlist(shortlist)
@@ -156,6 +174,8 @@ def run_identify(job_dir: Path) -> Job:
         "inventory_count": len(job.inventory),
         "parts_list_refs": len(refs),
         "renders": len(renders),
+        "matcher_fitted": matcher is not None,
+        "matcher_note": matcher_note,
     }
     write_pass4_report(job, out=out, stats=stats)
     _write_pass4_html(job, out=out, stats=stats)
@@ -461,33 +481,52 @@ def _shortlist(
     inventory: list[InventoryItem],
     refs: list[PartsListRef],
     renders: dict[str, Image.Image],
+    matcher: FittedMatcher | None = None,
 ) -> list[PartCandidate]:
     scored: list[PartCandidate] = []
     crop_feat = _features(crop)
     for item in inventory:
         scores: list[tuple[float, str]] = []
         ref = next((r for r in refs if r.element_id == item.element_id), None)
+        match_sim = matcher.score(crop, item.element_id) if matcher is not None else None
+        if match_sim is not None:
+            scores.append(
+                (match_sim, f"booklet matcher for element {item.element_id}")
+            )
+        ref_sim = None
         if ref is not None:
-            sim = _image_similarity(crop, ref.crop)
-            scores.append((sim, f"booklet parts-list picture for element {item.element_id}"))
+            ref_sim = _image_similarity(crop, ref.crop)
+            scores.append((ref_sim, f"booklet parts-list picture for element {item.element_id}"))
         key = f"{item.ldraw_part}:{item.ldraw_color}"
+        render_sim = None
         if key in renders:
-            sim = _image_similarity(crop, renders[key])
-            scores.append((sim * 0.85, f"LDraw render of {item.ldraw_part} color {item.ldraw_color}"))
+            render_sim = _image_similarity(crop, renders[key])
+            scores.append((render_sim * 0.85, f"LDraw render of {item.ldraw_part} color {item.ldraw_color}"))
         color_score = _color_similarity(crop_feat["rgb"], item.rgb)
-        scores.append((color_score * 0.55, f"color {item.color_name or item.ldraw_color}"))
-        ref_sim = next((s for s, label in scores if label.startswith("booklet")), None)
-        render_sim = next((s for s, label in scores if label.startswith("LDraw")), None)
-        if ref_sim is not None:
+        hist_score = _hist_similarity(crop, ref.crop) if ref is not None else color_score
+        scores.append((hist_score * 0.55, f"picture color for {item.color_name or item.ldraw_color}"))
+        if match_sim is not None and ref_sim is not None:
+            # Matcher is fitted on this booklet's labeled parts-list crops.
+            blend = (
+                0.62 * match_sim
+                + 0.22 * ref_sim
+                + 0.08 * (render_sim or 0.0)
+                + 0.08 * hist_score
+            )
+        elif ref_sim is not None:
             # Callouts and the booklet parts page use the same drawing style.
-            blend = 0.82 * ref_sim + 0.08 * (render_sim or 0.0) + 0.10 * color_score
+            blend = 0.82 * ref_sim + 0.08 * (render_sim or 0.0) + 0.10 * hist_score
         elif render_sim is not None:
             blend = 0.70 * render_sim + 0.30 * color_score
         else:
             blend = color_score * 0.7
-        # Hard color gate: a green plate should not win as a gray tile.
-        if color_score < 0.45:
+        # Soft color gate against the booklet picture, not the mold hex.
+        # Printed signs are white plastic with a red ring, so a mean-color
+        # check against FFFFFF used to bury them under gray plates.
+        if hist_score < 0.35 and match_sim is None:
             blend *= 0.55
+        elif hist_score < 0.28:
+            blend *= 0.75
         evidence = "; ".join(label for _s, label in scores[:3])
         scored.append(
             PartCandidate(
@@ -503,6 +542,34 @@ def _shortlist(
         )
     scored.sort(key=lambda c: c.score, reverse=True)
     return scored[:5]
+
+
+def _hist_similarity(a: Image.Image, b: Image.Image) -> float:
+    """Compare color histograms of the drawings, ignoring page wash."""
+    import numpy as np
+
+    def hist(image: Image.Image):
+        rgb = image.convert("RGB")
+        arr_all = np.asarray(rgb, dtype=np.uint8)
+        red = arr_all[:, :, 0].astype(np.int16)
+        green = arr_all[:, :, 1].astype(np.int16)
+        blue = arr_all[:, :, 2].astype(np.int16)
+        white = (red >= 245) & (green >= 245) & (blue >= 245)
+        pale = (red >= 165) & (green >= 200) & (blue >= 220) & (blue > red + 15) & (green > red)
+        bg = white | pale
+        arr = arr_all[~bg].astype(np.float32)
+        if len(arr) == 0:
+            arr = arr_all.reshape(-1, 3).astype(np.float32)
+        parts = []
+        for channel in range(3):
+            counts, _ = np.histogram(arr[:, channel], bins=12, range=(0, 256))
+            counts = counts.astype(np.float32)
+            counts /= float(counts.sum()) + 1e-8
+            parts.append(counts)
+        return parts
+
+    ha, hb = hist(a), hist(b)
+    return float(sum(float(np.minimum(x, y).sum()) for x, y in zip(ha, hb)) / 3.0)
 
 
 def _confidence_from_shortlist(shortlist: list[PartCandidate]) -> Confidence:
@@ -751,6 +818,7 @@ def write_pass4_report(job: Job, *, out: Path, stats: dict) -> Path:
         f"- Weak / unknown matches: **{stats['weak']}**",
         f"- LDraw: {stats['ldraw_note']}",
         f"- LDraw renders made: **{stats['renders']}**",
+        f"- Matcher: {stats.get('matcher_note', 'not fitted')}",
         f"- Steps that still need a person: {review_steps or 'none'}",
         "",
         "## Honest limits",
@@ -758,7 +826,8 @@ def write_pass4_report(job: Job, *, out: Path, stats: dict) -> Path:
         "- Booklet callouts are small and drawn at an angle. Similar tiles and plates can swap.",
         "- Printed parts (signs, solar panel, road stripe) are harder than plain molds.",
         "- A shortlist is not a 3D placement. Where the piece goes is a later stage.",
-        "- No custom mini vision model was trained. Rebrickable terms also forbid training on their catalog.",
+        "- The matcher was fitted on this booklet's own parts-list pictures only.",
+        "  One booklet is not enough to claim high accuracy. Rebrickable images were not used.",
         "",
     ]
     if weak_matching:
@@ -766,9 +835,9 @@ def write_pass4_report(job: Job, *, out: Path, stats: dict) -> Path:
             [
                 "## Matching quality",
                 "",
-                "Matching is **not strong enough** to trust unattended. Later, if this stays weak",
-                "after better crops and LDraw renders, a small dedicated vision model could be trained",
-                "on booklet-style drawings — **not** on Rebrickable photos or catalog dumps.",
+                "Matching is **not strong enough** to trust unattended. This first-cut matcher",
+                "was fitted on one booklet. Later manuals from Tim can add more labeled pictures.",
+                "Do not train on Rebrickable photos or catalog dumps.",
                 "",
             ]
         )
@@ -777,8 +846,9 @@ def write_pass4_report(job: Job, *, out: Path, stats: dict) -> Path:
             [
                 "## Matching quality",
                 "",
-                "Most callouts got a clear inventory match on this booklet. Keep reviewing medium/low",
-                "rows. A custom vision model is **not** needed yet; revisit only if later sets stay weak.",
+                "On this booklet, more callouts got a top match that was clearly ahead of the runner-up.",
+                "That is not proof the part is right. Keep reviewing medium/low rows, and glance at high",
+                "rows too. This is still a first cut on one booklet, not a finished vision model.",
                 "",
             ]
         )
@@ -852,6 +922,7 @@ def _write_pass4_html(job: Job, *, out: Path, stats: dict) -> None:
   <div class="note">
     <p>Each row is one piece from the step parts list. The shortlist is constrained to this set’s inventory.</p>
     <p>{stats['ldraw_note']}</p>
+    <p>{stats.get('matcher_note', '')}</p>
   </div>
   <p class="nav"><strong>Jump:</strong> {" · ".join(nav)}</p>
   {"".join(sections)}
