@@ -1,11 +1,12 @@
-"""First-cut part matcher fitted on one booklet's parts-list pictures.
+"""Part matcher fitted on labeled booklet parts-list pictures.
 
 The back of a LEGO booklet shows each piece next to its element number.
 Those labeled crops are the only training pictures used here. Rebrickable
 catalog photos are not used.
 
 This is a nearest-neighbor matcher in a small PCA space, not a general
-vision model. One booklet is not enough to claim high accuracy.
+vision model. Extra manuals add more labeled pictures. That is still not
+a high-accuracy claim.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from PIL import Image, ImageOps
 # Keep the fitted size modest so a job can refit in a second or two.
 _GRAY_SIZE = 32
 _COLOR_SIZE = 16
-_PCA_MAX = 20
+_PCA_MAX = 32
 
 
 @dataclass
@@ -42,18 +43,22 @@ class FittedMatcher:
     note: str
 
     def score(self, crop: Image.Image, element_id: str) -> float:
-        if element_id not in self.element_ids:
+        indexes = [i for i, eid in enumerate(self.element_ids) if eid == element_id]
+        if not indexes:
             return 0.0
         query = _project(embed_image(crop), self.mean, self.components)
-        index = self.element_ids.index(element_id)
-        sim = float(np.dot(query, self.gallery[index]))
-        return max(0.0, min(1.0, sim))
+        best = max(float(np.dot(query, self.gallery[i])) for i in indexes)
+        return max(0.0, min(1.0, best))
 
     def rank(self, crop: Image.Image) -> list[tuple[str, float]]:
         query = _project(embed_image(crop), self.mean, self.components)
         sims = self.gallery @ query
-        order = np.argsort(-sims)
-        return [(self.element_ids[int(i)], float(max(0.0, min(1.0, sims[int(i)])))) for i in order]
+        best: dict[str, float] = {}
+        for element_id, sim in zip(self.element_ids, sims):
+            score = float(max(0.0, min(1.0, sim)))
+            if element_id not in best or score > best[element_id]:
+                best[element_id] = score
+        return sorted(best.items(), key=lambda item: -item[1])
 
     def save(self, path: Path) -> None:
         payload = {
@@ -129,31 +134,41 @@ def embed_image(image: Image.Image) -> np.ndarray:
     return vec / norm
 
 
-def fit_matcher(labeled: list[LabeledCrop]) -> FittedMatcher | None:
-    """Fit PCA on the labeled booklet crops and keep one gallery row per element."""
-    by_id: dict[str, LabeledCrop] = {}
-    for item in labeled:
-        if item.element_id and item.element_id not in by_id:
-            by_id[item.element_id] = item
-    if len(by_id) < 2:
+def fit_matcher(
+    labeled: list[LabeledCrop],
+    *,
+    booklet_count: int | None = None,
+) -> FittedMatcher | None:
+    """Fit PCA on every labeled crop and keep a gallery row for each picture."""
+    usable = [item for item in labeled if item.element_id]
+    unique_ids = {item.element_id for item in usable}
+    if len(unique_ids) < 2 or len(usable) < 2:
         return None
-    element_ids = list(by_id)
-    raw = np.stack([embed_image(by_id[eid].crop) for eid in element_ids]).astype(np.float32)
+    element_ids = [item.element_id for item in usable]
+    raw = np.stack([embed_image(item.crop) for item in usable]).astype(np.float32)
     mean = raw.mean(axis=0)
     centered = raw - mean
-    # Rows are samples. Economy SVD gives the booklet's main picture directions.
+    # Rows are samples. Economy SVD gives the booklets' main picture directions.
     _u, singular, vt = np.linalg.svd(centered, full_matrices=False)
-    k = int(min(_PCA_MAX, max(1, len(element_ids) - 1), vt.shape[0]))
+    k = int(min(_PCA_MAX, max(1, len(usable) - 1), vt.shape[0]))
     # Drop directions that carry almost no booklet variation.
     keep = [i for i in range(k) if float(singular[i]) > 1e-5]
     if not keep:
         keep = [0]
     components = vt[keep].T.astype(np.float32)
-    gallery = np.stack([_project(raw[i], mean, components) for i in range(len(element_ids))])
-    note = (
-        f"Fitted on {len(element_ids)} labeled parts-list pictures from this booklet only. "
-        "Not trained on Rebrickable images. One booklet is not a high-accuracy claim."
-    )
+    gallery = np.stack([_project(raw[i], mean, components) for i in range(len(usable))])
+    books = booklet_count if booklet_count is not None else 1
+    if books <= 1:
+        note = (
+            f"Fitted on {len(usable)} labeled parts-list pictures from this booklet only. "
+            "Not trained on Rebrickable images. One booklet is not a high-accuracy claim."
+        )
+    else:
+        note = (
+            f"Fitted on {len(usable)} labeled parts-list pictures "
+            f"({len(unique_ids)} element numbers) from {books} of Tim's booklets. "
+            "Not trained on Rebrickable images. This is not a high-accuracy claim."
+        )
     return FittedMatcher(
         element_ids=element_ids,
         mean=mean.astype(np.float32),
@@ -164,19 +179,25 @@ def fit_matcher(labeled: list[LabeledCrop]) -> FittedMatcher | None:
     )
 
 
-def write_harvest_labels(labeled: list[LabeledCrop], folder: Path) -> Path:
+def write_harvest_labels(
+    labeled: list[LabeledCrop],
+    folder: Path,
+    *,
+    booklet_id: str | None = None,
+) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     rows = []
-    for item in labeled:
-        name = f"{item.element_id}.png"
+    for index, item in enumerate(labeled, start=1):
+        name = f"{index:04d}_{item.element_id}.png"
         item.crop.save(folder / name)
-        rows.append(
-            {
-                "element_id": item.element_id,
-                "quantity": item.quantity,
-                "crop": name,
-            }
-        )
+        row = {
+            "element_id": item.element_id,
+            "quantity": item.quantity,
+            "crop": name,
+        }
+        if booklet_id:
+            row["booklet_id"] = booklet_id
+        rows.append(row)
     path = folder / "labels.json"
     path.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
     return path

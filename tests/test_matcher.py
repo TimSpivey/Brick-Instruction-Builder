@@ -119,5 +119,21 @@ def test_harvest_labels_write_element_numbers(tmp_path: Path) -> None:
     path = write_harvest_labels(labeled, tmp_path)
     text = path.read_text(encoding="utf-8")
     assert "6317588" in text
-    assert (tmp_path / "6317588.png").is_file()
-    assert (tmp_path / "6265742.png").is_file()
+    assert (tmp_path / "0001_6317588.png").is_file()
+    assert (tmp_path / "0002_6265742.png").is_file()
+
+
+def test_matcher_keeps_a_second_picture_of_the_same_element() -> None:
+    labeled = [
+        LabeledCrop("6317588", 1, _sign()),
+        LabeledCrop("6317588", 1, _sign().resize((40, 40))),
+        LabeledCrop("6265742", 2, _hinge()),
+        LabeledCrop("4243821", 5, _plate()),
+    ]
+    matcher = fit_matcher(labeled, booklet_count=2)
+    assert matcher is not None
+    assert matcher.element_ids.count("6317588") == 2
+    assert matcher.score(_sign(), "6317588") > matcher.score(_sign(), "6265742")
+    ranked = matcher.rank(_sign())
+    assert ranked[0][0] == "6317588"
+    assert "2 of Tim's booklets" in matcher.note

@@ -11,6 +11,7 @@ from brick_instruction_builder.models import load_job
 from brick_instruction_builder.pipeline import (
     run_check,
     run_check_steps,
+    run_harvest,
     run_identify,
     run_intake,
     run_layout,
@@ -125,8 +126,35 @@ def cmd_layout(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_harvest(args: argparse.Namespace) -> int:
+    source = Path(args.source)
+    out = Path(args.out)
+    results = run_harvest(
+        source,
+        out_root=out,
+        set_number=args.set,
+    )
+    total = sum(item.crop_count for item in results)
+    print(f"Harvested {total} labeled parts-list picture(s) from {len(results)} booklet(s).")
+    print(f"  Folder: {out}")
+    print("  PDFs and crops stay on this computer. They are not committed.")
+    for item in results:
+        set_label = item.set_number or "(set number not given)"
+        print(
+            f"  {item.pdf_name}: set {set_label}, "
+            f"{item.crop_count} picture(s), pages {item.parts_list_pages or 'none found'}"
+        )
+    print()
+    print("Next: identify a job so pass 4 can fit the matcher on these pictures:")
+    print("  bib identify JOB")
+    return 0
+
+
 def cmd_identify(args: argparse.Namespace) -> int:
-    job = run_identify(_job_path(args.job))
+    job = run_identify(
+        _job_path(args.job),
+        harvest_dir=Path(args.harvest) if args.harvest else None,
+    )
     uncertain = list_uncertain_steps(job)
     print("Pass 4 finished — part shortlists against the set inventory.")
     print(f"  Review: {job.passes_dir / '04-identify' / 'index.html'}")
@@ -341,8 +369,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("job", help="Job folder.")
     p.set_defaults(func=cmd_layout)
 
+    p = sub.add_parser(
+        "harvest",
+        help="Copy labeled parts-list pictures from a PDF or a folder of PDFs.",
+    )
+    p.add_argument("source", help="One instruction PDF, or a folder of PDFs.")
+    p.add_argument(
+        "--set",
+        dest="set",
+        default=None,
+        help="LEGO set number from the cover, if you know it. Not used as training data.",
+    )
+    p.add_argument(
+        "--out",
+        default="jobs/harvest",
+        help="Folder for harvested pictures (default jobs/harvest). Keep this off git.",
+    )
+    p.set_defaults(func=cmd_harvest)
+
     p = sub.add_parser("identify", help="Pass 4: shortlist part + color for each callout.")
     p.add_argument("job", help="Job folder.")
+    p.add_argument(
+        "--harvest",
+        default=None,
+        help="Folder of harvested parts-list pictures from other booklets.",
+    )
     p.set_defaults(func=cmd_identify)
 
     p = sub.add_parser("place", help="Propose placements; stop when unsure.")
