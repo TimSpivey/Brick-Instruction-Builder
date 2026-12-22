@@ -82,5 +82,5 @@ def test_run_through_pages(tmp_path: Path) -> None:
     report = (job_dir / "report.md").read_text(encoding="utf-8")
     assert "Early pipeline report" in report
     assert "6590093" in report
-    # Must not have run layout stubs yet
-    assert list(job_dir.joinpath("steps").glob("*.json")) == []
+    # Must not have run pass 1 yet
+    assert not (job_dir / "passes" / "01-step-numbers").exists()
