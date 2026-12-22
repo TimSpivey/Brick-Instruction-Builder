@@ -121,7 +121,7 @@ def write_report(job: Job) -> Path:
         "- Local tool only; not unattended conversion.",
         "- Aimed at small official-style sets with ordinary stud parts.",
         "- Does **not** promise Technic, minifigures, stickers, or large sets.",
-        "- Placement is a first stud-only pass. Uncertain steps stay open.",
+        "- Placement is a first-cut stud, clip, bar, and hinge pass. Uncertain steps stay open.",
         "",
     ]
 
