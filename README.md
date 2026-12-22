@@ -1,6 +1,6 @@
 # Brick Instruction Builder
 
-Turn a **LEGO building-instruction PDF** into notes and pictures you can check, one booklet step at a time. The long-term goal is an **LDraw model file** you can open in [LeoCAD](https://www.leocad.org/). A first placement pass can snap ordinary stud parts together and stop when the booklet picture does not agree.
+Turn a **LEGO building-instruction PDF** into notes and pictures you can check, one booklet step at a time. The long-term goal is an **LDraw model file** you can open in [LeoCAD](https://www.leocad.org/). A placement pass can snap studs, clips, bars, and hinges together and stop when the booklet picture does not agree.
 
 LEGO is a trademark of the LEGO Group. This project is independent and not affiliated with or endorsed by the LEGO Group.
 
@@ -16,7 +16,7 @@ This tool reads the booklet in **five passes**, the way Tim asked to check the w
 2. **Check that the steps look complete** — each run should count 1, 2, 3… without a gap. City books often restart at 1 for each small build; that is normal.
 3. **For each step, find the assembly picture and the parts list.**
 4. **Identify each part** in that list. The tool first copies the pictures from the back of the booklet and pairs each picture with the element number printed under it. It then fits a small local matcher on those labeled pictures and scores the step callouts again. You still get a shortlist and a confidence label, not a forced guess.
-5. **Place the identified parts** for each step. New pieces may only snap onto ordinary top studs, with right-angle turns. The proposed fit is drawn and compared with the step picture. If the pictures disagree, or part ID is not high confidence, that step stops for review. Coordinates come from the part shapes, not from a language model.
+5. **Place the identified parts** for each step. New pieces may snap onto studs, clips, bars, or click hinges. The proposed fit is drawn and compared with the step picture. If the pictures disagree, or part ID is not high confidence, that step stops for review. Coordinates come from the part shapes, not from a language model.
 
 This matcher is a **first cut**. It started on LEGO City **60304**, then added labeled parts-list pictures from more of Tim’s own manuals. It is **not** a finished vision model, and these booklets are not enough to claim high accuracy. Rebrickable catalog photos must not be used to train it. Official PDFs and harvested crops stay on your computer.
 
@@ -36,7 +36,7 @@ Each booklet step is stored as its own mini-model. That matches how a person bui
 
 - One-click conversion of any booklet
 - 3D placement of every piece
-- Technic, minifigures, stickers, hinges, clips, bars, or pins
+- Technic, minifigures, stickers, or pins
 - A finished vision model that works on every booklet
 
 ---
@@ -169,7 +169,7 @@ Keep the PDFs and the harvest folder on your computer. They stay off git. A mult
 | `bib identify JOB` | Pass 4: part shortlists |
 | `bib layout JOB` | Passes 1–3 together |
 | `bib run PDF --set 60304 --through identify` | Reading passes, then stop for review |
-| `bib place JOB` | Pass 5: stud placement; stop when unsure |
+| `bib place JOB` | Pass 5: placement; stop when unsure |
 | `bib write JOB` | Write `model.mpd` from the step mini-models |
 
 ---
@@ -182,8 +182,8 @@ Keep the PDFs and the harvest folder on your computer. They stay off git. A mult
 - A high confidence label means the top picture match was clearly ahead. It is not proof the part is right. Similar gray tiles often score close together.
 - Printed parts (signs, solar tile, road stripe) are harder than plain bricks.
 - Part ID is a shortlist, not proof. Placement only trusts a high-confidence ID.
-- Placement is stud-only and right-angle. It does not promise Technic, minifigures, hinges, clips, bars, or pins.
-- Road plates in 60304 join with clips. This pass will not guess that join.
+- Placement uses first-cut studs, clips, bars, and click hinges. It does not promise Technic, minifigures, or pins.
+- Road plates in 60304 may join along a matching edge. The picture still has to agree.
 - A picture check can still be fooled by a bad crop. Empty step files mean placement stopped.
 - The mini matcher is a first cut on Tim’s own manuals. It was not trained on Rebrickable images. More booklets help, but they are not a high-accuracy claim.
 - Some booklets in a multi-booklet set have no parts-list page. Those files add no labeled pictures.

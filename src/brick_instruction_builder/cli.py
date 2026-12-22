@@ -163,7 +163,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
     if uncertain:
         print(f"  Steps that still need a person: {uncertain}")
     print()
-    print("Next: propose stud placements and stop when unsure:")
+    print("Next: propose placements and stop when unsure:")
     print(f"  bib place {job.job_dir}")
     return 0
 
@@ -173,7 +173,7 @@ def cmd_place(args: argparse.Namespace) -> int:
     uncertain = list_uncertain_steps(job)
     placed = [s.step_number for s in job.steps if s.status.value == "proposed" and not s.needs_review]
     print("Placement pass finished.")
-    print("  Stud connections only. Coordinates came from part geometry, not a guess.")
+    print("  Connections came from part geometry, not a guess.")
     print(f"  Proposed steps: {placed or 'none'}")
     print(f"  Review page: {job.passes_dir / '05-placement' / 'index.html'}")
     if uncertain:
@@ -312,7 +312,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     job = run_place(job.job_dir, stop_on_uncertain=True)
     uncertain = list_uncertain_steps(job)
-    print("Pass 5  → stud placement")
+    print("Pass 5  → placement")
     print(f"         Review → {job.passes_dir / '05-placement' / 'index.html'}")
     if through == "place":
         print()

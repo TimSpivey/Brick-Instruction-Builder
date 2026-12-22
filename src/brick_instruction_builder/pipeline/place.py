@@ -1,9 +1,10 @@
-"""Pass 5 — Place: propose stud connections, then check the step picture.
+"""Pass 5 — Place: propose legal connections, then check the step picture.
 
-Each booklet step is its own mini-model. New pieces may only use ordinary
-top-stud connections and right-angle turns. Coordinates come from part
-geometry, never from a language model. If part ID is not high confidence,
-or the step picture and the proposed fit disagree, the step stops for review.
+Each booklet step is its own mini-model. New pieces may snap onto studs,
+clips, bars, or click hinges, using right-angle turns and the discrete
+hinge clicks those parts allow. Coordinates come from part geometry, never
+from a language model. If part ID is not high confidence, or the step
+picture and the proposed fit disagree, the step stops for review.
 """
 
 from __future__ import annotations
@@ -30,10 +31,13 @@ from brick_instruction_builder.models import (
 from brick_instruction_builder.pipeline.identify import run_identify
 from brick_instruction_builder.pipeline.review_html import write_html
 from brick_instruction_builder.placement.compare import (
+    PictureScore,
     best_yaw_score,
     load_assembly_picture,
     pictures_agree,
+    score_against_picture,
 )
+from brick_instruction_builder.placement.geometry import pose_from_part, world_bbox
 from brick_instruction_builder.placement.search import Candidate, ModelState, PlacementEngine
 
 
@@ -135,7 +139,7 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
 
         model = sequence_model[seq]
         working = model.copy()
-        new_parts = _physical_parts(step)
+        new_parts = _physical_parts(step, engine)
         if not new_parts:
             ok, note, yaw = _check_picture(
                 picture, model, renderer, preferred_yaw=sequence_yaw[seq]
@@ -155,7 +159,7 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
                 _mark_review(
                     step,
                     "This step adds no new parts (join or overview). "
-                    + (note or "The picture does not match a stud-only model so far."),
+                    + (note or "The picture does not match the model so far."),
                 )
                 sequence_blocked[seq] = step.step_number
                 stats["review"] += 1
@@ -172,47 +176,39 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
         added: list[PlacedPart] = []
         fail = ""
         yaw = sequence_yaw[seq]
-        for ldraw_part, color, fallback in new_parts:
-            candidates, why = engine.propose_poses(
-                working,
-                ldraw_part=ldraw_part,
-                ldraw_color=color,
-                fallback=fallback or fallbacks.get(ldraw_part, ""),
-            )
-            if not candidates:
-                fail = why or f"Could not place {ldraw_part}."
-                break
-            chosen, yaw, score_note, ok = _pick_candidate(
-                picture,
-                working,
-                candidates,
-                engine,
-                renderer,
-                preferred_yaw=yaw,
-            )
-            if not ok or chosen is None:
-                fail = score_note
-                # Keep the best attempt on the review page only.
-                if chosen is not None:
-                    _save_attempt_render(
-                        folder, working, chosen, engine, renderer, yaw
-                    )
-                break
-            conn = engine.lookup(ldraw_part, fallback=fallback)
-            working.parts.append(chosen.part)
-            if conn is not None:
-                working.connectivity.append(conn)
-            added.append(chosen.part)
-
-        if fail:
+        placed_ok, added, working, yaw, fail, runner = _place_step_parts(
+            picture,
+            model,
+            new_parts,
+            engine,
+            renderer,
+            fallbacks,
+            preferred_yaw=yaw,
+        )
+        if not placed_ok:
             step.added_parts = []
             _mark_review(step, fail)
             sequence_blocked[seq] = step.step_number
             stats["review"] += 1
+            if added:
+                attempt = model.copy()
+                for part in added:
+                    attempt.parts.append(part)
+                _save_model_render(folder / "attempt.png", attempt, renderer, yaw)
         else:
             ok, note, yaw = _check_picture(
-                picture, working, renderer, preferred_yaw=yaw
+                picture,
+                working,
+                renderer,
+                preferred_yaw=yaw,
+                runner_up=runner,
+                require_unique=bool(model.parts),
             )
+            if ok and not _stays_on_model(model, added, engine):
+                ok = False
+                note = (
+                    "The proposed pieces do not sit on the model from the earlier steps."
+                )
             if not ok:
                 step.added_parts = []
                 _mark_review(
@@ -229,7 +225,7 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
                 step.status = StepStatus.PROPOSED
                 step.needs_review = False
                 step.review_notes = (
-                    f"Proposed {len(added)} stud placement(s). {note} "
+                    f"Proposed {len(added)} placement(s). {note} "
                     "Please still glance at the overlay."
                 )
                 sequence_model[seq] = working
@@ -300,7 +296,7 @@ def _precheck(step: StepMiniModel) -> str:
     return ""
 
 
-def _physical_parts(step: StepMiniModel) -> list[tuple[str, int, str]]:
+def _physical_parts(step: StepMiniModel, engine: PlacementEngine) -> list[tuple[str, int, str]]:
     parts: list[tuple[str, int, str]] = []
     for callout in step.callouts:
         if callout.kind != "part" or callout.chosen is None:
@@ -314,84 +310,193 @@ def _physical_parts(step: StepMiniModel) -> list[tuple[str, int, str]]:
                     "",
                 )
             )
+    parts.sort(key=lambda row: _place_rank(engine, row[0]))
     return parts
 
 
-def _pick_candidate(
+def _place_rank(engine: PlacementEngine, ldraw_part: str) -> int:
+    conn = engine.lookup(ldraw_part)
+    if conn is None:
+        return 9
+    if conn.females:
+        return 0
+    if conn.bars:
+        return 1
+    if conn.hinges:
+        return 2
+    if conn.clips or conn.bar_holes:
+        return 3
+    return 4
+
+
+BEAM = 3
+SCORE_LIMIT = 40
+
+
+def _place_step_parts(
     picture: Image.Image | None,
+    model: ModelState,
+    new_parts: list[tuple[str, int, str]],
+    engine: PlacementEngine,
+    renderer: LDrawRenderer | None,
+    fallbacks: dict[str, str],
+    *,
+    preferred_yaw: int,
+) -> tuple[bool, list[PlacedPart], ModelState, int, str, PictureScore | None]:
+    """Snap every new piece with geometry, then keep the fits the picture can tell apart.
+
+    A step picture shows the finished step, so a half-built step is only ranked,
+    not accepted or rejected. The completed model is checked after the last piece.
+    """
+    if picture is None:
+        return False, [], model, preferred_yaw, "No assembly picture to check the fit against.", None
+    if renderer is None:
+        return (
+            False,
+            [],
+            model,
+            preferred_yaw,
+            "LDraw library not found, so the proposed fit could not be rendered "
+            "against the step picture.",
+            None,
+        )
+    beam: list[tuple[float, ModelState, list[PlacedPart], int]] = [
+        (0.0, model.copy(), [], preferred_yaw)
+    ]
+    for index, (ldraw_part, color, fallback) in enumerate(new_parts):
+        last = index == len(new_parts) - 1
+        nxt: list[tuple[float, ModelState, list[PlacedPart], int]] = []
+        why = ""
+        for _score, state, added, yaw in beam:
+            candidates, why = engine.propose_poses(
+                state,
+                ldraw_part=ldraw_part,
+                ldraw_color=color,
+                fallback=fallback or fallbacks.get(ldraw_part, ""),
+            )
+            if not candidates:
+                continue
+            scored = _score_candidates(
+                picture,
+                state,
+                candidates[:SCORE_LIMIT],
+                engine,
+                renderer,
+                preferred_yaw=yaw,
+                lock_yaw=bool(state.parts),
+            )
+            keep = BEAM if last else BEAM
+            for cand_score, cand, cand_yaw in scored[:keep]:
+                trial = state.copy()
+                trial.parts.append(cand.part)
+                conn = engine.lookup(ldraw_part, fallback=fallback)
+                if conn is not None:
+                    trial.connectivity.append(conn)
+                nxt.append((cand_score, trial, added + [cand.part], cand_yaw))
+        if not nxt:
+            return False, [], model, preferred_yaw, why or f"Could not place {ldraw_part}.", None
+        nxt.sort(key=lambda row: row[0], reverse=True)
+        beam = nxt[:BEAM]
+    best_score, best_model, best_added, best_yaw = beam[0]
+    runner = None
+    winner_key = _assembly_key(best_added)
+    for score, _state, added, _yaw in beam[1:]:
+        if _assembly_key(added) == winner_key:
+            continue
+        runner = PictureScore(score, 0, 0.0, 0.0, 0.0)
+        break
+    return True, best_added, best_model, best_yaw, f"Picture check {best_score:.2f}.", runner
+
+
+def _score_candidates(
+    picture: Image.Image,
     model: ModelState,
     candidates: list[Candidate],
     engine: PlacementEngine,
-    renderer: LDrawRenderer | None,
+    renderer: LDrawRenderer,
     *,
     preferred_yaw: int,
-) -> tuple[Candidate | None, int, str, bool]:
-    if picture is None:
-        return None, preferred_yaw, "No assembly picture to check the fit against.", False
-    if renderer is None:
-        return None, preferred_yaw, (
-            "LDraw library not found, so the proposed fit could not be rendered "
-            "against the step picture."
-        ), False
-    scored: list[tuple[float, Candidate, int, str]] = []
-    # Prefer better-connected poses, then keep the search small.
-    shortlist = candidates[:24]
-    for cand in shortlist:
+    lock_yaw: bool,
+) -> list[tuple[float, Candidate, int]]:
+    scored: list[tuple[float, Candidate, int]] = []
+    yaws = [preferred_yaw] if lock_yaw else [0, 1, 2, 3]
+    for cand in candidates:
         trial = model.copy()
         trial.parts.append(cand.part)
         conn = engine.lookup(cand.part.ldraw_part)
         if conn is not None:
             trial.connectivity.append(conn)
-        renders = {}
-        yaws = [preferred_yaw] if model.parts else [0, 1, 2, 3]
-        if model.parts and preferred_yaw not in yaws:
-            yaws.append(preferred_yaw)
-        if model.parts:
-            yaws = [preferred_yaw, (preferred_yaw + 1) % 4, (preferred_yaw + 2) % 4, (preferred_yaw + 3) % 4]
+        best_score = -1.0
+        best_yaw = preferred_yaw
         for yaw in yaws:
             img = renderer.render_parts(trial.parts, size=180, yaw_turns=yaw)
-            if img is not None:
-                renders[yaw] = img
-        if not renders:
+            if img is None:
+                continue
+            scored_pic = score_against_picture(picture, img)
+            if scored_pic.score > best_score:
+                best_score = scored_pic.score
+                best_yaw = yaw
+        if best_score < 0:
             continue
-        best = best_yaw_score(picture, renders)
-        scored.append((best.score, cand, best.yaw_turns, f"Picture check {best.score:.2f}."))
-    if not scored:
-        return None, preferred_yaw, "Could not render any legal stud fit.", False
+        scored.append((best_score, cand, best_yaw))
     scored.sort(key=lambda row: row[0], reverse=True)
-    best_score, best_cand, best_yaw, note = scored[0]
-    runner = None
-    if len(scored) > 1:
-        # Ignore near-duplicate symmetric poses of the same score.
-        for score, _c, _y, _n in scored[1:]:
-            if abs(score - best_score) > 1e-6:
-                from brick_instruction_builder.placement.compare import PictureScore
+    return scored
 
-                runner = PictureScore(score, 0, 0, 0, 0)
-                break
-    from brick_instruction_builder.placement.compare import PictureScore
 
-    best_full = None
-    # Recover iou/color from the winning render for the accept/reject rules.
-    renders = {}
-    trial = model.copy()
-    trial.parts.append(best_cand.part)
-    conn = engine.lookup(best_cand.part.ldraw_part)
-    if conn is not None:
-        trial.connectivity.append(conn)
-    for yaw_i in range(4):
-        img = renderer.render_parts(trial.parts, size=180, yaw_turns=yaw_i)
-        if img is not None:
-            renders[yaw_i] = img
-    from brick_instruction_builder.placement.compare import best_yaw_score as _best
+def _stays_on_model(
+    previous: ModelState,
+    added: list[PlacedPart],
+    engine: PlacementEngine,
+) -> bool:
+    """Reject a fit that hangs off the model already built."""
+    if not previous.parts or not added:
+        return True
+    boxes = []
+    for part, conn in zip(previous.parts, previous.connectivity, strict=False):
+        if conn is None:
+            continue
+        boxes.append(world_bbox(conn, pose_from_part(part)))
+    if not boxes:
+        return True
+    min_x = min(box[0][0] for box in boxes) - 16
+    max_x = max(box[1][0] for box in boxes) + 16
+    min_z = min(box[0][2] for box in boxes) - 16
+    max_z = max(box[1][2] for box in boxes) + 16
+    max_y = max(box[1][1] for box in boxes) + 8
+    for part in added:
+        conn = engine.lookup(part.ldraw_part)
+        if conn is None:
+            return False
+        box = world_bbox(conn, pose_from_part(part))
+        cx = (box[0][0] + box[1][0]) / 2.0
+        cz = (box[0][2] + box[1][2]) / 2.0
+        if cx < min_x or cx > max_x or cz < min_z or cz > max_z:
+            return False
+        if box[0][1] > max_y:
+            return False
+    return True
 
-    best_full = _best(picture, renders) if renders else PictureScore(best_score, best_yaw, 0, 0, 0)
-    ok, agree_note = pictures_agree(
-        best_full,
-        runner,
-        require_unique=bool(model.parts),
+
+def _assembly_key(parts: list[PlacedPart]) -> tuple:
+    # Same piece in the same spot is one fit, even if a square tile is turned.
+    # Hinge clicks can nudge a cylinder a little; that is still one placement
+    # when the stud-mounted base stayed put.
+    studs = [
+        part
+        for part in parts
+        if "stud connection" in (part.notes or "").lower()
+        or "road-plate" in (part.notes or "").lower()
+    ]
+    chosen = studs or parts
+    return tuple(
+        (
+            part.ldraw_part,
+            round(part.x, 0),
+            round(part.y, 0),
+            round(part.z, 0),
+        )
+        for part in chosen
     )
-    return best_cand, best_yaw, agree_note if not ok else note, ok
 
 
 def _check_picture(
@@ -400,6 +505,8 @@ def _check_picture(
     renderer: LDrawRenderer | None,
     *,
     preferred_yaw: int,
+    runner_up: PictureScore | None = None,
+    require_unique: bool = False,
 ) -> tuple[bool, str, int]:
     if not model.parts:
         return False, "Nothing has been placed in this build yet.", preferred_yaw
@@ -408,14 +515,15 @@ def _check_picture(
     if renderer is None:
         return False, "LDraw library not found, so the fit could not be checked.", preferred_yaw
     renders = {}
-    for yaw in range(4):
+    yaws = [preferred_yaw] if require_unique else range(4)
+    for yaw in yaws:
         img = renderer.render_parts(model.parts, size=180, yaw_turns=yaw)
         if img is not None:
             renders[yaw] = img
     if not renders:
         return False, "The proposed model could not be rendered.", preferred_yaw
     best = best_yaw_score(picture, renders)
-    ok, note = pictures_agree(best, None, require_unique=False)
+    ok, note = pictures_agree(best, runner_up, require_unique=require_unique)
     return ok, note, best.yaw_turns if ok else preferred_yaw
 
 
@@ -508,7 +616,7 @@ def _submodel_text(step: StepMiniModel) -> str:
         f"0 Booklet step {step.step_number} (printed {step.printed_number}, page {step.page})",
         "0 Name: " + name,
         "0 Author: Brick Instruction Builder",
-        "0 // Stud-only first placement pass. Review before trusting poses.",
+        "0 // First-cut stud, clip, bar, and hinge placement. Review before trusting poses.",
     ]
     if step.needs_review:
         lines.append(f"0 REVIEW: {step.review_notes}")
@@ -579,8 +687,8 @@ def _write_place_report(job: Job, *, out: Path, stats: dict) -> None:
     lines = [
         f"# Pass 5 — placement — job {job.job_id}",
         "",
-        "Each step starts from the model so far. New pieces may only snap onto",
-        "ordinary top studs, with right-angle turns. The proposed fit is then",
+        "Each step starts from the model so far. New pieces may snap onto",
+        "studs, clips, bars, or click hinges. The proposed fit is then",
         "rendered and compared with the booklet picture. If they disagree, or",
         "part ID is not high confidence, the step stops for review.",
         "",
@@ -606,9 +714,9 @@ def _write_place_report(job: Job, *, out: Path, stats: dict) -> None:
         "",
         "## Honest limits",
         "",
-        "- Stud-only, right-angle, ordinary bricks/plates/tiles/slopes.",
-        "- No Technic, minifigures, stickers, hinges, clips, bars, or pins.",
-        "- Road plates join with clips. This pass will not guess that join.",
+        "- First-cut studs, clips, bars, and click hinges, with right-angle turns.",
+        "- No Technic, minifigures, stickers, or pins.",
+        "- Road plates may join along a matching edge. The picture still has to agree.",
         "- A picture check can still be fooled by a bad crop or a turned model.",
         "- Empty step shells mean placement stopped. Do not treat them as a finished model.",
         "",
@@ -644,7 +752,7 @@ def _write_place_html(job: Job, *, out: Path, stats: dict) -> None:
   <p>Set <strong>{job.set_number or "(unknown set)"}</strong> ·
      {stats['placed']} proposed · {stats['review']} need review</p>
   <div class="note">
-    <p>Stud-only first pass. If the picture and the fit disagree, the step stays open.</p>
+    <p>Studs, clips, bars, and hinges. If the picture and the fit disagree, the step stays open.</p>
     <p>{stats['ldraw_note']}</p>
   </div>
   <p class="nav"><strong>Jump:</strong> {" · ".join(nav)}</p>
@@ -677,8 +785,8 @@ def _write_master_review(job: Job) -> None:
   <h1>Review all passes</h1>
   <p>Set <strong>{job.set_number or "(unknown set)"}</strong> · job <code>{job.job_id}</code></p>
   <div class="note">
-    <p>Open each pass in order. Pass 5 proposes stud placements and stops when
-       the booklet picture and the fit disagree.</p>
+    <p>Open each pass in order. Pass 5 proposes stud, clip, bar, and hinge
+       placements and stops when the booklet picture and the fit disagree.</p>
   </div>
   <ol>
     {"".join(links)}

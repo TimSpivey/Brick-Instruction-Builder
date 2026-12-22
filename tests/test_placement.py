@@ -1,4 +1,4 @@
-"""Stud-only placement tests. No booklet PDF required."""
+"""Placement tests for studs, clips, bars, and hinges. No booklet PDF required."""
 
 from __future__ import annotations
 
@@ -33,7 +33,21 @@ def test_plate_has_stud_grid() -> None:
     assert not tile.receives_studs
     hinge = catalog.get("92582.dat")
     assert hinge is not None
-    assert hinge.unsupported_reason
+    assert hinge.hinges
+    assert hinge.sits_on_studs
+    pole = catalog.get("98549.dat")
+    sign = catalog.get("15210.dat")
+    assert pole is not None and pole.bars
+    assert sign is not None and sign.clips
+    # The flag-pole tile is 2 x 2 underneath, even though LDraw draws one tube.
+    assert len(pole.females) == 4
+    assert {(round(f.x, 1), round(f.z, 1)) for f in pole.females} == {
+        (-10.0, -10.0),
+        (-10.0, 10.0),
+        (10.0, -10.0),
+        (10.0, 10.0),
+    }
+    assert len(hinge.females) == 4
 
 
 def test_tile_connects_to_plate() -> None:
@@ -56,16 +70,40 @@ def test_tile_connects_to_plate() -> None:
     assert ys  # clutch height came from geometry, not a guessed origin dump
 
 
-def test_hinge_is_not_stud_placed() -> None:
-    catalog = load_connectivity(set_number="60304", extra_parts=["92582.dat", "3031.dat"])
+def test_hinge_plate_sits_on_studs_and_cylinder_clicks_on() -> None:
+    catalog = load_connectivity(
+        set_number="60304", extra_parts=["92582.dat", "57360.dat", "3031.dat"]
+    )
     engine = PlacementEngine(catalog)
     model = ModelState()
     first, _ = engine.propose_poses(model, ldraw_part="3031.dat", ldraw_color=2)
     model.parts.append(first[0].part)
     model.connectivity.append(engine.lookup("3031.dat"))
     poses, why = engine.propose_poses(model, ldraw_part="92582.dat", ldraw_color=71)
-    assert poses == []
-    assert "hinge" in why.lower() or "stud" in why.lower()
+    assert poses, why
+    model.parts.append(poses[0].part)
+    model.connectivity.append(engine.lookup("92582.dat"))
+    clicks, why = engine.propose_poses(model, ldraw_part="57360.dat", ldraw_color=0)
+    assert clicks, why
+    assert "hinge" in clicks[0].note.lower()
+
+
+def test_bar_tile_sits_on_plate_and_sign_clips_on() -> None:
+    catalog = load_connectivity(
+        set_number="60304", extra_parts=["3031.dat", "98549.dat", "15210.dat"]
+    )
+    engine = PlacementEngine(catalog)
+    model = ModelState()
+    first, _ = engine.propose_poses(model, ldraw_part="3031.dat", ldraw_color=2)
+    model.parts.append(first[0].part)
+    model.connectivity.append(engine.lookup("3031.dat"))
+    poles, why = engine.propose_poses(model, ldraw_part="98549.dat", ldraw_color=71)
+    assert poles, why
+    model.parts.append(poles[0].part)
+    model.connectivity.append(engine.lookup("98549.dat"))
+    signs, why = engine.propose_poses(model, ldraw_part="15210.dat", ldraw_color=15)
+    assert signs, why
+    assert "clip" in signs[0].note.lower()
 
 
 def test_picture_check_accepts_same_image_and_rejects_blank() -> None:

@@ -1,10 +1,10 @@
 {
   "set_number": "60304",
-  "source": "Stud positions extracted from the LDraw Parts Library. CC BY 2.0 / 4.0. Not a placement of any booklet.",
+  "source": "Stud, clip, bar, and hinge points extracted from the LDraw Parts Library. CC BY 2.0 / 4.0. Not a placement of any booklet.",
   "parts": {
     "15210.dat": {
       "title": "Roadsign Clip-on  2 x  2 Square with C-Clip",
-      "unsupported_reason": "This piece uses a clip connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -20.0,
         -20.0,
@@ -13,14 +13,29 @@
       "max_xyz": [
         20.0,
         20.0,
-        4.792534421999999
+        -10.0
       ],
       "males": [],
-      "females": []
+      "females": [],
+      "clips": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        }
+      ],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "15210p01.dat": {
       "title": "Roadsign Clip-on  2 x  2 Square with C-Clip",
-      "unsupported_reason": "This piece uses a clip connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -20.0,
         -20.0,
@@ -29,10 +44,25 @@
       "max_xyz": [
         20.0,
         20.0,
-        4.792534421999999
+        -10.0
       ],
       "males": [],
-      "females": []
+      "females": [],
+      "clips": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        }
+      ],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "2431.dat": {
       "title": "Tile  1 x  4 with Groove",
@@ -53,27 +83,72 @@
           "x": -30.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        },
+        {
+          "x": -20.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        },
+        {
+          "x": 20.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": []
     },
     "2431p70.dat": {
       "title": "Tile  1 x  4 with Solar Panels Pattern",
@@ -94,27 +169,72 @@
           "x": -30.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        },
+        {
+          "x": -20.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        },
+        {
+          "x": 20.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": []
     },
     "2435.dat": {
       "title": "Plant Tree Pyramidal  3 x  3 x  4",
@@ -135,13 +255,21 @@
           "x": 0.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "24855.dat": {
       "title": "Plant Flower Stem with Bar and Hole",
-      "unsupported_reason": "This piece uses a bar connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -25.1006075855,
         -27.483688283499998,
@@ -153,7 +281,39 @@
         22.017988969
       ],
       "males": [],
-      "females": []
+      "females": [],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [
+        {
+          "x": 0.0,
+          "y": -27.483688283499998,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        }
+      ],
+      "bars": [
+        {
+          "x1": 0.0,
+          "y1": 20.0,
+          "z1": 0.0,
+          "x2": 0.0,
+          "y2": 12.0,
+          "z2": 0.0
+        },
+        {
+          "x1": 0.0,
+          "y1": 8.0,
+          "z1": 0.0,
+          "x2": 0.0,
+          "y2": 0.0,
+          "z2": 0.0
+        }
+      ]
     },
     "3023b.dat": {
       "title": "Plate  1 x  2",
@@ -173,13 +333,19 @@
           "x": -10.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -187,19 +353,40 @@
           "x": -10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": []
     },
     "30261p02.dat": {
       "title": "Roadsign Clip-on  2 x  2 Round with Speed Limit \"50\" Pattern",
-      "unsupported_reason": "This piece uses a clip connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -20.0,
         -20.0,
@@ -208,10 +395,25 @@
       "max_xyz": [
         20.0,
         20.0,
-        3.9520241
+        -6.0
       ],
       "males": [],
-      "females": []
+      "females": [],
+      "clips": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        }
+      ],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "3031.dat": {
       "title": "Plate  4 x  4",
@@ -231,97 +433,145 @@
           "x": 30.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -329,99 +579,152 @@
           "x": 30.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "3035.dat": {
       "title": "Plate  4 x  8",
@@ -441,193 +744,289 @@
           "x": 70.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 0.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 0.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -635,195 +1034,296 @@
           "x": 70.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "3069b.dat": {
       "title": "Tile  1 x  2 with Groove",
@@ -844,19 +1344,30 @@
           "x": -10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "32606.dat": {
       "title": "Plant Flower with  7 Alternate Petals with Bar and Pin Hole",
-      "unsupported_reason": "This piece uses a bar connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -13.300349,
         -16.2004,
@@ -868,7 +1379,21 @@
         13.5
       ],
       "males": [],
-      "females": []
+      "females": [],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": [
+        {
+          "x1": 0.0,
+          "y1": 0.0,
+          "z1": 0.0,
+          "x2": 0.0,
+          "y2": -8.0,
+          "z2": 0.0
+        }
+      ]
     },
     "32607.dat": {
       "title": "Plate  1 x  1 Round with  3 Leaves",
@@ -888,7 +1413,10 @@
           "x": 0.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -896,9 +1424,27 @@
           "x": 0.0,
           "y": 3.3,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": []
     },
     "3299.dat": {
       "title": "Slope Brick 33  2 x  4 Double",
@@ -919,55 +1465,84 @@
           "x": -30.0,
           "y": 24.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 24.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 24.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 24.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 24.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 24.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 24.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 24.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "42445.dat": {
       "title": "Bar 12L with Plate  1 x  2 with Solid Studs and Hollow Stud",
-      "unsupported_reason": "This piece uses a bar connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -10.0,
         -4.0,
@@ -983,13 +1558,19 @@
           "x": 0.0,
           "y": 0.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 0.0,
           "y": 0.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -997,26 +1578,72 @@
           "x": 0.0,
           "y": 8.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 0.0,
           "y": 8.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        }
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": 4.0,
+          "z": -100.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": [
+        {
+          "x1": 0.0,
+          "y1": 4.0,
+          "z1": -80.0,
+          "x2": 0.0,
+          "y2": 4.0,
+          "z2": 80.0
+        },
+        {
+          "x1": 0.0,
+          "y1": 4.0,
+          "z1": 100.0,
+          "x2": 0.0,
+          "y2": 4.0,
+          "z2": 120.0
+        },
+        {
+          "x1": 0.0,
+          "y1": -4.0,
+          "z1": 90.0,
+          "x2": 0.0,
+          "y2": 4.0,
+          "z2": 90.0
         }
       ]
     },
     "44301b.dat": {
       "title": "Hinge Plate  1 x  2 Locking without Groove with Single Finger on End Vertical",
-      "unsupported_reason": "This piece uses a hinge connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -20.0,
-        -5.380000000000001,
+        0.0,
         -10.0
       ],
       "max_xyz": [
-        35.35,
+        20.0,
         8.0,
         10.0
       ],
@@ -1025,13 +1652,19 @@
           "x": 10.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -1039,15 +1672,46 @@
           "x": 10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [
+        {
+          "x": 20.0,
+          "y": 2.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 0.0,
+          "az": 1.0
+        }
+      ],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": []
     },
     "49668.dat": {
       "title": "Plate  1 x  1 with Tooth In-line",
@@ -1067,28 +1731,48 @@
           "x": 0.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
         {
           "x": 0.0,
           "y": 8.0,
+          "z": -20.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        },
+        {
+          "x": 0.0,
+          "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "54657.dat": {
       "title": "Hinge Plate  1 x  2 Locking with Dual Finger on End Vertical, 7 Teeth",
-      "unsupported_reason": "This piece uses a hinge connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -20.0,
         -4.0,
         -10.0
       ],
       "max_xyz": [
-        36.0,
+        26.0,
         8.0,
         10.0
       ],
@@ -1097,13 +1781,19 @@
           "x": 10.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -1111,23 +1801,63 @@
           "x": 10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [
+        {
+          "x": 26.0,
+          "y": 2.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 0.0,
+          "az": 1.0
+        },
+        {
+          "x": 26.0,
+          "y": 2.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 0.0,
+          "az": -1.0
+        }
+      ],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": 4.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": -1.0,
+          "az": 0.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": []
     },
     "57360.dat": {
       "title": "Hinge Arm Locking with Dual Finger with 7 Fingers and Semi-Reduced Axlehole without Slots",
-      "unsupported_reason": "This piece uses a hinge connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -9.0,
         -9.0,
-        -16.0
+        0.0
       ],
       "max_xyz": [
         9.0,
@@ -1135,7 +1865,31 @@
         20.0
       ],
       "males": [],
-      "females": []
+      "females": [],
+      "clips": [],
+      "hinges": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 1.0,
+          "ay": 0.0,
+          "az": 0.0
+        },
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": -1.0,
+          "ay": 0.0,
+          "az": 0.0
+        }
+      ],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "69958.dat": {
       "title": "Plate 16 x 16 x  0.667 with Cutouts and Recessed Studs",
@@ -1155,385 +1909,577 @@
           "x": -150.0,
           "y": 8.0,
           "z": -50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": -50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 8.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 8.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 8.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 8.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": 110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": 90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": 50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": 110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": 90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": 50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 8.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 8.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 8.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 8.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -1541,391 +2487,588 @@
           "x": -150.0,
           "y": 16.0,
           "z": -50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": -50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": -90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": -110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 16.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 16.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 16.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 16.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": -150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": 110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": 90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": 50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": 110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": 90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": 50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": 110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": 90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": 50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": 110.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": 90.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": 50.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 16.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 16.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 16.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 16.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": 150.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "71771.dat": {
       "title": "Slope Brick Curved  5 x  8 x  0.667 without Studs",
-      "unsupported_reason": "This road piece has no top studs and joins with a clip. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -80.0,
         0.0,
@@ -1942,243 +3085,368 @@
           "x": -70.0,
           "y": 16.0,
           "z": -80.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": -60.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": -40.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": -20.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": -80.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": -60.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": -40.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": -20.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 16.0,
           "z": -80.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 16.0,
           "z": -60.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 16.0,
           "z": -40.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 16.0,
           "z": -20.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 16.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -80.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -60.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -40.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -20.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -80.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -60.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -40.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -20.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 16.0,
           "z": -80.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 16.0,
           "z": -60.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 16.0,
           "z": -40.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 16.0,
           "z": -20.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 16.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": -80.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": -60.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": -40.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": -20.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": -80.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": -60.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": -40.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": -20.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "71772p01.dat": {
       "title": "Plate  8 x 16 x  0.667 with Cutouts and Recessed Studs with Crosswalk Pattern",
@@ -2198,193 +3466,289 @@
           "x": 150.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 8.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 8.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 8.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -2392,195 +3756,296 @@
           "x": 150.0,
           "y": 16.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 150.0,
           "y": 16.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 16.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 16.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": -30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -150.0,
           "y": 16.0,
           "z": 30.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -110.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -90.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -70.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -50.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 16.0,
           "z": -70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 50.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 70.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 90.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 110.0,
           "y": 16.0,
           "z": 70.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "87079.dat": {
       "title": "Tile  2 x  4",
@@ -2601,51 +4066,80 @@
           "x": -30.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "87079p0f.dat": {
       "title": "Tile  2 x  4 with White Stripe Pattern",
@@ -2666,51 +4160,80 @@
           "x": -30.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -30.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 10.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": 30.0,
           "y": 8.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "87087.dat": {
       "title": "Brick  1 x  1 with Stud on 1 Side",
@@ -2730,13 +4253,19 @@
           "x": 0.0,
           "y": 10.0,
           "z": -10.0,
-          "axis": "z"
+          "axis": "z",
+          "ax": 0.0,
+          "ay": 0.0,
+          "az": 1.0
         },
         {
           "x": 0.0,
           "y": 0.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
@@ -2744,16 +4273,34 @@
           "x": 0.0,
           "y": 24.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": 10.0,
+          "z": -10.0,
+          "axis": "z",
+          "ax": 0.0,
+          "ay": 0.0,
+          "az": 1.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": []
     },
     "92582.dat": {
       "title": "Hinge Plate  2 x  2 Locking with Single Finger On Top",
-      "unsupported_reason": "This piece uses a hinge connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -20.0,
-        -11.35,
+        0.0,
         -20.0
       ],
       "max_xyz": [
@@ -2766,29 +4313,74 @@
           "x": -10.0,
           "y": 0.0,
           "z": 10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 0.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
         {
           "x": -10.0,
           "y": 8.0,
-          "z": 10.0,
-          "axis": "y"
+          "z": -10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         },
         {
           "x": -10.0,
           "y": 8.0,
+          "z": 10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        },
+        {
+          "x": 10.0,
+          "y": 8.0,
           "z": -10.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        },
+        {
+          "x": 10.0,
+          "y": 8.0,
+          "z": 10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [
+        {
+          "x": 10.0,
+          "y": 1.0,
+          "z": 0.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 0.0,
+          "az": 1.0
+        }
+      ],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "98138.dat": {
       "title": "Tile  1 x  1 Round with Groove",
@@ -2809,13 +4401,21 @@
           "x": 0.0,
           "y": 8.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
-      ]
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [],
+      "bar_holes": [],
+      "bars": []
     },
     "98549.dat": {
       "title": "Tile  2 x  2 with Bar and Stud with Stop Ring",
-      "unsupported_reason": "This piece uses a bar connection. The first placement pass only tries ordinary top studs.",
+      "unsupported_reason": "",
       "min_xyz": [
         -20.0,
         -112.0,
@@ -2831,15 +4431,72 @@
           "x": 0.0,
           "y": -112.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
         }
       ],
       "females": [
         {
-          "x": 0.0,
+          "x": -10.0,
           "y": 8.0,
+          "z": -10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        },
+        {
+          "x": -10.0,
+          "y": 8.0,
+          "z": 10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        },
+        {
+          "x": 10.0,
+          "y": 8.0,
+          "z": -10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        },
+        {
+          "x": 10.0,
+          "y": 8.0,
+          "z": 10.0,
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        }
+      ],
+      "clips": [],
+      "hinges": [],
+      "hollows": [
+        {
+          "x": 0.0,
+          "y": -112.0,
           "z": 0.0,
-          "axis": "y"
+          "axis": "y",
+          "ax": 0.0,
+          "ay": 1.0,
+          "az": 0.0
+        }
+      ],
+      "bar_holes": [],
+      "bars": [
+        {
+          "x1": 0.0,
+          "y1": -109.0,
+          "z1": 0.0,
+          "x2": 0.0,
+          "y2": -4.450000000000003,
+          "z2": 0.0
         }
       ]
     }
