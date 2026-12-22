@@ -2,13 +2,13 @@
 
 Evidence order:
   1. Harvest the booklet parts-list pictures and pair each with its element number.
-  2. Fit a small local matcher on those labeled crops only.
+  2. Fit a small local matcher on those labeled crops, plus any extra labeled
+     pictures harvested from Tim's other uploaded manuals.
   3. Re-score each step callout with that matcher, plus the booklet picture
      and an LDraw render when the LDraw library is installed.
 
-Always returns a shortlist plus confidence. The matcher is a first cut on
-one booklet. It is not trained on Rebrickable images, and it is not a claim
-of high accuracy.
+Always returns a shortlist plus confidence. The matcher is a first cut.
+It is not trained on Rebrickable images, and it is not a claim of high accuracy.
 """
 
 from __future__ import annotations
@@ -34,13 +34,18 @@ from brick_instruction_builder.models import (
     save_job,
 )
 from brick_instruction_builder.pipeline.boxes import foreground_bbox
+from brick_instruction_builder.pipeline.harvest import (
+    harvest_root_from_env_or_default,
+    load_harvest_crops,
+    pdf_hash,
+)
 from brick_instruction_builder.pipeline.matcher import (
     FittedMatcher,
     LabeledCrop,
     fit_matcher,
     write_harvest_labels,
 )
-from brick_instruction_builder.pipeline.pdftext import extract_page_texts, pdf_box_to_image
+from brick_instruction_builder.pipeline.pdftext import PageText, extract_page_texts, pdf_box_to_image
 from brick_instruction_builder.pipeline.regions import run_regions
 from brick_instruction_builder.pipeline.review_html import write_html
 from brick_instruction_builder.pipeline.steps import _read_render_scale
@@ -54,7 +59,7 @@ class PartsListRef:
     item: InventoryItem | None
 
 
-def run_identify(job_dir: Path) -> Job:
+def run_identify(job_dir: Path, *, harvest_dir: Path | None = None) -> Job:
     job = load_job(job_dir)
     if job.page_count == 0:
         raise SystemExit(
@@ -100,7 +105,38 @@ def run_identify(job_dir: Path) -> Job:
         for ref in refs
     ]
     write_harvest_labels(labeled, refs_dir)
-    matcher = fit_matcher(labeled)
+    extra_root = harvest_root_from_env_or_default(harvest_dir)
+    extra = []
+    booklet_count = 1
+    if extra_root is not None:
+        extra = load_harvest_crops(
+            extra_root,
+            skip_pdf_hash=job.pdf_hash or pdf_hash(job.pdf_path),
+        )
+        extra_books = 0
+        current_hash = job.pdf_hash or pdf_hash(job.pdf_path)
+        for folder in extra_root.iterdir():
+            labels_path = folder / "labels.json"
+            meta_path = folder / "booklet.json"
+            if not folder.is_dir() or not labels_path.is_file():
+                continue
+            if meta_path.is_file():
+                try:
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                except json.JSONDecodeError:
+                    meta = {}
+                if meta.get("pdf_hash") == current_hash:
+                    continue
+            try:
+                rows = json.loads(labels_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                rows = []
+            if rows:
+                extra_books += 1
+        booklet_count = 1 + extra_books
+        if extra:
+            labeled = labeled + extra
+    matcher = fit_matcher(labeled, booklet_count=booklet_count)
     matcher_note = (
         matcher.note
         if matcher is not None
@@ -176,6 +212,8 @@ def run_identify(job_dir: Path) -> Job:
         "renders": len(renders),
         "matcher_fitted": matcher is not None,
         "matcher_note": matcher_note,
+        "harvest_extra_crops": len(extra),
+        "harvest_booklets": booklet_count,
     }
     write_pass4_report(job, out=out, stats=stats)
     _write_pass4_html(job, out=out, stats=stats)
@@ -197,111 +235,134 @@ def _maybe_renderer() -> tuple[LDrawRenderer | None, str]:
 
 def _extract_booklet_parts_list(job: Job, *, scale: float) -> list[PartsListRef]:
     pages = extract_page_texts(job.pdf_path, page_count=job.page_count)
-    inventory_by_element = {item.element_id: item for item in job.inventory if item.element_id}
+    page_images: dict[int, Image.Image] = {}
+    for page in pages:
+        image_path = job.pages_dir / f"{page.page:03d}.png"
+        if image_path.is_file():
+            with Image.open(image_path) as im:
+                page_images[page.page] = im.convert("RGB")
+    return extract_parts_list_refs(
+        pages,
+        page_images=page_images,
+        scale=scale,
+        inventory=job.inventory,
+    )
+
+
+def extract_parts_list_refs(
+    pages: list[PageText],
+    *,
+    page_images: dict[int, Image.Image],
+    scale: float,
+    inventory: list[InventoryItem] | None = None,
+) -> list[PartsListRef]:
+    """Crop each labeled drawing on pages that print many element numbers."""
+    inventory_by_element = {
+        item.element_id: item for item in (inventory or []) if item.element_id
+    }
     refs: list[PartsListRef] = []
     for page in pages:
         long_ids = [n for n in page.numbers if len(n.text) >= 6 and not n.followed_by_x]
         if len(long_ids) < 8:
             continue
-        image_path = job.pages_dir / f"{page.page:03d}.png"
-        if not image_path.is_file():
+        rgb = page_images.get(page.page)
+        if rgb is None:
             continue
-        with Image.open(image_path) as im:
-            rgb = im.convert("RGB")
-            placed: list[dict] = []
-            for element in long_ids:
-                qty = _quantity_above(element, page.quantities)
-                e_left, e_top, e_right, e_bottom = pdf_box_to_image(
-                    left=element.left,
-                    bottom=element.bottom,
-                    right=element.right,
-                    top=element.top,
+        rgb = rgb.convert("RGB")
+        placed: list[dict] = []
+        for element in long_ids:
+            qty = _quantity_above(element, page.quantities)
+            e_left, e_top, e_right, e_bottom = pdf_box_to_image(
+                left=element.left,
+                bottom=element.bottom,
+                right=element.right,
+                top=element.top,
+                page_height=page.height,
+                scale=scale,
+                page=page.page,
+            )
+            crop_bottom = int(e_top) - 2
+            cx = (e_left + e_right) / 2.0
+            if qty is not None:
+                q_left, q_top, q_right, q_bottom = pdf_box_to_image(
+                    left=qty.left,
+                    bottom=qty.bottom,
+                    right=qty.right,
+                    top=qty.top,
                     page_height=page.height,
                     scale=scale,
                     page=page.page,
                 )
-                crop_bottom = int(e_top) - 2
-                cx = (e_left + e_right) / 2.0
-                if qty is not None:
-                    q_left, q_top, q_right, q_bottom = pdf_box_to_image(
-                        left=qty.left,
-                        bottom=qty.bottom,
-                        right=qty.right,
-                        top=qty.top,
-                        page_height=page.height,
-                        scale=scale,
-                        page=page.page,
-                    )
-                    crop_bottom = int(q_top) - 1
-                    cx = (q_left + q_right) / 2.0
-                placed.append(
-                    {
-                        "element": element,
-                        "qty": qty,
-                        "cx": cx,
-                        "crop_bottom": crop_bottom,
-                        "element_bottom": int(e_bottom),
-                    }
+                crop_bottom = int(q_top) - 1
+                cx = (q_left + q_right) / 2.0
+            placed.append(
+                {
+                    "element": element,
+                    "qty": qty,
+                    "cx": cx,
+                    "crop_bottom": crop_bottom,
+                    "element_bottom": int(e_bottom),
+                }
+            )
+        columns = _column_centers([item["cx"] for item in placed])
+        for item in placed:
+            element = item["element"]
+            qty = item["qty"]
+            cx = item["cx"]
+            crop_bottom = item["crop_bottom"]
+            col_i = min(range(len(columns)), key=lambda i: abs(columns[i] - cx))
+            crop_left = 6 if col_i == 0 else int((columns[col_i - 1] + columns[col_i]) / 2)
+            crop_right = (
+                rgb.width - 6
+                if col_i == len(columns) - 1
+                else int((columns[col_i] + columns[col_i + 1]) / 2)
+            )
+            same_col = [
+                other
+                for other in placed
+                if min(range(len(columns)), key=lambda i: abs(columns[i] - other["cx"])) == col_i
+            ]
+            above = [other for other in same_col if other["element_bottom"] < crop_bottom - 8]
+            crop_top = 6 if not above else max(other["element_bottom"] for other in above) + 3
+            crop_left = max(0, crop_left)
+            crop_right = min(rgb.width, crop_right)
+            crop_top = max(0, crop_top)
+            if crop_bottom - crop_top < 8 or crop_right - crop_left < 8:
+                continue
+            crop_left, crop_top, crop_right, crop_bottom = _expand_picture_cell(
+                rgb, crop_left, crop_top, crop_right, crop_bottom
+            )
+            tight = _component_near_label(
+                rgb,
+                left=crop_left,
+                top=crop_top,
+                right=crop_right,
+                bottom=crop_bottom,
+                cx=cx,
+            ) or foreground_bbox(
+                rgb,
+                left=crop_left,
+                top=crop_top,
+                right=crop_right,
+                bottom=crop_bottom,
+                ignore_blue=False,
+            )
+            if tight:
+                pad = 3
+                crop_left = max(0, tight[0] - pad)
+                crop_top = max(0, tight[1] - pad)
+                crop_right = min(rgb.width, tight[2] + pad)
+                crop_bottom = min(rgb.height, tight[3] + pad)
+            crop = rgb.crop((crop_left, crop_top, crop_right, crop_bottom))
+            quantity = int(qty.text) if qty is not None else 1
+            refs.append(
+                PartsListRef(
+                    element_id=element.text,
+                    quantity=quantity,
+                    crop=crop,
+                    item=inventory_by_element.get(element.text),
                 )
-            columns = _column_centers([item["cx"] for item in placed])
-            for item in placed:
-                element = item["element"]
-                qty = item["qty"]
-                cx = item["cx"]
-                crop_bottom = item["crop_bottom"]
-                col_i = min(range(len(columns)), key=lambda i: abs(columns[i] - cx))
-                crop_left = 6 if col_i == 0 else int((columns[col_i - 1] + columns[col_i]) / 2)
-                crop_right = (
-                    rgb.width - 6
-                    if col_i == len(columns) - 1
-                    else int((columns[col_i] + columns[col_i + 1]) / 2)
-                )
-                same_col = [
-                    other
-                    for other in placed
-                    if min(range(len(columns)), key=lambda i: abs(columns[i] - other["cx"])) == col_i
-                ]
-                above = [other for other in same_col if other["element_bottom"] < crop_bottom - 8]
-                crop_top = 6 if not above else max(other["element_bottom"] for other in above) + 3
-                crop_left = max(0, crop_left)
-                crop_right = min(rgb.width, crop_right)
-                crop_top = max(0, crop_top)
-                if crop_bottom - crop_top < 8 or crop_right - crop_left < 8:
-                    continue
-                crop_left, crop_top, crop_right, crop_bottom = _expand_picture_cell(
-                    rgb, crop_left, crop_top, crop_right, crop_bottom
-                )
-                tight = _component_near_label(
-                    rgb,
-                    left=crop_left,
-                    top=crop_top,
-                    right=crop_right,
-                    bottom=crop_bottom,
-                    cx=cx,
-                ) or foreground_bbox(
-                    rgb,
-                    left=crop_left,
-                    top=crop_top,
-                    right=crop_right,
-                    bottom=crop_bottom,
-                    ignore_blue=False,
-                )
-                if tight:
-                    pad = 3
-                    crop_left = max(0, tight[0] - pad)
-                    crop_top = max(0, tight[1] - pad)
-                    crop_right = min(rgb.width, tight[2] + pad)
-                    crop_bottom = min(rgb.height, tight[3] + pad)
-                crop = rgb.crop((crop_left, crop_top, crop_right, crop_bottom))
-                quantity = int(qty.text) if qty is not None else 1
-                refs.append(
-                    PartsListRef(
-                        element_id=element.text,
-                        quantity=quantity,
-                        crop=crop,
-                        item=inventory_by_element.get(element.text),
-                    )
-                )
+            )
     return refs
 
 
@@ -813,6 +874,7 @@ def write_pass4_report(job: Job, *, out: Path, stats: dict) -> Path:
         "",
         f"- Set inventory lines: **{stats['inventory_count']}**",
         f"- Booklet parts-list pictures: **{stats['parts_list_refs']}**",
+        f"- Extra harvested pictures from other booklets: **{stats.get('harvest_extra_crops', 0)}**",
         f"- Callout parts checked: **{stats['total_parts']}**",
         f"- High-confidence matches: **{stats['high']}**",
         f"- Weak / unknown matches: **{stats['weak']}**",
@@ -826,8 +888,9 @@ def write_pass4_report(job: Job, *, out: Path, stats: dict) -> Path:
         "- Booklet callouts are small and drawn at an angle. Similar tiles and plates can swap.",
         "- Printed parts (signs, solar panel, road stripe) are harder than plain molds.",
         "- A shortlist is not a 3D placement. Where the piece goes is a later stage.",
-        "- The matcher was fitted on this booklet's own parts-list pictures only.",
-        "  One booklet is not enough to claim high accuracy. Rebrickable images were not used.",
+        "- The matcher was fitted on labeled parts-list pictures from Tim's booklets.",
+        "  Extra manuals add more pictures. This is still not a high-accuracy claim.",
+        "  Rebrickable images were not used.",
         "",
     ]
     if weak_matching:
@@ -836,7 +899,7 @@ def write_pass4_report(job: Job, *, out: Path, stats: dict) -> Path:
                 "## Matching quality",
                 "",
                 "Matching is **not strong enough** to trust unattended. This first-cut matcher",
-                "was fitted on one booklet. Later manuals from Tim can add more labeled pictures.",
+                "was fitted on labeled booklet pictures. More of Tim's manuals can add more.",
                 "Do not train on Rebrickable photos or catalog dumps.",
                 "",
             ]
@@ -848,7 +911,7 @@ def write_pass4_report(job: Job, *, out: Path, stats: dict) -> Path:
                 "",
                 "On this booklet, more callouts got a top match that was clearly ahead of the runner-up.",
                 "That is not proof the part is right. Keep reviewing medium/low rows, and glance at high",
-                "rows too. This is still a first cut on one booklet, not a finished vision model.",
+                "rows too. This is still a first cut, not a finished vision model.",
                 "",
             ]
         )

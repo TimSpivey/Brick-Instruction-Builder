@@ -16,6 +16,8 @@ venv/
 # Job working folders (page images, crops, drafts)
 jobs/*/
 !jobs/.gitkeep
+jobs/harvest/
+
 
 # Local instruction PDFs for Tim's runs (copyrighted LEGO booklets —
 # keep them on your machine; do not commit full official booklets).

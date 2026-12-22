@@ -17,7 +17,7 @@ This tool reads the booklet in **four passes**, the way Tim asked to check the w
 3. **For each step, find the assembly picture and the parts list.**
 4. **Identify each part** in that list. The tool first copies the pictures from the back of the booklet and pairs each picture with the element number printed under it. It then fits a small local matcher on those labeled pictures and scores the step callouts again. You still get a shortlist and a confidence label, not a forced guess.
 
-This matcher is a **first cut on one booklet** (LEGO City 60304). It is **not** a finished vision model, and one booklet is not enough to claim high accuracy. Later, more of Tim’s own manuals can add more labeled pictures. Rebrickable catalog photos must not be used to train it.
+This matcher is a **first cut**. It started on LEGO City **60304**, then added labeled parts-list pictures from more of Tim’s own manuals. It is **not** a finished vision model, and these booklets are not enough to claim high accuracy. Rebrickable catalog photos must not be used to train it. Official PDFs and harvested crops stay on your computer.
 
 Each booklet step is stored as its own mini-model. That matches how a person builds.
 
@@ -110,7 +110,7 @@ That page links to all four passes.
 
 - Open `jobs/<job-folder>/passes/04-identify/index.html`
 - Each part picture gets a shortlist from the 60304 inventory
-- The matcher was fitted on this booklet’s own parts-list pictures
+- The matcher was fitted on labeled parts-list pictures from this booklet and, if present, `jobs/harvest`
 - High confidence = the top match was clearly ahead
 - Medium / low = please look
 - Compare a row with the shortlist picture: the callout is on the left, then the top three inventory pictures
@@ -130,6 +130,17 @@ bib identify jobs/<job-folder>
 
 `bib layout` still runs passes 1–3 together.
 
+### 7. Add labeled pictures from more of your own booklets
+
+Pass 4 can fit the matcher on extra parts-list pictures from other manuals you already have:
+
+```bash
+bib harvest /path/to/your-pdf-folder --out jobs/harvest
+bib identify jobs/<job-folder> --harvest jobs/harvest
+```
+
+Keep the PDFs and the harvest folder on your computer. They stay off git. A multi-booklet set often prints the parts list only in the last booklet. Harvest copies a page only when it can read the printed element numbers.
+
 ---
 
 ## Commands at a glance
@@ -141,6 +152,7 @@ bib identify jobs/<job-folder>
 | `bib steps JOB` | Pass 1: find step numbers |
 | `bib check-steps JOB` | Pass 2: sequence / completeness |
 | `bib regions JOB` | Pass 3: assembly picture + parts list |
+| `bib harvest PDF_OR_FOLDER` | Copy labeled parts-list pictures from Tim’s booklets |
 | `bib identify JOB` | Pass 4: part shortlists |
 | `bib layout JOB` | Passes 1–3 together |
 | `bib run PDF --set 60304 --through identify` | All of the above, then stop for review |
@@ -157,7 +169,8 @@ bib identify jobs/<job-folder>
 - A high confidence label means the top picture match was clearly ahead. It is not proof the part is right. Similar gray tiles often score close together.
 - Printed parts (signs, solar tile, road stripe) are harder than plain bricks.
 - Part ID is a shortlist, not proof. Placement is not done.
-- The mini matcher is a first cut on the 60304 booklet only. More of Tim’s own manuals later. It was not trained on Rebrickable images.
+- The mini matcher is a first cut on Tim’s own manuals. It was not trained on Rebrickable images. More booklets help, but they are not a high-accuracy claim.
+- Some booklets in a multi-booklet set have no parts-list page. Those files add no labeled pictures.
 
 Inventory mapping for set 60304 uses booklet element numbers plus [Rebrickable](https://rebrickable.com/downloads/) catalog data (please credit Rebrickable). LDraw geometry, when used, comes from the LDraw Parts Library.
 
