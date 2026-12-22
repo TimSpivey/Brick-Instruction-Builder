@@ -55,6 +55,9 @@ class PartCandidate:
     quantity: int = 1
     score: float = 0.0
     evidence: str = ""  # short plain-language reason
+    element_id: str = ""
+    name: str = ""
+    color_name: str = ""
 
 
 @dataclass
@@ -89,6 +92,9 @@ class Callout:
     candidates: list[PartCandidate] = field(default_factory=list)
     chosen: PartCandidate | None = None
     confidence: Confidence = Confidence.UNKNOWN
+    kind: str = "part"  # part | context | sub_build | callout_box
+    notes: str = ""
+    crop_path: str = ""
 
 
 @dataclass
@@ -118,6 +124,15 @@ class StepMiniModel:
     needs_review: bool = False
     review_notes: str = ""
     omitted: list[str] = field(default_factory=list)
+    # Pass 1: pixel box of the printed step digits
+    number_box: BoundingBox | None = None
+    # Which printed run this belongs to (City books restart 1…N per bag)
+    sequence_id: int | None = None
+    # Pass 3: big model picture vs the parts box for this step
+    assembly: BoundingBox | None = None
+    parts_list_box: BoundingBox | None = None
+    parts_list_note: str = ""
+    sub_build_numbers: list[int] = field(default_factory=list)
 
     def ensure_submodel_name(self) -> str:
         if not self.submodel_name:
@@ -134,6 +149,10 @@ class InventoryItem:
     ldraw_color: int
     quantity: int
     name: str = ""
+    element_id: str = ""
+    color_name: str = ""
+    rgb: str = ""
+    ldraw_part_fallback: str = ""
 
 
 @dataclass
@@ -166,6 +185,14 @@ class Job:
     @property
     def steps_dir(self) -> Path:
         return self.job_dir / "steps"
+
+    @property
+    def passes_dir(self) -> Path:
+        return self.job_dir / "passes"
+
+    @property
+    def review_dir(self) -> Path:
+        return self.job_dir / "review"
 
     @property
     def model_path(self) -> Path:
@@ -210,9 +237,7 @@ def load_job(job_dir: Path) -> Job:
 
 
 def _job_from_dict(data: dict[str, Any]) -> Job:
-    inventory = [
-        InventoryItem(**item) for item in data.get("inventory", [])
-    ]
+    inventory = [_inventory_from_dict(item) for item in data.get("inventory", [])]
     steps = [_step_from_dict(s) for s in data.get("steps", [])]
     return Job(
         job_id=data["job_id"],
@@ -228,12 +253,25 @@ def _job_from_dict(data: dict[str, Any]) -> Job:
     )
 
 
+def _inventory_from_dict(data: dict[str, Any]) -> InventoryItem:
+    return InventoryItem(
+        ldraw_part=data.get("ldraw_part", ""),
+        ldraw_color=int(data.get("ldraw_color", 16)),
+        quantity=int(data.get("quantity", 0)),
+        name=data.get("name", ""),
+        element_id=data.get("element_id", ""),
+        color_name=data.get("color_name", ""),
+        rgb=data.get("rgb", ""),
+        ldraw_part_fallback=data.get("ldraw_part_fallback", ""),
+    )
+
+
 def _step_from_dict(data: dict[str, Any]) -> StepMiniModel:
     callouts = []
     for c in data.get("callouts", []):
         crop = BoundingBox(**c["crop"]) if c.get("crop") else None
-        candidates = [PartCandidate(**pc) for pc in c.get("candidates", [])]
-        chosen = PartCandidate(**c["chosen"]) if c.get("chosen") else None
+        candidates = [_candidate_from_dict(pc) for pc in c.get("candidates", [])]
+        chosen = _candidate_from_dict(c["chosen"]) if c.get("chosen") else None
         callouts.append(
             Callout(
                 crop=crop,
@@ -241,14 +279,23 @@ def _step_from_dict(data: dict[str, Any]) -> StepMiniModel:
                 candidates=candidates,
                 chosen=chosen,
                 confidence=Confidence(c.get("confidence", "unknown")),
+                kind=c.get("kind", "part"),
+                notes=c.get("notes", ""),
+                crop_path=c.get("crop_path", ""),
             )
         )
     added = []
     for p in data.get("added_parts", []):
+        p = dict(p)
         conf = p.pop("confidence", "unknown")
         added.append(PlacedPart(**p, confidence=Confidence(conf)))
     main = BoundingBox(**data["main_picture"]) if data.get("main_picture") else None
     printed = data.get("printed_number")
+    number_box = BoundingBox(**data["number_box"]) if data.get("number_box") else None
+    assembly = BoundingBox(**data["assembly"]) if data.get("assembly") else None
+    parts_list_box = (
+        BoundingBox(**data["parts_list_box"]) if data.get("parts_list_box") else None
+    )
     return StepMiniModel(
         step_number=int(data["step_number"]),
         page=int(data["page"]),
@@ -263,4 +310,23 @@ def _step_from_dict(data: dict[str, Any]) -> StepMiniModel:
         needs_review=bool(data.get("needs_review", False)),
         review_notes=data.get("review_notes", ""),
         omitted=list(data.get("omitted", [])),
+        number_box=number_box,
+        sequence_id=data.get("sequence_id"),
+        assembly=assembly,
+        parts_list_box=parts_list_box,
+        parts_list_note=data.get("parts_list_note", ""),
+        sub_build_numbers=list(data.get("sub_build_numbers", [])),
+    )
+
+
+def _candidate_from_dict(data: dict[str, Any]) -> PartCandidate:
+    return PartCandidate(
+        ldraw_part=data.get("ldraw_part", ""),
+        ldraw_color=int(data.get("ldraw_color", 16)),
+        quantity=int(data.get("quantity", 1)),
+        score=float(data.get("score", 0.0)),
+        evidence=data.get("evidence", ""),
+        element_id=data.get("element_id", ""),
+        name=data.get("name", ""),
+        color_name=data.get("color_name", ""),
     )

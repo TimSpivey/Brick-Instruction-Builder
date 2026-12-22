@@ -1,8 +1,6 @@
 # Brick Instruction Builder
 
-Turn a **LEGO building-instruction PDF** into an **LDraw model file** you can open in [LeoCAD](https://www.leocad.org/).
-
-This is an early **MVP**. Intake, page rendering, and **step detection** (`bib layout`) are real for official-style City booklets. Part identification and placement are **not** finished yet — those stages stop and ask you instead of guessing.
+Turn a **LEGO building-instruction PDF** into notes and pictures you can check, one booklet step at a time. The long-term goal is an **LDraw model file** you can open in [LeoCAD](https://www.leocad.org/). Placement (where each piece sits in 3D) is still later work.
 
 LEGO is a trademark of the LEGO Group. This project is independent and not affiliated with or endorsed by the LEGO Group.
 
@@ -10,153 +8,125 @@ LEGO is a trademark of the LEGO Group. This project is independent and not affil
 
 ## What this does (in plain English)
 
-A booklet is a sequence of pictures for a **person** building on a table. It does **not** contain 3D coordinates.
+A booklet is a sequence of pictures for a **person**. It does not contain 3D coordinates.
 
-So this tool follows the booklet the way a human builder would:
+This tool reads the booklet in **four passes**, the way Tim asked to check the work:
 
-1. Open the PDF and save each page as a picture.
-2. Find each numbered **step**.
-3. For that step only, figure out which new pieces were added (and their colors).
-4. Figure out where those pieces sit on the model so far.
-5. If anything is unclear, **stop and ask you** — it will not keep going with a wrong guess.
-6. Save a model file (`model.mpd`) plus a short report of what still needs work.
+1. **Find the step numbers** — only the printed numbers, nothing else.
+2. **Check that the steps look complete** — each run should count 1, 2, 3… without a gap. City books often restart at 1 for each small build; that is normal.
+3. **For each step, find the assembly picture and the parts list.**
+4. **Identify each part** in that list against the set inventory (and LDraw renders, if the LDraw library is installed). You get a shortlist and a confidence label, not a forced guess.
 
-### The important design idea: every step is a mini-model
+If matching stays weak on later sets, a small custom vision model can be considered **later**. It is **not** trained now. Rebrickable catalog data must not be used to train a model.
 
-When you build a set, you do not dump every brick at once. You finish step 1, then step 2, and so on.
-
-This project stores **each booklet step as its own mini-model** (an LDraw submodel / build step). Those mini-models are then composed into the finished `model.mpd`. That is different from one flat list of all final parts with no step structure.
+Each booklet step is stored as its own mini-model. That matches how a person builds.
 
 ---
 
-## What the MVP is for (and what it is not)
+## What this is for (and what it is not)
 
-**Good first targets**
+**Good first target**
 
-- Small official-style sets (roughly under ~150 pieces)
-- Ordinary stud parts: bricks, plates, tiles, slopes
-- You are willing to review uncertain steps
+- The test booklet: LEGO City **60304** Road Plates
+- Official-style City pages with tall step numbers
+- You are willing to open a review page and look
 
-**Not promised (do not expect these yet)**
+**Not promised yet**
 
-- One-click unattended conversion of any booklet
-- Technic pins, axles, and complex connections
-- Minifigure assembly
-- Stickers
-- Large or highly detailed sets
+- One-click conversion of any booklet
+- 3D placement of every piece
+- Technic, minifigures, stickers
+- A trained vision model
 
 ---
 
 ## How a non-coder runs this
 
-You need a computer with **Python 3.10 or newer**. On Mac or Windows, install Python from [python.org](https://www.python.org/downloads/) if you do not already have it. On Linux, use your usual package manager.
+You need **Python 3.10 or newer**.
 
-### 1. Download this project
-
-If you use GitHub Desktop or `git`, clone this repository. Or download the ZIP from GitHub and unzip it. Open a terminal (Terminal on Mac, PowerShell or Command Prompt on Windows) and go into the project folder:
+### 1. Open the project folder
 
 ```bash
 cd Brick-Instruction-Builder
 ```
 
-### 2. Create a private Python environment (recommended)
-
-```bash
-python -m venv .venv
-```
-
-Activate it:
-
-- **Mac / Linux:** `source .venv/bin/activate`
-- **Windows (PowerShell):** `.venv\Scripts\Activate.ps1`
-
-### 3. Install this tool
+### 2. Install
 
 ```bash
 python -m pip install -e .
 ```
 
-That also installs `pypdfium2`, which turns PDF pages into pictures. (We use **pypdfium2**, not PyMuPDF.)
+That installs `pypdfium2`, which turns PDF pages into pictures.
 
-### 4. Get an instruction PDF
+### 3. Put the instruction PDF in the local fixtures folder
 
-Download the official building instructions for your set from [LEGO’s building instructions page](https://www.lego.com/en-us/service/building-instructions). Keep the PDF on your computer. You will point the tool at that file path.
+Official booklets are copyrighted. Keep the PDF on your computer. The `fixtures/*.pdf` files are gitignored.
 
-Please respect LEGO’s rules about instruction booklets — this tool is meant for **your own local use** of PDFs you are allowed to have.
-
-### 5. Put your PDF somewhere local
-
-Official booklets are copyrighted. Keep them on your machine. A convenient place in this repo is the gitignored `fixtures/` folder (see `fixtures/README.md`):
+The first test file is often named `6590093.pdf`. That number is the **instruction file id**, not the set number. The set on the cover is **60304**.
 
 ```bash
-# example: Tim's LEGO City 60304 Road Plates booklet (file may be named 6590093.pdf)
 cp /path/to/6590093.pdf fixtures/6590093.pdf
 ```
 
-### 6. Run through step detection (recommended)
-
-Stop after the app finds booklet steps, so you can see what it thinks is a step:
+### 4. Run the four passes (recommended)
 
 ```bash
-bib run fixtures/6590093.pdf --set 60304 --through layout
+bib run fixtures/6590093.pdf --set 60304 --through identify
 ```
 
-Use the **set number** (`60304`), not the LEGO instruction-file id in the filename. If you omit `--set`, intake may infer `6590093` from `6590093.pdf` — that is the document id, not the set on the cover.
+Always pass `--set 60304` for this booklet.
 
-You should get a `jobs/<job-folder>/` with:
+The command prints a `jobs/<job-folder>/` path. Open this file in a web browser (File → Open):
 
-- `source/instructions.pdf` — a copy of the booklet for this job
-- `pages/001.png` … — one picture per PDF page
-- `steps/index.html` — open this in a browser to flip through detections
-- `steps/step_001/` … — each step’s `crop.png`, `overlay.png`, and `meta.json`
-- `steps/layout_report.md` (also copied to `report.md`) — counts + honest limits
-
-**Pages only** (no step detection yet):
-
-```bash
-bib run fixtures/6590093.pdf --set 60304 --through pages
+```text
+jobs/<job-folder>/review/index.html
 ```
 
-**Full pipeline** (identify/place are still stubs; stops for human review):
+That page links to all four passes.
+
+### 5. How to review each pass
+
+**Pass 1 — step numbers**
+
+- Open `jobs/<job-folder>/passes/01-step-numbers/index.html`
+- Blue box = main step number
+- Orange box = smaller number, usually a sub-build (for example the two lamp-head steps)
+- Cover, parts list, and finished-model pages should have **no** blue box
+
+**Pass 2 — completeness**
+
+- Open `jobs/<job-folder>/passes/02-completeness/index.html`
+- You should see several runs that restart at 1, then a longer run 1…16 for the road
+- A gap such as 2 then 4 would be flagged
+
+**Pass 3 — assembly and parts list**
+
+- Open `jobs/<job-folder>/passes/03-regions/index.html`
+- Red box = assembly picture
+- Blue box = parts list
+- Some steps only join pieces built earlier and have no new parts — the note should say so
+
+**Pass 4 — identify parts**
+
+- Open `jobs/<job-folder>/passes/04-identify/index.html`
+- Each part picture gets a shortlist from the 60304 inventory
+- High confidence = the top match was clearly ahead
+- Medium / low = please look
+
+Optional: install the [LDraw parts library](https://library.ldraw.org/) and set `LDRAWDIR` to that folder so pass 4 can compare against simple part renders.
+
+### 6. Run one pass at a time
 
 ```bash
-bib run path/to/instructions.pdf --set 12345
-```
-
-**Or run one stage at a time** (same order a builder would):
-
-```bash
-bib intake path/to/instructions.pdf --set 12345
+bib intake fixtures/6590093.pdf --set 60304
 bib pages jobs/<job-folder>
-bib layout jobs/<job-folder>
+bib steps jobs/<job-folder>
+bib check-steps jobs/<job-folder>
+bib regions jobs/<job-folder>
 bib identify jobs/<job-folder>
-bib place jobs/<job-folder>
-bib review jobs/<job-folder>
-bib write jobs/<job-folder>
-bib check jobs/<job-folder>
 ```
 
-The `intake` command prints the exact `jobs/...` folder name to use.
-
-### 7. Check “what the app thinks is a step”
-
-After `--through layout` (or `bib layout`):
-
-1. Open `jobs/<job-folder>/steps/index.html` in your web browser (double-click, or File → Open).
-2. Red box = guessed step region. Blue box = the tall step number from the PDF text.
-3. City books often **restart** printed numbers (1, 2, 3…) for each bag — the folder names `step_001`, `step_002`, … are the app’s global order.
-4. Read `steps/layout_report.md` for pages with no steps (cover, apps page, parts list) and other limits.
-
-This stage uses simple **text-layer heuristics** for official-style City booklets. It is **not** machine learning and will miss scans with no text, older line-art manuals, and some odd layouts.
-
-### 8. Other results
-
-- `jobs/<job-folder>/report.md` — layout report after step detection (or early pages report if you stopped at `--through pages`)
-- `jobs/<job-folder>/pages/` — pictures of each PDF page
-- `jobs/<job-folder>/source/` — booklet copy used for the job
-- `jobs/<job-folder>/model.mpd` — after `bib write`; open in LeoCAD
-
-Until part ID and placement are implemented, the model file will mainly show the **step structure**, not a finished brick-perfect build.
+`bib layout` still runs passes 1–3 together.
 
 ---
 
@@ -164,55 +134,30 @@ Until part ID and placement are implemented, the model file will mainly show the
 
 | Command | What it does |
 | --- | --- |
-| `bib intake PDF [--set N]` | Start a job folder for one booklet |
-| `bib pages JOB` | Save each PDF page as a PNG picture |
-| `bib layout JOB` | Detect steps; write crops/overlays + `steps/index.html` |
-| `bib identify JOB` | Shortlist part + color for callouts (stub) |
-| `bib place JOB` | Propose poses; **stops** when unsure |
-| `bib review JOB` | List steps that need you |
-| `bib review JOB --accept N` | Mark step N accepted after you checked it |
-| `bib write JOB` | Write `model.mpd` + `report.md` |
-| `bib check JOB` | Quick sanity status |
-| `bib run PDF [--set N]` | Run the sequence above until review |
-| `bib run PDF --through pages` | Intake + page images + early report only |
-| `bib run PDF --through layout` | Through step detection + HTML/step-folder review |
-
-Help for any command:
-
-```bash
-bib --help
-bib place --help
-```
+| `bib intake PDF --set 60304` | Start a job folder |
+| `bib pages JOB` | Save each PDF page as a picture |
+| `bib steps JOB` | Pass 1: find step numbers |
+| `bib check-steps JOB` | Pass 2: sequence / completeness |
+| `bib regions JOB` | Pass 3: assembly picture + parts list |
+| `bib identify JOB` | Pass 4: part shortlists |
+| `bib layout JOB` | Passes 1–3 together |
+| `bib run PDF --set 60304 --through identify` | All of the above, then stop for review |
+| `bib place JOB` | Placement — still stops; no fake 3D poses |
+| `bib write JOB` | Write `model.mpd` step shells |
 
 ---
 
-## Pipeline (how the pieces fit)
+## Honest limits
 
-```text
-PDF (+ optional set number)
-  → page images (pypdfium2)
-  → steps / callouts / sub-builds
-  → inventory-constrained part ID
-  → placement with human review
-  → model.mpd (step mini-models) + report
-```
+- Tuned first for this City booklet style (tall step numbers, blue parts boxes).
+- A scan with no PDF text layer will not find step numbers.
+- Splitting several parts inside one blue box can still mix two drawings when they touch. On this booklet, one lamp bar sits against a plate and its printed count is missing from the PDF text.
+- A high confidence label means the top picture match was clearly ahead. It is not proof the part is right. Similar gray tiles often score close together.
+- Printed parts (signs, solar tile, road stripe) are harder than plain bricks.
+- Part ID is a shortlist, not proof. Placement is not done.
+- No mini vision model is trained in this version.
 
-Design notes live in the project docs that describe the PDF → LDraw approach. BrickBuilderMCP / LegoMCP is a useful LDraw toolkit for other workflows; **this project is not a fork of it**, and it does not use that project as the PDF engine.
-
----
-
-## Project layout
-
-```text
-src/brick_instruction_builder/
-  cli.py                 # the `bib` command
-  models.py              # Job, StepMiniModel, callouts, placements
-  pipeline/              # one module per stage (stubs where noted)
-  ldraw/                 # writes .mpd from step mini-models
-fixtures/                # local PDFs for Tim (*.pdf gitignored)
-jobs/                    # your local runs land here (not committed)
-tests/                   # small smoke tests
-```
+Inventory mapping for set 60304 uses booklet element numbers plus [Rebrickable](https://rebrickable.com/downloads/) catalog data (please credit Rebrickable). LDraw geometry, when used, comes from the LDraw Parts Library.
 
 ---
 
@@ -228,5 +173,3 @@ pytest
 ## License
 
 MIT — see `LICENSE`.
-
-LDraw part files (when you install the LDraw library separately) have their own attribution requirements. Rebrickable data, when used later, needs attribution and must not be used to train models.

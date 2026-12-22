@@ -10,28 +10,14 @@ Tim’s test booklet is **LEGO City 60304** Road Plates. The downloaded instruct
 fixtures/6590093.pdf
 ```
 
-(About 9 MB / ~40 pages.)
-
-## Run through step detection
+## Run the four review passes
 
 From the project root, after `python -m pip install -e .`:
 
 ```bash
-bib run fixtures/6590093.pdf --set 60304 --through layout
+bib run fixtures/6590093.pdf --set 60304 --through identify
 ```
 
-Pass `--set 60304` so the job records the set on the cover. If you omit `--set`, intake may infer `6590093` from the filename.
+Then open `jobs/<job-folder>/review/index.html` in a browser.
 
-You should get a job folder under `jobs/` with:
-
-- `source/instructions.pdf` — a copy of the booklet used for this job
-- `pages/001.png` … — one picture per PDF page
-- `steps/index.html` — open in a browser to flip through “what the app thinks is a step”
-- `steps/step_001/` … — `crop.png`, `overlay.png`, `meta.json` per step
-- `steps/layout_report.md` — counts, multi-step pages, cover/parts-list notes
-
-## Pages only (no step detection)
-
-```bash
-bib run fixtures/6590093.pdf --set 60304 --through pages
-```
+Pass `--set 60304`. If you omit `--set`, intake may infer `6590093` from the filename.

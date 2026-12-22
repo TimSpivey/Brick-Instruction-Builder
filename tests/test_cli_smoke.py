@@ -63,7 +63,8 @@ def test_run_pipeline_stops_for_review(tmp_path: Path, sample_pdf: Path) -> None
     assert (job_dir / "pages" / "001.png").is_file()
     assert (job_dir / "model.mpd").is_file()
     assert (job_dir / "report.md").is_file()
-    assert (job_dir / "steps" / "index.html").is_file()
+    assert (job_dir / "passes" / "01-step-numbers" / "index.html").is_file()
+    assert (job_dir / "review" / "index.html").is_file()
 
     # Blank PDF has no tall step digits — layout must not invent placeholders.
     model = (job_dir / "model.mpd").read_text(encoding="utf-8")

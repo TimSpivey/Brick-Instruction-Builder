@@ -8,6 +8,7 @@ import shutil
 import uuid
 from pathlib import Path
 
+from brick_instruction_builder.catalog.inventory import load_bundled_inventory
 from brick_instruction_builder.models import Job, save_job
 
 # Filenames like 6590093.pdf or 6590093_BI_1.pdf often encode the set number.
@@ -46,9 +47,8 @@ def run_intake(
           pages/                    # filled by the pages stage
           steps/                    # filled by layout (StepMiniModel shells)
 
-    TODO: If set_number is known, load Rebrickable inventory + element maps.
-    TODO: Look up the LDraw Official Model Repository; if a community model
-          already exists, set omr_available and tell the user before vision work.
+    If the set number is known and a bundled inventory exists, load it as a
+    parts budget. OMR lookup is still later work.
     """
     pdf_path = pdf_path.resolve()
     if not pdf_path.is_file():
@@ -77,11 +77,17 @@ def run_intake(
     job.pdf_path = dest
 
     if resolved_set:
-        # Placeholder — inventory loading is not implemented yet.
-        job.omr_note = (
-            f"Set {resolved_set}: inventory and OMR lookup are not wired yet. "
-            "When they are, we will offer an existing community model if one exists."
-        )
+        job.inventory = load_bundled_inventory(resolved_set)
+        if job.inventory:
+            job.omr_note = (
+                f"Set {resolved_set}: loaded {len(job.inventory)} inventory line(s) "
+                "as a parts budget. Official Model Repository lookup is not wired yet."
+            )
+        else:
+            job.omr_note = (
+                f"Set {resolved_set}: no bundled inventory for this set yet. "
+                "Part identification will be weaker until an inventory is added."
+            )
         if set_number is None:
             job.omr_note += f" Set number was inferred from the filename `{pdf_path.name}`."
 

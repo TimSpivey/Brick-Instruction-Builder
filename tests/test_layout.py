@@ -79,9 +79,12 @@ def test_run_through_layout_on_blank_pdf(tmp_path: Path) -> None:
     job_dir = job_dirs[0]
 
     assert (job_dir / "pages" / "001.png").is_file()
-    assert (job_dir / "steps" / "index.html").is_file()
-    assert (job_dir / "steps" / "layout_report.md").is_file()
-    report = (job_dir / "steps" / "layout_report.md").read_text(encoding="utf-8")
-    assert "Steps detected: **0**" in report
+    assert (job_dir / "passes" / "01-step-numbers" / "index.html").is_file()
+    assert (job_dir / "passes" / "02-completeness" / "index.html").is_file()
+    assert (job_dir / "passes" / "03-regions" / "index.html").is_file()
+    report = (job_dir / "passes" / "01-step-numbers" / "report.md").read_text(
+        encoding="utf-8"
+    )
+    assert "Main step numbers found: **0**" in report
     # No invented page-sized placeholder steps
-    assert list(job_dir.joinpath("steps").glob("step_*")) == []
+    assert list(job_dir.joinpath("passes").joinpath("03-regions").glob("step_*")) == []

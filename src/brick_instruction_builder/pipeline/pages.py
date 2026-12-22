@@ -153,13 +153,17 @@ def write_early_pages_report(
         [
             "## Next",
             "",
-            "When you are ready for the stub step shells:",
+            "When you are ready to find step numbers (pass 1):",
             "",
             f"```bash",
-            f"bib layout {job.job_dir}",
+            f"bib steps {job.job_dir}",
             f"```",
             "",
-            "Or continue the full stub pipeline with `bib run` (without `--through pages`).",
+            "Or run intake through part identification:",
+            "",
+            "```bash",
+            f"bib run path/to/instructions.pdf --set {job.set_number or 'SET'} --through identify",
+            "```",
             "",
         ]
     )

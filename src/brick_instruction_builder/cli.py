@@ -10,15 +10,28 @@ from brick_instruction_builder import __version__
 from brick_instruction_builder.models import load_job
 from brick_instruction_builder.pipeline import (
     run_check,
+    run_check_steps,
     run_identify,
     run_intake,
     run_layout,
     run_pages,
     run_place,
+    run_regions,
     run_review,
+    run_steps,
     run_write,
 )
 from brick_instruction_builder.pipeline.review import list_uncertain_steps
+
+THROUGH_CHOICES = (
+    "pages",
+    "steps",
+    "check-steps",
+    "regions",
+    "layout",
+    "identify",
+    "write",
+)
 
 
 def _job_path(raw: str) -> Path:
@@ -46,6 +59,8 @@ def cmd_intake(args: argparse.Namespace) -> int:
         print(f"  Set number: {job.set_number}")
     else:
         print("  Set number: (not given — pass --set if you know it)")
+    if job.inventory:
+        print(f"  Inventory:  {len(job.inventory)} part line(s) loaded")
     if job.omr_note:
         print(f"  Note:       {job.omr_note}")
     print()
@@ -60,23 +75,52 @@ def cmd_pages(args: argparse.Namespace) -> int:
     print(f"  {job.pages_dir}")
     print(f"Early report: {job.report_path}")
     print()
-    print("Next: find booklet steps on those pages:")
-    print(f"  bib layout {job.job_dir}")
+    print("Next: find the printed step numbers (pass 1):")
+    print(f"  bib steps {job.job_dir}")
+    return 0
+
+
+def cmd_steps(args: argparse.Namespace) -> int:
+    job = run_steps(_job_path(args.job))
+    print(f"Pass 1 found {len(job.steps)} step number(s).")
+    print(f"  Review: {job.passes_dir / '01-step-numbers' / 'index.html'}")
+    print(f"  Report: {job.passes_dir / '01-step-numbers' / 'report.md'}")
+    print()
+    print("Next: check that the numbers form complete runs (pass 2):")
+    print(f"  bib check-steps {job.job_dir}")
+    return 0
+
+
+def cmd_check_steps(args: argparse.Namespace) -> int:
+    job = run_check_steps(_job_path(args.job))
+    print("Pass 2 finished — sequence / completeness check.")
+    print(f"  Review: {job.passes_dir / '02-completeness' / 'index.html'}")
+    print(f"  Report: {job.passes_dir / '02-completeness' / 'report.md'}")
+    print()
+    print("Next: find each step’s assembly picture and parts list (pass 3):")
+    print(f"  bib regions {job.job_dir}")
+    return 0
+
+
+def cmd_regions(args: argparse.Namespace) -> int:
+    job = run_regions(_job_path(args.job))
+    print(f"Pass 3 split {len(job.steps)} step(s) into assembly + parts list.")
+    print(f"  Review: {job.passes_dir / '03-regions' / 'index.html'}")
+    print(f"  Report: {job.passes_dir / '03-regions' / 'report.md'}")
+    print()
+    print("Next: identify each part in those lists (pass 4):")
+    print(f"  bib identify {job.job_dir}")
     return 0
 
 
 def cmd_layout(args: argparse.Namespace) -> int:
     job = run_layout(_job_path(args.job))
-    print(f"Detected {len(job.steps)} step(s) and created mini-model shells.")
-    print("Each booklet step is its own mini-model (not one flat parts dump).")
-    print(f"  Step folders: {job.steps_dir}")
-    print(f"  Flip through:  {job.steps_dir / 'index.html'}")
-    print(f"  Report:        {job.steps_dir / 'layout_report.md'}")
+    print("Ran passes 1–3 (step numbers, completeness, assembly/parts list).")
+    print(f"Detected {len(job.steps)} step(s).")
+    print(f"  All-pass review: {job.review_dir / 'index.html'}")
+    print(f"  Pass 3:          {job.passes_dir / '03-regions' / 'index.html'}")
     print()
-    print("Method: tall step numbers from the PDF text (City-style heuristic).")
-    print("Not ML — check the overlays if a page looks wrong.")
-    print()
-    print("Next: shortlist parts for each callout:")
+    print("Next: identify parts:")
     print(f"  bib identify {job.job_dir}")
     return 0
 
@@ -84,11 +128,13 @@ def cmd_layout(args: argparse.Namespace) -> int:
 def cmd_identify(args: argparse.Namespace) -> int:
     job = run_identify(_job_path(args.job))
     uncertain = list_uncertain_steps(job)
-    print("Part identification pass finished (stub).")
+    print("Pass 4 finished — part shortlists against the set inventory.")
+    print(f"  Review: {job.passes_dir / '04-identify' / 'index.html'}")
+    print(f"  All passes: {job.review_dir / 'index.html'}")
     if uncertain:
         print(f"  Steps that still need a person: {uncertain}")
     print()
-    print("Next: propose where pieces go (stops on uncertainty by default):")
+    print("Placement (where each piece goes) is still later work:")
     print(f"  bib place {job.job_dir}")
     return 0
 
@@ -131,6 +177,9 @@ def cmd_review(args: argparse.Namespace) -> int:
             note = step.review_notes or "Please check this step."
             print(f"  Step {step.step_number} (page {step.page}): {note}")
     print()
+    print("Open the picture review in a browser:")
+    print(f"  {job.review_dir / 'index.html'}")
+    print()
     print("After you fix a step by hand (later: with a review UI), mark it:")
     print(f"  bib review {job.job_dir} --accept N")
     return 0
@@ -143,7 +192,7 @@ def cmd_write(args: argparse.Namespace) -> int:
     print(f"  Report: {job.report_path}")
     print()
     print("Open the model in LeoCAD to look at it.")
-    print("Remember: empty step shells mean vision/placement are not done yet.")
+    print("Remember: empty step shells mean placement is not done yet.")
     return 0
 
 
@@ -165,13 +214,10 @@ def cmd_check(args: argparse.Namespace) -> int:
 def cmd_run(args: argparse.Namespace) -> int:
     """Run stages in order until ``--through`` or the first hard stop."""
     through = getattr(args, "through", "write") or "write"
+    if through == "layout":
+        through = "regions"
     print(f"Brick Instruction Builder {__version__}")
-    if through == "pages":
-        print("Early path: intake → page pictures + short report.")
-    elif through == "layout":
-        print("Layout path: intake → page pictures → step detection + review folder.")
-    else:
-        print("Running the pipeline the way a person builds: one step at a time.")
+    print("Passes: page pictures → step numbers → completeness → assembly/parts → identify.")
     print()
 
     job = run_intake(
@@ -180,65 +226,76 @@ def cmd_run(args: argparse.Namespace) -> int:
         jobs_root=Path(args.jobs_root) if args.jobs_root else None,
     )
     set_label = job.set_number or "(none)"
-    print(f"1/7 Intake  → {job.job_dir}  (set {set_label})")
+    print(f"Intake  → {job.job_dir}  (set {set_label})")
 
     job = run_pages(job.job_dir, scale=getattr(args, "scale", 2.0))
-    print(f"2/7 Pages   → {job.page_count} page picture(s)")
-    print(f"         Report → {job.report_path}")
+    print(f"Pages   → {job.page_count} page picture(s)")
 
     if through == "pages":
         print()
-        print("Stopped after pages (as requested with --through pages).")
+        print("Stopped after pages.")
         print(f"Job folder: {job.job_dir}")
-        print(f"Pages:      {job.pages_dir}")
-        print(f"Report:     {job.report_path}")
-        print()
-        print("Step detection is next when you are ready:")
-        print(f"  bib layout {job.job_dir}")
         return 0
 
-    job = run_layout(job.job_dir)
-    print(f"3/7 Layout  → {len(job.steps)} step mini-model(s)")
-    print(f"         Review → {job.steps_dir / 'index.html'}")
-
-    if through == "layout":
+    job = run_steps(job.job_dir)
+    print(f"Pass 1  → {len(job.steps)} step number(s)")
+    print(f"         Review → {job.passes_dir / '01-step-numbers' / 'index.html'}")
+    if through == "steps":
         print()
-        print("Stopped after layout (as requested with --through layout).")
+        print("Stopped after pass 1 (step numbers).")
+        return 0
+
+    job = run_check_steps(job.job_dir)
+    print("Pass 2  → completeness check")
+    print(f"         Review → {job.passes_dir / '02-completeness' / 'index.html'}")
+    if through == "check-steps":
+        print()
+        print("Stopped after pass 2 (completeness).")
+        return 0
+
+    job = run_regions(job.job_dir)
+    print(f"Pass 3  → assembly + parts list for {len(job.steps)} step(s)")
+    print(f"         Review → {job.passes_dir / '03-regions' / 'index.html'}")
+    if through == "regions":
+        print()
+        print("Stopped after pass 3 (assembly and parts list).")
+        return 0
+
+    job = run_identify(job.job_dir)
+    print("Pass 4  → part shortlists")
+    print(f"         Review → {job.passes_dir / '04-identify' / 'index.html'}")
+    print(f"         All passes → {job.review_dir / 'index.html'}")
+    if through == "identify":
+        print()
+        print("Stopped after pass 4 (identify). Placement is later.")
         print(f"Job folder: {job.job_dir}")
-        print(f"Steps:      {job.steps_dir}")
-        print(f"Open:       {job.steps_dir / 'index.html'}")
-        print(f"Report:     {job.steps_dir / 'layout_report.md'}")
         return 0
 
     if not job.steps:
         print()
-        print("No steps were detected, so identify/place have nothing to do.")
-        print(f"Check the layout report: {job.steps_dir / 'layout_report.md'}")
+        print("No steps were detected, so place has nothing to do.")
         job = run_write(job.job_dir)
         print(f"Wrote empty step structure → {job.model_path.name}")
         return 0
 
-    job = run_identify(job.job_dir)
-    print("4/7 Identify → shortlists (stub; review likely required)")
-
     job = run_place(job.job_dir, stop_on_uncertain=True)
     uncertain = list_uncertain_steps(job)
-    print("5/7 Place    → stopped for uncertain steps (by design)")
+    print("Place   → stopped for uncertain steps (by design)")
     if uncertain:
         print(f"         Needs you on step(s): {uncertain}")
 
     job = run_write(job.job_dir)
-    print(f"6/7 Write   → {job.model_path.name} + {job.report_path.name}")
+    print(f"Write   → {job.model_path.name} + {job.report_path.name}")
 
     result = run_check(job.job_dir)
-    print("7/7 Check   → see notes below")
+    print("Check   → see notes below")
     for note in result["notes"]:
         print(f"         • {note}")
 
     print()
-    print("Done with the automated stretch. This is a scaffold, not a finished converter.")
+    print("Done with the automated stretch. Placement is still unfinished.")
     print(f"Job folder: {job.job_dir}")
-    print(f"Review:     bib review {job.job_dir}")
+    print(f"Review:     {job.review_dir / 'index.html'}")
     return 0
 
 
@@ -268,11 +325,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scale", type=float, default=2.0, help="Render scale (default 2.0).")
     p.set_defaults(func=cmd_pages)
 
-    p = sub.add_parser("layout", help="Find steps/callouts; create step mini-models.")
+    p = sub.add_parser("steps", help="Pass 1: find printed step numbers only.")
+    p.add_argument("job", help="Job folder.")
+    p.set_defaults(func=cmd_steps)
+
+    p = sub.add_parser("check-steps", help="Pass 2: check that step numbers look complete.")
+    p.add_argument("job", help="Job folder.")
+    p.set_defaults(func=cmd_check_steps)
+
+    p = sub.add_parser("regions", help="Pass 3: assembly picture and parts list for each step.")
+    p.add_argument("job", help="Job folder.")
+    p.set_defaults(func=cmd_regions)
+
+    p = sub.add_parser("layout", help="Run passes 1–3 together (old command name).")
     p.add_argument("job", help="Job folder.")
     p.set_defaults(func=cmd_layout)
 
-    p = sub.add_parser("identify", help="Shortlist part + color for each callout.")
+    p = sub.add_parser("identify", help="Pass 4: shortlist part + color for each callout.")
     p.add_argument("job", help="Job folder.")
     p.set_defaults(func=cmd_identify)
 
@@ -306,19 +375,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "run",
-        help="Run intake→…→write in order, stopping for uncertain steps.",
+        help="Run intake→… in order. Stop with --through.",
     )
     p.add_argument("pdf", help="Path to the instruction PDF.")
     p.add_argument("--set", dest="set", default=None, help="LEGO set number, if you know it.")
     p.add_argument("--jobs-root", default="jobs", help="Folder where jobs are stored.")
     p.add_argument(
         "--through",
-        choices=("pages", "layout", "write"),
+        choices=THROUGH_CHOICES,
         default="write",
         help=(
-            "Stop after this stage. Use 'pages' for intake + page images only; "
-            "'layout' adds step detection + an HTML/step-folder review "
-            "(recommended for checking what the app thinks is a step)."
+            "Stop after this stage. Recommended review stop: identify "
+            "(all four reading passes)."
         ),
     )
     p.add_argument(
