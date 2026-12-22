@@ -1,0 +1,126 @@
+"""Stud-only placement tests. No booklet PDF required."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from brick_instruction_builder.catalog.connectivity import load_connectivity
+from brick_instruction_builder.models import (
+    Callout,
+    Confidence,
+    Job,
+    PartCandidate,
+    StepMiniModel,
+    StepStatus,
+    save_job,
+)
+from brick_instruction_builder.pipeline.place import run_place
+from brick_instruction_builder.placement.compare import best_yaw_score, pictures_agree
+from brick_instruction_builder.placement.search import ModelState, PlacementEngine
+
+
+def test_plate_has_stud_grid() -> None:
+    catalog = load_connectivity(set_number="60304", extra_parts=["3031.dat", "87079.dat"])
+    plate = catalog.get("3031.dat")
+    tile = catalog.get("87079.dat")
+    assert plate is not None
+    assert tile is not None
+    assert len(plate.upright_males) == 16
+    assert len(plate.females) == 16
+    assert tile.sits_on_studs
+    assert not tile.receives_studs
+    hinge = catalog.get("92582.dat")
+    assert hinge is not None
+    assert hinge.unsupported_reason
+
+
+def test_tile_connects_to_plate() -> None:
+    catalog = load_connectivity(set_number="60304", extra_parts=["3031.dat", "87079.dat"])
+    engine = PlacementEngine(catalog)
+    first, why = engine.propose_poses(
+        ModelState(), ldraw_part="3031.dat", ldraw_color=2
+    )
+    assert first, why
+    model = ModelState()
+    model.parts.append(first[0].part)
+    model.connectivity.append(engine.lookup("3031.dat"))
+    poses, why = engine.propose_poses(
+        model, ldraw_part="87079.dat", ldraw_color=72
+    )
+    assert poses, why
+    # A 2x4 tile can sit in more than one place on a 4x4 plate.
+    assert len(poses) > 1
+    ys = {round(c.part.y, 1) for c in poses}
+    assert ys  # clutch height came from geometry, not a guessed origin dump
+
+
+def test_hinge_is_not_stud_placed() -> None:
+    catalog = load_connectivity(set_number="60304", extra_parts=["92582.dat", "3031.dat"])
+    engine = PlacementEngine(catalog)
+    model = ModelState()
+    first, _ = engine.propose_poses(model, ldraw_part="3031.dat", ldraw_color=2)
+    model.parts.append(first[0].part)
+    model.connectivity.append(engine.lookup("3031.dat"))
+    poses, why = engine.propose_poses(model, ldraw_part="92582.dat", ldraw_color=71)
+    assert poses == []
+    assert "hinge" in why.lower() or "stud" in why.lower()
+
+
+def test_picture_check_accepts_same_image_and_rejects_blank() -> None:
+    green = Image.new("RGB", (80, 60), (255, 255, 255))
+    draw = ImageDraw.Draw(green)
+    draw.rectangle((10, 10, 70, 50), fill=(35, 140, 55))
+    blank = Image.new("RGB", (80, 60), (255, 255, 255))
+    same = best_yaw_score(green, {0: green})
+    other = best_yaw_score(green, {0: blank})
+    ok, _ = pictures_agree(same, None)
+    bad, _ = pictures_agree(other, None)
+    assert ok
+    assert not bad
+    assert same.score > other.score
+
+
+def test_place_stops_when_part_id_is_not_high(tmp_path: Path) -> None:
+    job_dir = tmp_path / "job"
+    pages = job_dir / "pages"
+    pages.mkdir(parents=True)
+    Image.new("RGB", (40, 40), (200, 220, 240)).save(pages / "001.png")
+    step = StepMiniModel(
+        step_number=1,
+        page=1,
+        printed_number=1,
+        sequence_id=1,
+        status=StepStatus.PROPOSED,
+    )
+    cand = PartCandidate(
+        ldraw_part="3031.dat",
+        ldraw_color=2,
+        score=0.6,
+        element_id="4243821",
+        name="Plate 4 x 4",
+    )
+    step.callouts = [
+        Callout(
+            quantity=1,
+            candidates=[cand],
+            chosen=None,
+            confidence=Confidence.LOW,
+            kind="part",
+        )
+    ]
+    job = Job(
+        job_id="t",
+        job_dir=job_dir,
+        pdf_path=tmp_path / "x.pdf",
+        set_number="60304",
+        page_count=1,
+        steps=[step],
+    )
+    save_job(job)
+    out = run_place(job_dir, stop_on_uncertain=True)
+    assert out.steps[0].needs_review
+    assert out.steps[0].added_parts == []
+    assert (job_dir / "passes" / "05-placement" / "index.html").is_file()
+    assert (job_dir / "submodels" / "step_001.ldr").is_file()

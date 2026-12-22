@@ -1,6 +1,6 @@
 # Brick Instruction Builder
 
-Turn a **LEGO building-instruction PDF** into notes and pictures you can check, one booklet step at a time. The long-term goal is an **LDraw model file** you can open in [LeoCAD](https://www.leocad.org/). Placement (where each piece sits in 3D) is still later work.
+Turn a **LEGO building-instruction PDF** into notes and pictures you can check, one booklet step at a time. The long-term goal is an **LDraw model file** you can open in [LeoCAD](https://www.leocad.org/). A first placement pass can snap ordinary stud parts together and stop when the booklet picture does not agree.
 
 LEGO is a trademark of the LEGO Group. This project is independent and not affiliated with or endorsed by the LEGO Group.
 
@@ -10,12 +10,13 @@ LEGO is a trademark of the LEGO Group. This project is independent and not affil
 
 A booklet is a sequence of pictures for a **person**. It does not contain 3D coordinates.
 
-This tool reads the booklet in **four passes**, the way Tim asked to check the work:
+This tool reads the booklet in **five passes**, the way Tim asked to check the work:
 
 1. **Find the step numbers** — only the printed numbers, nothing else.
 2. **Check that the steps look complete** — each run should count 1, 2, 3… without a gap. City books often restart at 1 for each small build; that is normal.
 3. **For each step, find the assembly picture and the parts list.**
 4. **Identify each part** in that list. The tool first copies the pictures from the back of the booklet and pairs each picture with the element number printed under it. It then fits a small local matcher on those labeled pictures and scores the step callouts again. You still get a shortlist and a confidence label, not a forced guess.
+5. **Place the identified parts** for each step. New pieces may only snap onto ordinary top studs, with right-angle turns. The proposed fit is drawn and compared with the step picture. If the pictures disagree, or part ID is not high confidence, that step stops for review. Coordinates come from the part shapes, not from a language model.
 
 This matcher is a **first cut**. It started on LEGO City **60304**, then added labeled parts-list pictures from more of Tim’s own manuals. It is **not** a finished vision model, and these booklets are not enough to claim high accuracy. Rebrickable catalog photos must not be used to train it. Official PDFs and harvested crops stay on your computer.
 
@@ -35,7 +36,7 @@ Each booklet step is stored as its own mini-model. That matches how a person bui
 
 - One-click conversion of any booklet
 - 3D placement of every piece
-- Technic, minifigures, stickers
+- Technic, minifigures, stickers, hinges, clips, bars, or pins
 - A finished vision model that works on every booklet
 
 ---
@@ -68,13 +69,16 @@ The first test file is often named `6590093.pdf`. That number is the **instructi
 cp /path/to/6590093.pdf fixtures/6590093.pdf
 ```
 
-### 4. Run the four passes (recommended)
+### 4. Run the reading passes, then placement (recommended)
 
 ```bash
 bib run fixtures/6590093.pdf --set 60304 --through identify
+bib place jobs/<job-folder> --continue-all
 ```
 
 Always pass `--set 60304` for this booklet.
+
+`--continue-all` keeps going after a step needs you, so the review page can show the whole booklet. Without that flag, placement stops at the first unsure step.
 
 The command prints a `jobs/<job-folder>/` path. Open this file in a web browser (File → Open):
 
@@ -82,7 +86,7 @@ The command prints a `jobs/<job-folder>/` path. Open this file in a web browser 
 jobs/<job-folder>/review/index.html
 ```
 
-That page links to all four passes.
+That page links to all five passes.
 
 ### 5. How to review each pass
 
@@ -115,7 +119,15 @@ That page links to all four passes.
 - Medium / low = please look
 - Compare a row with the shortlist picture: the callout is on the left, then the top three inventory pictures
 
-Optional: install the [LDraw parts library](https://library.ldraw.org/) and set `LDRAWDIR` to that folder so pass 4 can compare against simple part renders.
+Optional: install the [LDraw parts library](https://library.ldraw.org/) and set `LDRAWDIR` to that folder so pass 4 can compare against simple part renders. Pass 5 needs that library to draw the proposed fit.
+
+**Pass 5 — placement**
+
+- Open `jobs/<job-folder>/passes/05-placement/index.html`
+- Left picture = booklet step. Right picture = proposed fit.
+- Green **proposed** = the picture check agreed. Still glance at it.
+- Red **needs review** = the tool stopped. It did not guess a pose.
+- Each step also writes a small LDraw file, such as `step_001.ldr`
 
 ### 6. Run one pass at a time
 
@@ -126,6 +138,7 @@ bib steps jobs/<job-folder>
 bib check-steps jobs/<job-folder>
 bib regions jobs/<job-folder>
 bib identify jobs/<job-folder>
+bib place jobs/<job-folder> --continue-all
 ```
 
 `bib layout` still runs passes 1–3 together.
@@ -155,9 +168,9 @@ Keep the PDFs and the harvest folder on your computer. They stay off git. A mult
 | `bib harvest PDF_OR_FOLDER` | Copy labeled parts-list pictures from Tim’s booklets |
 | `bib identify JOB` | Pass 4: part shortlists |
 | `bib layout JOB` | Passes 1–3 together |
-| `bib run PDF --set 60304 --through identify` | All of the above, then stop for review |
-| `bib place JOB` | Placement — still stops; no fake 3D poses |
-| `bib write JOB` | Write `model.mpd` step shells |
+| `bib run PDF --set 60304 --through identify` | Reading passes, then stop for review |
+| `bib place JOB` | Pass 5: stud placement; stop when unsure |
+| `bib write JOB` | Write `model.mpd` from the step mini-models |
 
 ---
 
@@ -168,7 +181,10 @@ Keep the PDFs and the harvest folder on your computer. They stay off git. A mult
 - Splitting several parts inside one blue box can still mix two drawings when they touch. On this booklet, one lamp bar sits against a plate and its printed count is missing from the PDF text.
 - A high confidence label means the top picture match was clearly ahead. It is not proof the part is right. Similar gray tiles often score close together.
 - Printed parts (signs, solar tile, road stripe) are harder than plain bricks.
-- Part ID is a shortlist, not proof. Placement is not done.
+- Part ID is a shortlist, not proof. Placement only trusts a high-confidence ID.
+- Placement is stud-only and right-angle. It does not promise Technic, minifigures, hinges, clips, bars, or pins.
+- Road plates in 60304 join with clips. This pass will not guess that join.
+- A picture check can still be fooled by a bad crop. Empty step files mean placement stopped.
 - The mini matcher is a first cut on Tim’s own manuals. It was not trained on Rebrickable images. More booklets help, but they are not a high-accuracy claim.
 - Some booklets in a multi-booklet set have no parts-list page. Those files add no labeled pictures.
 - Harvest reads the printed element numbers. A parts-list page can use a gray background instead of City blue; the crop should still be the drawing above the number.
