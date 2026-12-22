@@ -96,9 +96,16 @@ class PlacementEngine:
             )
         # A 2 x 2 tile should sit on four studs when four are free. Overhangs
         # stay out of the picture check so a tall pole cannot hide a bad sit.
-        best_hits = ranked[0].connections
-        if best_hits >= 2 and conn.sits_on_studs:
-            ranked = [cand for cand in ranked if cand.connections >= best_hits]
+        # Road-edge joins count as two clips, so they must not be compared
+        # with a stud stack and then dropped.
+        road = [cand for cand in ranked if "road-plate" in cand.note.lower()]
+        others = [cand for cand in ranked if "road-plate" not in cand.note.lower()]
+        if others:
+            best_hits = others[0].connections
+            if best_hits >= 2 and conn.sits_on_studs:
+                others = [cand for cand in others if cand.connections >= best_hits]
+        # Road joins stay in front so the picture shortlist can see them.
+        ranked = road + others
         return ranked, ""
 
     def _add_stud_candidates(
@@ -372,7 +379,7 @@ class PlacementEngine:
         free = []
         for bar in bars:
             taken = any(
-                min(near(clip, sample, tol=6.0) for sample in bar_samples(bar, step=8.0))
+                any(near(clip, sample, tol=6.0) for sample in bar_samples(bar, step=8.0))
                 for clip in clips
             )
             if not taken:

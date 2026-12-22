@@ -399,9 +399,15 @@ def _place_step_parts(
         beam = nxt[:BEAM]
     best_score, best_model, best_added, best_yaw = beam[0]
     runner = None
-    winner_key = _assembly_key(best_added)
-    for score, _state, added, _yaw in beam[1:]:
-        if _assembly_key(added) == winner_key:
+    winner_key = _assembly_key(best_added, engine)
+    winner_img = renderer.render_parts(best_model.parts, size=180, yaw_turns=best_yaw)
+    for score, state, added, yaw in beam[1:]:
+        if _assembly_key(added, engine) == winner_key:
+            continue
+        # A quarter turn that the render cannot see is still one fit.
+        # A turn that changes the outline, such as a 2 x 4 tile, stays a rival.
+        alt_img = renderer.render_parts(state.parts, size=180, yaw_turns=yaw)
+        if winner_img is not None and alt_img is not None and _same_look(winner_img, alt_img):
             continue
         runner = PictureScore(score, 0, 0.0, 0.0, 0.0)
         break
@@ -477,8 +483,9 @@ def _stays_on_model(
     return True
 
 
-def _assembly_key(parts: list[PlacedPart]) -> tuple:
-    # Same piece in the same spot is one fit, even if a square tile is turned.
+def _assembly_key(parts: list[PlacedPart], engine: PlacementEngine) -> tuple:
+    # Same piece in the same spot is one fit when a square tile is only turned.
+    # A rectangle, slope, or side-stud piece turned 90 degrees is a different fit.
     # Hinge clicks can nudge a cylinder a little; that is still one placement
     # when the stud-mounted base stayed put.
     studs = [
@@ -488,15 +495,54 @@ def _assembly_key(parts: list[PlacedPart]) -> tuple:
         or "road-plate" in (part.notes or "").lower()
     ]
     chosen = studs or parts
-    return tuple(
-        (
+    rows = []
+    for part in chosen:
+        row: list[object] = [
             part.ldraw_part,
             round(part.x, 0),
             round(part.y, 0),
             round(part.z, 0),
-        )
-        for part in chosen
-    )
+        ]
+        if not _turn_symmetric(engine.lookup(part.ldraw_part)):
+            row.append(
+                tuple(
+                    round(v, 2)
+                    for v in (
+                        part.a,
+                        part.b,
+                        part.c,
+                        part.d,
+                        part.e,
+                        part.f,
+                        part.g,
+                        part.h,
+                        part.i,
+                    )
+                )
+            )
+        rows.append(tuple(row))
+    return tuple(rows)
+
+
+def _same_look(left, right) -> bool:
+    seen = score_against_picture(left, right)
+    return seen.iou >= 0.95
+
+
+def _turn_symmetric(conn) -> bool:
+    """True when a quarter turn does not change the piece the picture can see."""
+    if conn is None:
+        return False
+    if conn.clips or conn.bars or conn.hinges or conn.bar_holes or conn.hollows:
+        return False
+    if any(male.axis != "y" for male in conn.males):
+        return False
+    title = (conn.title or "").lower()
+    if any(word in title for word in ("slope", "wedge", "curve", "arch")):
+        return False
+    dx = conn.max_xyz[0] - conn.min_xyz[0]
+    dz = conn.max_xyz[2] - conn.min_xyz[2]
+    return abs(dx - dz) <= 2.0
 
 
 def _check_picture(
