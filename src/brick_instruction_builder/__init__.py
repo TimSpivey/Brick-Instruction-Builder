@@ -1,3 +1,3 @@
 """Brick Instruction Builder — PDF booklet steps to LDraw mini-models."""
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"

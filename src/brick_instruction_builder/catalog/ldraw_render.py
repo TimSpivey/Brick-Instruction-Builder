@@ -70,6 +70,37 @@ class LDrawRenderer:
         self._file_cache: dict[str, Path | None] = {}
         self._tri_cache: dict[tuple[str, int], list[_Tri]] = {}
 
+    def render_parts(
+        self,
+        parts: list,
+        *,
+        size: int = 256,
+        yaw_turns: int = 0,
+    ) -> Image.Image | None:
+        """Render placed parts from the same isometric-style camera as part thumbs."""
+        tris: list[_Tri] = []
+        yaw = _yaw_matrix(yaw_turns)
+        for part in parts:
+            name = part.ldraw_part if str(part.ldraw_part).endswith(".dat") else f"{part.ldraw_part}.dat"
+            local = self._triangles(name, int(part.ldraw_color))
+            if not local:
+                continue
+            pose_m = (
+                part.a, part.b, part.c,
+                part.d, part.e, part.f,
+                part.g, part.h, part.i,
+            )
+            origin = (float(part.x), float(part.y), float(part.z))
+            for tri in local:
+                world = [_apply(pose_m, origin, p) for p in tri.pts]
+                spun = [_apply(yaw, (0.0, 0.0, 0.0), p) for p in world]
+                tris.append(_Tri(spun, tri.color))
+        if not tris:
+            return None
+        rgba = _rasterize(tris, self.colors, size=size)
+        bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        return Image.alpha_composite(bg, rgba).convert("RGB")
+
     def render_part(
         self,
         part_file: str,
@@ -287,6 +318,17 @@ def _rasterize(
     for _d, poly, shade in faces:
         draw.polygon(poly, fill=shade + (255,))
     return img
+
+
+def _yaw_matrix(turns: int) -> tuple[float, ...]:
+    t = turns % 4
+    if t == 1:
+        return (0, 0, 1, 0, 1, 0, -1, 0, 0)
+    if t == 2:
+        return (-1, 0, 0, 0, 1, 0, 0, 0, -1)
+    if t == 3:
+        return (0, 0, -1, 0, 1, 0, 1, 0, 0)
+    return (1, 0, 0, 0, 1, 0, 0, 0, 1)
 
 
 def _shade(

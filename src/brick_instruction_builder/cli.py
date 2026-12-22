@@ -31,6 +31,7 @@ THROUGH_CHOICES = (
     "regions",
     "layout",
     "identify",
+    "place",
     "write",
 )
 
@@ -162,7 +163,7 @@ def cmd_identify(args: argparse.Namespace) -> int:
     if uncertain:
         print(f"  Steps that still need a person: {uncertain}")
     print()
-    print("Placement (where each piece goes) is still later work:")
+    print("Next: propose stud placements and stop when unsure:")
     print(f"  bib place {job.job_dir}")
     return 0
 
@@ -170,8 +171,11 @@ def cmd_identify(args: argparse.Namespace) -> int:
 def cmd_place(args: argparse.Namespace) -> int:
     job = run_place(_job_path(args.job), stop_on_uncertain=not args.continue_all)
     uncertain = list_uncertain_steps(job)
+    placed = [s.step_number for s in job.steps if s.status.value == "proposed" and not s.needs_review]
     print("Placement pass finished.")
-    print("  No fake poses were invented — uncertain steps stay open.")
+    print("  Stud connections only. Coordinates came from part geometry, not a guess.")
+    print(f"  Proposed steps: {placed or 'none'}")
+    print(f"  Review page: {job.passes_dir / '05-placement' / 'index.html'}")
     if uncertain:
         print(f"  Stopped for review at step(s): {uncertain}")
         print()
@@ -245,7 +249,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if through == "layout":
         through = "regions"
     print(f"Brick Instruction Builder {__version__}")
-    print("Passes: page pictures → step numbers → completeness → assembly/parts → identify.")
+    print("Passes: page pictures → step numbers → completeness → assembly/parts → identify → place.")
     print()
 
     job = run_intake(
@@ -295,7 +299,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"         All passes → {job.review_dir / 'index.html'}")
     if through == "identify":
         print()
-        print("Stopped after pass 4 (identify). Placement is later.")
+        print("Stopped after pass 4 (identify). Placement is next.")
         print(f"Job folder: {job.job_dir}")
         return 0
 
@@ -308,7 +312,13 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     job = run_place(job.job_dir, stop_on_uncertain=True)
     uncertain = list_uncertain_steps(job)
-    print("Place   → stopped for uncertain steps (by design)")
+    print("Pass 5  → stud placement")
+    print(f"         Review → {job.passes_dir / '05-placement' / 'index.html'}")
+    if through == "place":
+        print()
+        print("Stopped after pass 5 (placement).")
+        print(f"Job folder: {job.job_dir}")
+        return 0
     if uncertain:
         print(f"         Needs you on step(s): {uncertain}")
 
@@ -401,7 +411,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--continue-all",
         action="store_true",
-        help="Do not stop at the first uncertain step (still will not invent poses).",
+        help="Keep going after a step needs review (still will not invent poses).",
     )
     p.set_defaults(func=cmd_place)
 
