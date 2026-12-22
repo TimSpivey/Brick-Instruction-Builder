@@ -188,6 +188,8 @@ Keep the PDFs and the harvest folder on your computer. They stay off git. A mult
 - The mini matcher is a first cut on Tim’s own manuals. It was not trained on Rebrickable images. More booklets help, but they are not a high-accuracy claim.
 - Some booklets in a multi-booklet set have no parts-list page. Those files add no labeled pictures.
 - Harvest reads the printed element numbers. A parts-list page can use a gray background instead of City blue; the crop should still be the drawing above the number.
+- An extract that is only inventory pages can still be harvested. A white page margin, a contest panel, or a customer-service circle beside the parts list should stay out of the crop.
+- A light gray parts-list page can print a white drawing only a little brighter than the page. That drawing still has to stay in the crop.
 
 Inventory mapping for set 60304 uses booklet element numbers plus [Rebrickable](https://rebrickable.com/downloads/) catalog data (please credit Rebrickable). LDraw geometry, when used, comes from the LDraw Parts Library.
 
