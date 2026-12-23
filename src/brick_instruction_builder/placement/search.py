@@ -416,6 +416,7 @@ class PlacementEngine:
     def _connection_count(self, model: ModelState, conn: PartConnectivity, pose: Pose) -> int:
         hits = 0
         males: list[tuple[float, float, float]] = []
+        occupied: list[tuple[float, float, float]] = []
         hinges: list[tuple[float, float, float]] = []
         bars = []
         holes = []
@@ -423,6 +424,8 @@ class PlacementEngine:
             op = pose_from_part(part)
             for male in other.males:
                 males.append(world_connector(op, male))
+            for female in other.females:
+                occupied.append(world_connector(op, female))
             for hinge in other.hinges:
                 hinges.append(world_connector(op, hinge))
             for bar in other.bars:
@@ -431,6 +434,9 @@ class PlacementEngine:
                 holes.append(world_connector(op, hole))
         for female in conn.females:
             world = world_connector(pose, female)
+            # A stud already under another piece is not a free connection.
+            if any(near(world, taken, tol=1.6) for taken in occupied):
+                continue
             if any(near(world, male, tol=1.6) for male in males):
                 hits += 1
         for hinge in conn.hinges:

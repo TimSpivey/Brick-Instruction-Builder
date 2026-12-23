@@ -16,11 +16,11 @@ This tool reads the booklet in **five passes**, the way Tim asked to check the w
 2. **Check that the steps look complete** — each run should count 1, 2, 3… without a gap. City books often restart at 1 for each small build; that is normal.
 3. **For each step, find the assembly picture and the parts list.**
 4. **Identify each part** in that list. The tool first copies the pictures from the back of the booklet and pairs each picture with the element number printed under it. It then fits a small local matcher on those labeled pictures and scores the step callouts again. You still get a shortlist and a confidence label, not a forced guess.
-5. **Place the identified parts** for each step. New pieces may snap onto studs, clips, bars, or click hinges. The proposed fit is drawn and compared with the step picture. If the pictures disagree, or part ID is not high confidence, that step stops for review. Coordinates come from the part shapes, not from a language model.
+5. **Place the identified parts** for each step. Before the first piece of a small build, the booklet picture is read to decide orientation (studs generally face up, Z+). Each step is written to its own LDraw file as the whole model at that step. The next step copies that model into a new file, and only after the current step matches the booklet on piece, position, and facing. If orientation is unclear, the pictures disagree, or part ID is not high confidence, that step stops. Coordinates come from the part shapes, not from a language model.
 
 This matcher is a **first cut**. It started on LEGO City **60304**, then added labeled parts-list pictures from more of Tim’s own manuals. It is **not** a finished vision model, and these booklets are not enough to claim high accuracy. Rebrickable catalog photos must not be used to train it. Official PDFs and harvested crops stay on your computer.
 
-Each booklet step is stored as its own mini-model. That matches how a person builds.
+Each booklet step is stored as its own mini-model, in its own file. The next step may build on that file, and only after the current step has been checked. That matches how a person builds.
 
 ---
 
@@ -125,9 +125,9 @@ Optional: install the [LDraw parts library](https://library.ldraw.org/) and set 
 
 - Open `jobs/<job-folder>/passes/05-placement/index.html`
 - Left picture = booklet step. Right picture = proposed fit.
-- Green **proposed** = the picture check agreed. Still glance at it.
-- Red **needs review** = the tool stopped. It did not guess a pose.
-- Each step also writes a small LDraw file, such as `step_001.ldr`
+- Green **proposed** = the step check agreed on piece, position, and facing. Still glance at it.
+- Red **needs review** = the tool stopped. It did not guess a pose, and it did not start the next step.
+- Each step writes its own LDraw file, such as `step_001.ldr`, with the whole model at that step.
 
 ### 6. Run one pass at a time
 

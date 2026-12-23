@@ -1,10 +1,10 @@
-"""Pass 5 — Place: propose legal connections, then check the step picture.
+"""Pass 5 — Place: read orientation, place one step, then check that step.
 
-Each booklet step is its own mini-model. New pieces may snap onto studs,
-clips, bars, or click hinges, using right-angle turns and the discrete
-hinge clicks those parts allow. Coordinates come from part geometry, never
-from a language model. If part ID is not high confidence, or the step
-picture and the proposed fit disagree, the step stops for review.
+Each booklet step is its own mini-model in its own LDraw file. Before the
+first piece of a small build, vision reads the booklet picture and decides
+orientation. Studs generally face up (Z+). The next step may copy the
+previous model into a new file, and only after the current step matches
+the booklet. A failed check stops the build. Later steps are not guessed.
 """
 
 from __future__ import annotations
@@ -38,7 +38,17 @@ from brick_instruction_builder.placement.compare import (
     score_against_picture,
 )
 from brick_instruction_builder.placement.geometry import pose_from_part, world_bbox
+from brick_instruction_builder.placement.orientation import (
+    OrientationDecision,
+    decide_orientation,
+)
 from brick_instruction_builder.placement.search import Candidate, ModelState, PlacementEngine
+from brick_instruction_builder.placement.step_check import (
+    check_step_file,
+    draw_axes_on_render,
+    layout_score,
+    side_by_side,
+)
 
 
 def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
@@ -79,6 +89,7 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
     sequence_model: dict[int, ModelState] = {}
     sequence_yaw: dict[int, int] = {}
     sequence_blocked: dict[int, int] = {}
+    sequence_orientation: dict[int, OrientationDecision] = {}
     stats = {
         "placed": 0,
         "review": 0,
@@ -87,6 +98,8 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
         "ldraw_note": ldraw_note,
         "connectivity": catalog.source,
         "stopped_early": False,
+        "step2_started": False,
+        "orientation": None,
     }
 
     for step in job.steps:
@@ -114,30 +127,72 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
                 "Later poses were not guessed.",
             )
             _write_step_artifacts(
-                job, step, folder, sub_dir, sequence_model[seq], renderer, sequence_yaw[seq], picture
+                job,
+                step,
+                folder,
+                sub_dir,
+                sequence_model[seq],
+                renderer,
+                sequence_yaw[seq],
+                picture,
+                previous_parts=list(sequence_model[seq].parts),
             )
             stats["review"] += 1
+            stats["stopped_early"] = True
             save_job(job)
-            if stop_on_uncertain:
+            break
+
+        starting_build = not sequence_model[seq].parts
+        if starting_build:
+            orientation = decide_orientation(picture)
+            sequence_orientation[seq] = orientation
+            stats["orientation"] = orientation.as_dict()
+            (folder / "orientation.json").write_text(
+                json.dumps(orientation.as_dict(), indent=2) + "\n", encoding="utf-8"
+            )
+            if not orientation.clear:
+                _mark_review(step, orientation.reason)
+                sequence_blocked[seq] = step.step_number
+                _write_step_artifacts(
+                    job,
+                    step,
+                    folder,
+                    sub_dir,
+                    sequence_model[seq],
+                    renderer,
+                    sequence_yaw[seq],
+                    picture,
+                    previous_parts=[],
+                )
+                stats["review"] += 1
                 stats["stopped_early"] = True
+                save_job(job)
                 break
-            continue
+            step.review_notes = orientation.reason
 
         reason = _precheck(step)
         if reason:
             _mark_review(step, reason)
             sequence_blocked[seq] = step.step_number
             _write_step_artifacts(
-                job, step, folder, sub_dir, sequence_model[seq], renderer, sequence_yaw[seq], picture
+                job,
+                step,
+                folder,
+                sub_dir,
+                sequence_model[seq],
+                renderer,
+                sequence_yaw[seq],
+                picture,
+                previous_parts=list(sequence_model[seq].parts),
             )
             stats["review"] += 1
+            stats["stopped_early"] = True
             save_job(job)
-            if stop_on_uncertain:
-                stats["stopped_early"] = True
-                break
-            continue
+            break
 
         model = sequence_model[seq]
+        if model.parts:
+            stats["step2_started"] = True
         working = model.copy()
         new_parts = _physical_parts(step, engine)
         if not new_parts:
@@ -164,10 +219,18 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
                 sequence_blocked[seq] = step.step_number
                 stats["review"] += 1
             _write_step_artifacts(
-                job, step, folder, sub_dir, sequence_model[seq], renderer, sequence_yaw[seq], picture
+                job,
+                step,
+                folder,
+                sub_dir,
+                sequence_model[seq],
+                renderer,
+                sequence_yaw[seq],
+                picture,
+                previous_parts=list(sequence_model[seq].parts),
             )
             save_job(job)
-            if step.needs_review and stop_on_uncertain:
+            if step.needs_review:
                 stats["stopped_early"] = True
                 break
             continue
@@ -185,17 +248,46 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
             fallbacks,
             preferred_yaw=yaw,
         )
+        previous_parts = list(model.parts)
+        attempt_model = working if placed_ok else model.copy()
         if not placed_ok:
             step.added_parts = []
             _mark_review(step, fail)
             sequence_blocked[seq] = step.step_number
             stats["review"] += 1
             if added:
-                attempt = model.copy()
+                attempt_model = model.copy()
                 for part in added:
-                    attempt.parts.append(part)
-                _save_model_render(folder / "attempt.png", attempt, renderer, yaw)
+                    attempt_model.parts.append(part)
+                _save_model_render(folder / "attempt.png", attempt_model, renderer, yaw)
         else:
+            # Write the new step file first, then check that file. The previous
+            # step file is left untouched.
+            step.added_parts = added
+            _write_step_artifacts(
+                job,
+                step,
+                folder,
+                sub_dir,
+                working,
+                renderer,
+                yaw,
+                picture,
+                previous_parts=previous_parts,
+                orientation=sequence_orientation.get(seq),
+            )
+            step_path = sub_dir / step.ensure_submodel_name()
+            checked = check_step_file(
+                step_path=step_path,
+                picture=picture,
+                expected_parts=[(part, color) for part, color, _fb in new_parts],
+                previous_parts=previous_parts,
+                orientation=sequence_orientation.get(seq),
+                catalog_lookup=engine.lookup,
+                renderer=renderer,
+                yaw=yaw,
+                first_step=not previous_parts,
+            )
             ok, note, yaw = _check_picture(
                 picture,
                 working,
@@ -209,6 +301,9 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
                 note = (
                     "The proposed pieces do not sit on the model from the earlier steps."
                 )
+            if not checked.ok:
+                ok = False
+                note = checked.summary()
             if not ok:
                 step.added_parts = []
                 _mark_review(
@@ -218,33 +313,43 @@ def run_place(job_dir: Path, *, stop_on_uncertain: bool = True) -> Job:
                 sequence_blocked[seq] = step.step_number
                 stats["review"] += 1
                 _save_model_render(folder / "proposed.png", working, renderer, yaw)
+                attempt_model = working
             else:
                 for part in added:
                     part.confidence = Confidence.HIGH
                 step.added_parts = added
                 step.status = StepStatus.PROPOSED
                 step.needs_review = False
+                orient_note = ""
+                decided = sequence_orientation.get(seq)
+                if decided is not None and not previous_parts:
+                    orient_note = (
+                        f" Orientation {decided.stud_axis}: {decided.reason}"
+                    )
                 step.review_notes = (
-                    f"Proposed {len(added)} placement(s). {note} "
-                    "Please still glance at the overlay."
+                    f"Step check passed. Proposed {len(added)} placement(s). "
+                    f"{checked.summary()}{orient_note}"
                 )
                 sequence_model[seq] = working
                 sequence_yaw[seq] = yaw
                 stats["placed"] += 1
                 stats["parts_placed"] += len(added)
+                attempt_model = working
 
         _write_step_artifacts(
             job,
             step,
             folder,
             sub_dir,
-            working,
+            attempt_model if step.needs_review else sequence_model[seq],
             renderer,
             sequence_yaw[seq],
             picture,
+            previous_parts=previous_parts,
+            orientation=sequence_orientation.get(seq),
         )
         save_job(job)
-        if step.needs_review and stop_on_uncertain:
+        if step.needs_review:
             stats["stopped_early"] = True
             break
 
@@ -384,6 +489,7 @@ def _place_step_parts(
                 renderer,
                 preferred_yaw=yaw,
                 lock_yaw=bool(state.parts),
+                previous_parts=list(model.parts),
             )
             keep = BEAM if last else BEAM
             for cand_score, cand, cand_yaw in scored[:keep]:
@@ -423,9 +529,11 @@ def _score_candidates(
     *,
     preferred_yaw: int,
     lock_yaw: bool,
+    previous_parts: list[PlacedPart] | None = None,
 ) -> list[tuple[float, Candidate, int]]:
     scored: list[tuple[float, Candidate, int]] = []
     yaws = [preferred_yaw] if lock_yaw else [0, 1, 2, 3]
+    base_parts = previous_parts if previous_parts is not None else list(model.parts)
     for cand in candidates:
         trial = model.copy()
         trial.parts.append(cand.part)
@@ -439,8 +547,12 @@ def _score_candidates(
             if img is None:
                 continue
             scored_pic = score_against_picture(picture, img)
-            if scored_pic.score > best_score:
-                best_score = scored_pic.score
+            # Picture score still ranks looks. Layout reads where the booklet
+            # draws the new piece, so a wrong turn cannot win on pixels alone.
+            layout = layout_score(picture, base_parts, trial.parts, yaw) if base_parts else 1.0
+            combined = 0.55 * scored_pic.score + 0.45 * layout
+            if combined > best_score:
+                best_score = combined
                 best_yaw = yaw
         if best_score < 0:
             continue
@@ -619,9 +731,13 @@ def _write_step_artifacts(
     renderer: LDrawRenderer | None,
     yaw: int,
     picture: Image.Image | None,
+    previous_parts: list[PlacedPart] | None = None,
+    orientation: OrientationDecision | None = None,
 ) -> None:
     name = step.ensure_submodel_name()
-    body = _submodel_text(step)
+    # Each step file is the whole model at that step, copied into a new file.
+    # The previous step file is never rewritten here.
+    body = _submodel_text(step, model.parts, orientation=orientation)
     (folder / name).write_text(body, encoding="utf-8")
     (sub_dir / name).write_text(body, encoding="utf-8")
     step_folder = job.steps_dir / f"step_{step.step_number:03d}"
@@ -631,9 +747,18 @@ def _write_step_artifacts(
     if renderer is not None and model.parts:
         render = renderer.render_parts(model.parts, size=220, yaw_turns=yaw)
         if render is not None:
+            if not previous_parts:
+                render = draw_axes_on_render(render, model.parts, yaw)
             render.save(folder / "model.png")
     overlay = _overlay(picture, render, step)
     overlay.save(folder / "overlay.png")
+    if picture is not None and render is not None:
+        beside = side_by_side(
+            picture,
+            render,
+            "Checked model" if not step.needs_review else "Checked model (stopped)",
+        )
+        beside.save(folder / "beside.png")
     meta = {
         "global_step": step.step_number,
         "printed_number": step.printed_number,
@@ -655,19 +780,32 @@ def _write_step_artifacts(
     (folder / "place.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
 
-def _submodel_text(step: StepMiniModel) -> str:
+def _submodel_text(
+    step: StepMiniModel,
+    parts: list[PlacedPart] | None = None,
+    orientation: OrientationDecision | None = None,
+) -> str:
     name = step.ensure_submodel_name()
     lines = [
         f"0 FILE {name}",
         f"0 Booklet step {step.step_number} (printed {step.printed_number}, page {step.page})",
         "0 Name: " + name,
         "0 Author: Brick Instruction Builder",
-        "0 // First-cut stud, clip, bar, and hinge placement. Review before trusting poses.",
+        "0 // Complete model for this booklet step. The next step copies this into a new file.",
     ]
+    if orientation is not None and orientation.clear:
+        lines.append(
+            f"0 ORIENTATION: studs {orientation.stud_axis}; "
+            "plate in the X/Y plane; LDraw -Y is up."
+        )
+        for item in orientation.evidence:
+            lines.append(f"0 EVIDENCE: {item}")
+    if step.builds_on_step is not None:
+        lines.append(f"0 Builds on booklet step {step.builds_on_step}")
     if step.needs_review:
         lines.append(f"0 REVIEW: {step.review_notes}")
         lines.append("0 TODO: placement not accepted")
-    for part in step.added_parts:
+    for part in parts if parts is not None else step.added_parts:
         lines.append(
             f"1 {part.ldraw_color} {part.x:g} {part.y:g} {part.z:g} "
             f"{part.a:g} {part.b:g} {part.c:g} {part.d:g} {part.e:g} {part.f:g} "
@@ -733,10 +871,11 @@ def _write_place_report(job: Job, *, out: Path, stats: dict) -> None:
     lines = [
         f"# Pass 5 — placement — job {job.job_id}",
         "",
-        "Each step starts from the model so far. New pieces may snap onto",
-        "studs, clips, bars, or click hinges. The proposed fit is then",
-        "rendered and compared with the booklet picture. If they disagree, or",
-        "part ID is not high confidence, the step stops for review.",
+        "Before the first piece of a small build, the booklet picture is read",
+        "to decide orientation. Studs generally face up (Z+). Each step is",
+        "written to its own LDraw file as the whole model at that step. The",
+        "next step copies that model into a new file, and only after this",
+        "step matches the booklet. If the check fails, placement stops.",
         "",
         "No language model wrote these coordinates.",
         "",

@@ -6,10 +6,10 @@ Format reminder (see https://ldraw.org/article/218):
   - Multi-part documents (``.mpd``) hold several submodels with ``0 FILE``
 
 Composition rule for this project:
-  Each booklet step → its own submodel (``step_NNN.ldr``) containing only the
-  parts *added* in that step (or a reference to a prior sub-build). The main
-  model then references those mini-models in order, so the file mirrors how a
-  person builds — not one flat dump of final parts.
+  Each booklet step → its own file. Placement writes the whole model at that
+  step into ``step_NNN.ldr``. The composed ``model.mpd`` still lists the pieces
+  added in each step, so playback can follow the booklet. The next step must
+  not start until the current step file has been checked.
 """
 
 from __future__ import annotations
