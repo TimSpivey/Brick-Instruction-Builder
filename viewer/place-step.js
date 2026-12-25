@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { shape, place, combine, turned, draw, fit, project, middle, work, DARK } from './ldraw-shape.js';
-import { printed, label, edgeColour, shrink, lay, RED, UNSURE } from './page-labels.js';
+import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, isRed } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, framesOf, useHalves } from './joints.js';
 import { buildAssembly } from './assembly.js';
@@ -124,6 +124,8 @@ for (const p of [...built, ...pieces]) {
   pictureOf.set(p.element, { pixels, back, ink });
 }
 
+const redLabel = palette.findIndex(isRed) + 1; // 0: no red piece so far
+
 // ---- 1. The step picture ----
 const SCALE = 4; // pixels per PDF point
 const doc = await pdfjs.getDocument({ url: path.join(ROOT, 'booklets', set, booklet), verbosity: 0, standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' }).promise;
@@ -150,13 +152,20 @@ if (step > 1) {
   const box = others.filter((r) => fill(r) > 0.25).sort((a, b) => size(b) - size(a))[0];
   if (box && !check) {
     boxes.push(box);
-    const small = others.filter((r) => inBox(box, r)).sort((a, b) => (Math.abs(a[3] - b[3]) > 60 && a[1] > b[3] ? 1 : b[1] > a[3] ? -1 : a[0] - b[0]));
+    let small = others.filter((r) => inBox(box, r)).sort((a, b) => (Math.abs(a[3] - b[3]) > 60 && a[1] > b[3] ? 1 : b[1] > a[3] ? -1 : a[0] - b[0]));
+    // The printed numbers give the order, whichever way the pictures are arranged. Each stands beside or above its picture's top left.
+    const numbers = (await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 9 && over(box, [t.transform[4], height - t.transform[5]])).map((t) => ({ n: Number(t.str), x: t.transform[4], y: height - t.transform[5] }));
+    const pairs = small.flatMap((r) => numbers.map((t) => ({ r, n: t.n, far: Math.hypot(Math.max(0, r[0] - t.x), Math.max(0, r[1] - t.y, t.y - r[3])) + (t.x > r[0] + 15 ? 1000 : 0) }))).sort((a, b) => a.far - b.far), given = new Map();
+    for (const { r, n } of pairs) if (!given.has(r) && ![...given.values()].includes(n)) given.set(r, n);
+    if (given.size === small.length && small.length > 1) small = small.sort((a, b) => given.get(a) - given.get(b));
     others.splice(0, others.length, ...others.filter((r) => r !== box && !holds(box, r)));
     // Boxes are drawn from the parts list's angle, or from the step's own angle or a bit beside it. Quarter turns come with the pieces.
     const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));
     const crops = small.map((r) => {
       const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? v - 2 : v + 2) * SCALE)), image = canvas.getContext('2d').getImageData(l, t, rr - l, bb - t);
-      return label(image, edgeColour(image), palette, null, true, true);
+      const picture = label(image, edgeColour(image), palette, null, true, true);
+      if (redLabel) redPieces(picture, redLabel, 0, 120 * SCALE * SCALE);
+      return picture;
     });
     const begun = performance.now(), drawn = work.drawings;
     const { built: made, left } = buildAssembly(crops, pieces.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views);
@@ -182,6 +191,7 @@ const top = Math.max(...callouts.map((c) => c.rect[3])) * SCALE - T + 12 * SCALE
 const within = (r, x, y, by) => x > (r[0] - by) * SCALE && x < (r[2] + by) * SCALE && y > (r[1] - by) * SCALE && y < (r[3] + by) * SCALE;
 const inside = rect ? (x, y) => within(rect, x + L, y + T, 2) && !boxes.some((b) => within(b, x + L, y + T, 1)) : (x, y) => y > top && x > 3 * SCALE;
 const whole = label(pixels, edgeColour(pixels), palette, inside, step > 1);
+if (redLabel && step > 1) redPieces(whole, redLabel, 4, 12 * SCALE * SCALE);
 const turnsOf = (camera, model, index) => {
   const list = closeup(whole, camera, model, index), [a, b] = list;
   if (b) console.log(`  ${model[index].element} (${model[index].part}), ${a.area} pixels: ${list.map((t) => `${t.q ? `${t.q * 90} on` : 'as placed'} ${t.score.toFixed(3)}`).join(', ')}${a.q ? '  better turned' : a.score - b.score < CLEAR ? '  too alike to tell' : ''}`);

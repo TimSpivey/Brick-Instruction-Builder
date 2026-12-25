@@ -47,6 +47,22 @@ export function label(image, back, palette, keep, line = false, all = false) {
   // The red line is not always closed: it stops where the new piece meets another one.
   return { w, h, labels: out, box };
 }
+// A red piece has the color of the red line and the red arrows, but it is wider than the line and larger than an arrow.
+// Changes `labels`: patches that are both get the piece's own label.
+export function redPieces({ w, h, labels }, piece, wide, least) {
+  let m = labels.map((v) => (v === RED ? 1 : 0));
+  const all = m, step = (m, f) => m.map((v, i) => f(v, m[i - 1], m[i + 1], m[i - w], m[i + w]));
+  for (let n = 0; n < wide; n++) m = step(m, (v, a, b, c, d) => (v && a && b && c && d ? 1 : 0));
+  for (let n = 0; n <= wide; n++) m = step(m, (v, a, b, c, d) => (v || a || b || c || d ? 1 : 0)).map((v, i) => (v && all[i] ? 1 : 0));
+  const seen = new Uint8Array(w * h);
+  for (let s = 0; s < w * h; s++) {
+    if (!m[s] || seen[s]) continue;
+    const dots = [s]; seen[s] = 1;
+    for (let n = 0; n < dots.length; n++) for (const j of [dots[n] - 1, dots[n] + 1, dots[n] - w, dots[n] + w]) if (m[j] && !seen[j]) { seen[j] = 1; dots.push(j); }
+    if (dots.length > least) for (const i of dots) labels[i] = piece;
+  }
+}
+export const isRed = (c) => c[0] > 140 && c[1] < 70 && c[2] < 80;
 export const edgeColour = ({ width: w, height: h, data: d }) => {
   const edge = [...Array(w).keys(), ...Array.from({ length: w }, (_, x) => (h - 1) * w + x)];
   return [0, 1, 2].map((c) => edge.map((i) => d[i * 4 + c]).sort((a, b) => a - b)[w]);

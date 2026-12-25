@@ -1,9 +1,9 @@
 0 FILE step-056.ldr
 0 Step 56 of 6619357.pdf
 0 Name: step-056.ldr
-0 // Placed by place-step.js: agreement 0.784, next best 0.763
+0 // Placed by place-step.js: agreement 0.784, next best 0.764
 0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera
-0 !PRINTED 34 122.42 35.15 0.80557 210.76 348.91 0.000243
+0 !PRINTED 34 122.42 35.15 0.80556 210.76 348.92 0.000243
 1 2 0 0 0 1 0 0 0 1 0 0 0 1 18980.dat
 0 STEP
 1 72 -10 -8 30 -1 0 0 0 1 0 0 0 -1 68568.dat
@@ -170,7 +170,7 @@
 0 STEP
 1 72 -30 -72 220 0 0 1 0 1 0 -1 0 0 4162.dat
 0 STEP
-1 72 10 -64 140 0 0 1 0 1 0 -1 0 0 79756.dat
+1 72 10 -72 140 0 0 1 0 1 0 -1 0 0 2431.dat
 0 STEP
 1 72 -30 -72 120 0 0 1 0 1 0 -1 0 0 99563.dat
 0 STEP

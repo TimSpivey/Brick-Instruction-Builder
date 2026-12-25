@@ -29,7 +29,7 @@ for (let n = 1; n <= doc.numPages; n++) {
   // A picture can be cut into slices side by side, where the page lays another one over it.
   for (let i = 0; i < images.length; i++) for (const o of images) {
     const r = images[i];
-    if (o !== r && Math.abs(o[1] - r[1]) < 0.3 && Math.abs(o[3] - r[3]) < 0.3 && Math.abs(o[0] - r[2]) < 0.9 && r[2] - r[0] > 3) images[i] = [r[0], r[1], o[2], r[3]];
+    if (o !== r && Math.abs(o[1] - r[1]) < 0.3 && Math.abs(o[3] - r[3]) < 0.3 && Math.abs(o[0] - r[2]) < 0.9 && r[2] - r[0] > 3) images[i] = Object.assign([r[0], r[1], o[2], r[3]], { sliced: true });
   }
   // The picture that sits right above a "2x" label, starting at the same left edge.
   const above = (t) => images
@@ -41,6 +41,7 @@ for (let n = 1; n <= doc.numPages; n++) {
     const id = small && all.find((u) => /^\d{5,8}$/.test(u.s) && Math.abs(u.x - t.x) < 4 && u.y - t.y > 2 && u.y - t.y < 11);
     if (small && !id) continue;
     out.pieces.push({ quantity: parseInt(t.s), element: id ? id.s : null, label: [t.x, t.y - t.size, t.x + t.w, t.y], rect: above(t) ?? null });
+    if (out.pieces.at(-1).rect?.sliced) out.pieces.at(-1).sliced = true;
   }
   for (const p of out.pieces) {
     if (p.element) continue;

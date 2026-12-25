@@ -3,7 +3,9 @@
 // that show where it goes, or already in place, and then it is whatever the pieces so far do not explain.
 import { shape, place, combine, turned, draw, project, DARK } from './ldraw-shape.js';
 import { lay, RED, UNSURE } from './page-labels.js';
-import { body, joinSpots } from './joints.js';
+import { body, joinSpots, joinSpotsOn, framesOf } from './joints.js';
+import { landing } from './place-units.js';
+import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
 
 const skip = (v) => v === RED || v === UNSURE;
@@ -20,12 +22,12 @@ function solidBox(points) {
 }
 const sprites = new Map();
 // One drawing of a piece per quarter turn, reused wherever the piece is tried.
-function sprite(piece, q, camera) {
-  const key = [piece.part, piece.label, q, camera.around, camera.up].join();
+function sprite(piece, q, camera, frame) {
+  const key = [piece.part, piece.label, q, camera.around, camera.up, ...(frame?.slice(3) ?? [])].join();
   if (!sprites.has(key)) {
     const reach = Math.ceil(Math.max(...shape(piece.part).triangles.flatMap((t) => t.v.map((v) => Math.hypot(...v)))) * camera.scale) + 2, size = 2 * reach;
     const dots = [];
-    draw([{ part: piece.part, at: turned(q) }], { ...camera, x: reach, y: reach }, size, size).forEach((v, i) => {
+    draw([{ part: piece.part, at: landing(q, [0, 0, 0], frame && [0, 0, 0, ...frame.slice(3)]) }], { ...camera, x: reach, y: reach }, size, size).forEach((v, i) => {
       if (!v) return;
       const x = i % size - reach, y = Math.floor(i / size) - reach;
       dots.push([x, y, v === DARK ? DARK : piece.label]);
@@ -106,6 +108,7 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
     };
     if (arrows.length || !built.length) {
       // Arrows blend into what they cross, so leave out a thin edge around them as well.
+      const printedRed = picture.labels.slice();
       let red = picture.labels.map((v) => (v === RED ? 1 : 0));
       for (let by = 0; by < 3; by++) red = red.map((v, i) => (v || red[i - 1] || red[i + 1] || red[i - picture.w] || red[i + picture.w] ? 1 : 0));
       picture = { ...picture, labels: picture.labels.map((v, i) => (red[i] ? RED : v)) };
@@ -134,6 +137,24 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
           attach(next, between, origin, true);
           under = next;
         }
+        return;
+      }
+      // Arrows at a slant: a piece is slid onto studs on the side. Either shape can be the one that stays.
+      if (blobs.length === 2 && arrows.every((a) => a.box[2] - a.box[0] > 0.4 * (a.box[3] - a.box[1]))) {
+        const ways = blobs.map((goal, k) => {
+          const standing = built.length ? null : recognise(picture, goal, left, camera)[0];
+          const model = standing ? [{ ...standing.piece, at: turned(standing.q) }] : built, view = standing ?? lay(picture, built, camera, colours(), new Set()).camera, moving = blobs[1 - k];
+          const own = new Uint8Array(picture.w * picture.h);
+          for (const i of moving.dots) own[i] = picture.labels[i];
+          const rest = left.filter((p) => p !== standing?.piece), page = { ...camera, flat: 0, x: view.x, y: view.y };
+          const seen = rest.length ? recogniseLifted({ ...moving, own }, picture, page, rest.map((p) => [{ ...p, at: turned(0) }]), framesOf(model)).find((o) => o.frame) : null;
+          return { standing, model, moving: { ...moving, own, before: printedRed }, rest, page, seen, score: (standing?.score ?? 0.5) + (seen?.score ?? 0) };
+        }).sort((a, b) => b.score - a.score), [{ standing, model, moving, rest, page, seen }] = ways;
+        const piece = rest[seen.unit], [spot, second] = seat(moving, seen, picture, page, model, [{ ...piece, at: turned(0) }]);
+        if (!spot || spot.miss > 8 || (second && second.miss - spot.miss < 3)) throw new Error(`Box picture ${n + 1}: the slanted arrows do not show where ${name(piece)} goes`);
+        if (standing) use(standing.piece, turned(standing.q));
+        use(piece, landing(seen.q, spot.move, spot.frame));
+        log(`Box ${n + 1}: slanted arrows, ${name(piece)}, turn ${seen.q}, on the side at ${spot.move.join(',')}, agreement ${ways[0].score.toFixed(3)}, other way about ${ways[1].score.toFixed(3)}; arrows end ${spot.miss.toFixed(1)} off`);
         return;
       }
       if (blobs.length !== wanted) throw new Error(`Box picture ${n + 1} shows ${blobs.length} separate shapes, which this cannot read yet`);
@@ -166,9 +187,8 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
       if (!left.length) throw new Error(`Box picture ${n + 1} shows more than the pieces listed`);
       const total = open.reduce((x, y) => x + y, 0), options = [];
       for (const piece of new Map(left.map((p) => [p.element, p])).values()) for (let q = 0; q < 4; q++) {
-        const { dots } = sprite(piece, q, camera);
-        for (const o of joinSpots(bodies(), [body(piece.part, turned(q))])) {
-          const [mx, my] = project(o.move, camera), ox = Math.round(view.camera.x + mx * camera.scale), oy = Math.round(view.camera.y + my * camera.scale);
+        for (const o of joinSpotsOn(built, [{ ...piece, at: turned(q) }])) {
+          const { dots } = sprite(piece, q, camera, o.frame), [mx, my] = project(o.frame ? place(o.frame, o.move) : o.move, camera), ox = Math.round(view.camera.x + mx * camera.scale), oy = Math.round(view.camera.y + my * camera.scale);
           let hit = 0, bare = 0;
           for (const [dx, dy, v] of dots) {
             const X = ox + dx, Y = oy + dy, i = Y * picture.w + X, on = X >= 0 && Y >= 0 && X < picture.w && Y < picture.h;
@@ -182,7 +202,7 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
       if (!options.length) throw new Error(`Box picture ${n + 1}: nothing can join here`);
       // Only the likely ones are drawn on the model, which also shows what hides what.
       const drawn = options.filter((o) => o.score > options[0].score - 0.1).slice(0, 8).map((o) => {
-        const labels = draw([...built, { part: o.piece.part, at: turned(o.q, o.move) }], view.camera, picture.w, picture.h), of = [...colours(), o.piece.label];
+        const labels = draw([...built, { part: o.piece.part, at: landing(o.q, o.move, o.frame) }], view.camera, picture.w, picture.h), of = [...colours(), o.piece.label];
         let same = 0, all = 0;
         labels.forEach((v, i) => { const a = picture.labels[i], b = v === DARK ? DARK : of[v]; if ((!a && !b) || skip(a)) return; all++; if (a === b) same++; });
         return { ...o, score: same / all };
@@ -193,7 +213,7 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
         const main = shapes(picture, (v) => v && !skip(v), least).sort((a, b) => b.dots.length - a.dots.length)[0], [l, t, r, b] = main.box, own = new Uint8Array(picture.w * picture.h);
         for (const i of main.dots) own[i] = 1;
         const { w, h } = picture, whole = options.map((o) => {
-          const model = [...built, { part: o.piece.part, at: turned(o.q, o.move) }], of = [...colours(), o.piece.label], view0 = { ...camera, x: w, y: h }, W = 2 * w, H = 2 * h;
+          const model = [...built, { part: o.piece.part, at: landing(o.q, o.move, o.frame) }], of = [...colours(), o.piece.label], view0 = { ...camera, x: w, y: h }, W = 2 * w, H = 2 * h;
           const labels = draw(model, view0, W, H), box = [W, H, 0, 0];
           labels.forEach((v, i) => { if (!v) return; const x = i % W, y = Math.floor(i / W); box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1); });
           if (Math.abs(box[2] - box[0] - r + l) > 0.15 * (r - l) + 4 || Math.abs(box[3] - box[1] - b + t) > 0.15 * (b - t) + 4) return { ...o, score: 0 };
@@ -213,7 +233,7 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
         if (whole[0].score > drawn[0].score) drawn.splice(0, drawn.length, ...whole.slice(0, 8));
       }
       const best = drawn[0], where = (o) => `${o.piece.element} turn ${o.q} at ${o.move.join(',')}`;
-      use(best.piece, turned(best.q, best.move));
+      use(best.piece, landing(best.q, best.move, best.frame));
       log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, ${best.level} at ${best.move.join(',')}, agreement ${best.score.toFixed(3)}; ${drawn.length} of ${options.length} drawn${drawn[1] ? `, next ${where(drawn[1])} ${drawn[1].score.toFixed(3)}` : ''}`);
     }
   });

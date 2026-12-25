@@ -7,7 +7,7 @@ import { printed } from './page-labels.js';
 const GRID = 40;
 
 // Cuts a picture out of its flat background and squeezes it onto a small colour grid.
-async function describe(file) {
+async function describe(file, sliced) {
   const image = await loadImage(file);
   const { width: w, height: h } = image;
   const context = createCanvas(w, h).getContext('2d');
@@ -20,7 +20,10 @@ async function describe(file) {
   for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
   const flat = [0, 1, 2].map((c) => { const v = edge.map((i) => data[i * 4 + c]).sort((p, q) => p - q); return v[v.length >> 1]; });
   const visit = (i) => {
-    if (back[i] || Math.abs(data[i * 4] - flat[0]) + Math.abs(data[i * 4 + 1] - flat[1]) + Math.abs(data[i * 4 + 2] - flat[2]) > 18) return;
+    if (back[i]) return;
+    const by = [0, 1, 2].map((c) => data[i * 4 + c] - flat[c]), off = by.reduce((sum, v) => sum + Math.abs(v), 0);
+    // In a picture that the page cut into slices, a slightly lighter line is the seam and not the piece.
+    if (off > (sliced && Math.min(...by) >= -2 ? 60 : 18)) return;
     back[i] = 1; queue.push(i);
   };
   const spread = (i, go) => { const x = i % w; if (x) go(i - 1); if (x < w - 1) go(i + 1); if (i >= w) go(i - w); if (i < w * (h - 1)) go(i + w); };
@@ -68,9 +71,9 @@ const difference = (a, b) => {
 
 export async function matchPieces(callouts, inventory, folder) {
   const cache = new Map();
-  const get = (crop) => cache.get(crop) ?? cache.set(crop, describe(path.join(folder, crop))).get(crop);
+  const get = (crop, sliced) => cache.get(crop) ?? cache.set(crop, describe(path.join(folder, crop), sliced)).get(crop);
   const list = await Promise.all(inventory.map(async (p) => ({ ...p, d: await get(p.crop) })));
-  const wanted = await Promise.all(callouts.map((c) => get(c.crop)));
+  const wanted = await Promise.all(callouts.map((c) => get(c.crop, c.sliced)));
   const rank = (d, scale) => list.map((p) => {
     const size = scale ? Math.abs(Math.log(d.w / p.d.w / scale)) + Math.abs(Math.log(d.h / p.d.h / scale)) : Math.abs(Math.log((d.w / p.d.w) / (d.h / p.d.h)));
     return { p, score: difference(d.grid, p.d.grid) + 0.5 * Math.max(0, size - 2 / Math.min(d.w, d.h, 40)) };
@@ -80,14 +83,31 @@ export async function matchPieces(callouts, inventory, folder) {
     .sort((a, b) => a.score - b.score).slice(0, Math.ceil(wanted.length / 2)).map((x) => x.ratio).sort((a, b) => a - b);
   const scale = ratios[Math.floor(ratios.length / 2)];
   const matches = wanted.map((d) => {
-    let [best, next, ...rest] = rank(d, scale);
+    const all = rank(d, scale);
+    let [best, next, ...rest] = all;
     // The same shape in two similar colors looks nearly alike cell by cell. If the main color is off, take a close one where it is right.
     const off = ({ p }) => (d.ink && p.d.ink ? Math.hypot(...d.ink.map((v, i) => v - p.d.ink[i])) : 0);
     if (off(best) > 45) {
       const better = [next, ...rest].find((o) => o.score < best.score + 0.04 && o.p.d.ink && off(o) < 12);
       if (better) { next = best; best = better; }
     }
-    return { element: best.p.element, score: best.score, next: next.p.element, margin: Math.abs(next.score - best.score) };
+    return { element: best.p.element, score: best.score, next: next.p.element, margin: Math.abs(next.score - best.score), all };
   });
+  // The parts list says how many there are of each piece. When one is used more often than that, the match that has
+  // the closest alternative, among pieces that are still left over, was the wrong one.
+  const used = new Map(), count = new Map(inventory.map((p) => [p.element, p.quantity]));
+  matches.forEach((m, i) => used.set(m.element, (used.get(m.element) ?? 0) + callouts[i].quantity));
+  for (const [element, quantity] of count) while ((used.get(element) ?? 0) > quantity) {
+    const [change] = matches.flatMap((m, i) => {
+      const other = m.element === element && m.all.find((o) => o.p.element !== element && (used.get(o.p.element) ?? 0) + callouts[i].quantity <= count.get(o.p.element));
+      return other ? [{ m, i, other, by: other.score - m.score }] : [];
+    }).sort((a, b) => a.by - b.by);
+    if (!change || change.by > 0.1) { matches.filter((m) => m.element === element).forEach((m) => { m.over = true; }); break; }
+    const { m, i, other } = change;
+    used.set(element, used.get(element) - callouts[i].quantity);
+    used.set(other.p.element, (used.get(other.p.element) ?? 0) + callouts[i].quantity);
+    Object.assign(m, { element: other.p.element, score: other.score, next: element });
+  }
+  for (const m of matches) delete m.all;
   return { scale, matches };
 }
