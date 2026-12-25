@@ -1,0 +1,18 @@
+0 Step 5 of 6619357.pdf
+0 Name: step-005.ldr
+0 // Placed by place-step.js: agreement 0.867, the only spot that fits
+0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page
+0 !PRINTED 7 32.22 35.16 0.81172 385.75 206.57
+0 !MEASURED 251
+1 2 0 0 0 1 0 0 0 1 0 0 0 1 18980.dat
+0 STEP
+1 72 -10 -8 30 -1 0 0 0 1 0 0 0 -1 68568.dat
+0 STEP
+1 72 10 -8 30 0 0 1 0 1 0 -1 0 0 68568.dat
+0 STEP
+1 2 0 0 40 1 0 0 0 1 0 0 0 1 3795.dat
+0 STEP
+1 2 0 -8 60 0 0 1 0 1 0 -1 0 0 3795.dat
+0 STEP
+1 2 0 0 120 1 0 0 0 1 0 0 0 1 3036.dat
+0 STEP

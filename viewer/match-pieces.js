@@ -1,0 +1,85 @@
+// Matches the piece pictures in the steps to the pictures in the parts list.
+// The booklet draws both from the same angle, with step pictures a fixed amount larger.
+import path from 'node:path';
+import { loadImage, createCanvas } from '@napi-rs/canvas';
+
+const GRID = 40;
+
+// Cuts a picture out of its flat background and squeezes it onto a small colour grid.
+async function describe(file) {
+  const image = await loadImage(file);
+  const { width: w, height: h } = image;
+  const context = createCanvas(w, h).getContext('2d');
+  context.drawImage(image, 0, 0);
+  const { data } = context.getImageData(0, 0, w, h);
+  const back = new Uint8Array(w * h), queue = [];
+  // The background is nearly flat: take its colour from the edge and fill inwards.
+  const edge = [];
+  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
+  const flat = [0, 1, 2].map((c) => { const v = edge.map((i) => data[i * 4 + c]).sort((p, q) => p - q); return v[v.length >> 1]; });
+  const visit = (i) => {
+    if (back[i] || Math.abs(data[i * 4] - flat[0]) + Math.abs(data[i * 4 + 1] - flat[1]) + Math.abs(data[i * 4 + 2] - flat[2]) > 18) return;
+    back[i] = 1; queue.push(i);
+  };
+  const spread = (i, go) => { const x = i % w; if (x) go(i - 1); if (x < w - 1) go(i + 1); if (i >= w) go(i - w); if (i < w * (h - 1)) go(i + w); };
+  edge.forEach(visit);
+  while (queue.length) spread(queue.pop(), visit);
+  // Keep only the largest shape, which drops stray bits of the "2x" label.
+  const shape = new Int32Array(w * h), sizes = [0];
+  for (let s = 0; s < w * h; s++) {
+    if (back[s] || shape[s]) continue;
+    const id = sizes.push(0) - 1, join = (i) => { if (!back[i] && !shape[i]) { shape[i] = id; queue.push(i); } };
+    join(s);
+    while (queue.length) { sizes[id]++; spread(queue.pop(), join); }
+  }
+  const main = sizes.indexOf(Math.max(...sizes));
+  let l = w, t = h, r = 0, b = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (sizes.length > 1 && shape[y * w + x] !== main) { back[y * w + x] = 1; continue; }
+    l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1);
+  }
+  const grid = new Float32Array(GRID * GRID * 4), count = new Float32Array(GRID * GRID);
+  const steps = 3; // samples per cell and axis
+  for (let gy = 0; gy < GRID * steps; gy++) for (let gx = 0; gx < GRID * steps; gx++) {
+    const x = Math.min(r - 1, Math.floor(l + ((gx + 0.5) / (GRID * steps)) * (r - l)));
+    const y = Math.min(b - 1, Math.floor(t + ((gy + 0.5) / (GRID * steps)) * (b - t)));
+    const cell = Math.floor(gy / steps) * GRID + Math.floor(gx / steps), i = (y * w + x) * 4;
+    count[cell]++;
+    if (back[y * w + x]) continue;
+    for (let c = 0; c < 3; c++) grid[cell * 4 + c] += data[i + c] / 255;
+    grid[cell * 4 + 3] += 1;
+  }
+  for (let i = 0; i < count.length; i++) for (let c = 0; c < 4; c++) grid[i * 4 + c] /= count[i];
+  return { w: r - l, h: b - t, grid };
+}
+
+const difference = (a, b) => {
+  let sum = 0, weight = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const cover = Math.max(a[i + 3], b[i + 3]);
+    weight += cover;
+    sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) + Math.abs(a[i + 3] - b[i + 3]);
+  }
+  return sum / (4 * weight || 1);
+};
+
+export async function matchPieces(callouts, inventory, folder) {
+  const cache = new Map();
+  const get = (crop) => cache.get(crop) ?? cache.set(crop, describe(path.join(folder, crop))).get(crop);
+  const list = await Promise.all(inventory.map(async (p) => ({ ...p, d: await get(p.crop) })));
+  const wanted = await Promise.all(callouts.map((c) => get(c.crop)));
+  const rank = (d, scale) => list.map((p) => {
+    const size = scale ? Math.abs(Math.log(d.w / p.d.w / scale)) + Math.abs(Math.log(d.h / p.d.h / scale)) : Math.abs(Math.log((d.w / p.d.w) / (d.h / p.d.h)));
+    return { p, score: difference(d.grid, p.d.grid) + 0.5 * Math.max(0, size - 2 / Math.min(d.w, d.h, 40)) };
+  }).sort((a, b) => a.score - b.score);
+  // First pass finds the usual enlargement from the best-looking matches.
+  const ratios = wanted.map((d) => rank(d)[0]).map(({ p, score }, i) => ({ score, ratio: Math.sqrt((wanted[i].w * wanted[i].h) / (p.d.w * p.d.h)) }))
+    .sort((a, b) => a.score - b.score).slice(0, Math.ceil(wanted.length / 2)).map((x) => x.ratio).sort((a, b) => a - b);
+  const scale = ratios[Math.floor(ratios.length / 2)];
+  const matches = wanted.map((d) => {
+    const [best, next] = rank(d, scale);
+    return { element: best.p.element, score: best.score, next: next.p.element, margin: next.score - best.score };
+  });
+  return { scale, matches };
+}

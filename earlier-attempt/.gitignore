@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+
+# Job working folders (page images, crops, drafts)
+jobs/*/
+!jobs/.gitkeep
+jobs/harvest/
+
+
+# Local instruction PDFs for Tim's runs (copyrighted LEGO booklets —
+# keep them on your machine; do not commit full official booklets).
+fixtures/*.pdf
+fixtures/*.PDF
+!fixtures/README.md
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

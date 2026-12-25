@@ -1,32 +1,25 @@
-# Python
+# This repository is public. Do not add LEGO's booklets or pictures cut out of them.
+/booklets/
+/data/*/pieces/
+
+# Large downloads: get-downloads.cmd fetches them again
+/ldraw/
+/ldraw-download.zip*
+/ldraw-unpacking/
+/data/rebrickable/
+
+node_modules/
+*.tmp
+*.log
+.env
+.claude/settings.local.json
+
+# From the earlier attempt
 __pycache__/
 *.py[cod]
-*$py.class
 *.egg-info/
-.eggs/
-dist/
-build/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
 .venv/
-venv/
-.env
-
-# Job working folders (page images, crops, drafts)
-jobs/*/
-!jobs/.gitkeep
-jobs/harvest/
-
-
-# Local instruction PDFs for Tim's runs (copyrighted LEGO booklets —
-# keep them on your machine; do not commit full official booklets).
-fixtures/*.pdf
-fixtures/*.PDF
-!fixtures/README.md
-
-# OS / editor
-.DS_Store
-.idea/
-.vscode/
-*.swp
+.pytest_cache/
+/earlier-attempt/jobs/*/
+/earlier-attempt/fixtures/*.pdf
+/earlier-attempt/fixtures/*.PDF

@@ -1,0 +1,12 @@
+{
+  "name": "brick-instruction-viewer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "three": "^0.188.0"
+  }
+}

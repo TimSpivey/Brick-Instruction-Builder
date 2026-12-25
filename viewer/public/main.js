@@ -1,0 +1,296 @@
+import { createPageView } from './page-view.js';
+import { createModelView } from './model-view.js';
+import { createOverlay, contains } from './step-overlay.js';
+import { openPiece, closePieces } from './piece-window.js';
+
+const $ = (id) => document.getElementById(id);
+const saved = new URLSearchParams(location.hash.slice(1));
+const state = { booklet: null, page: 1, step: null }; // step is null while no step is open
+let files = { booklets: [], models: [] };
+let set = null;      // scan of the current set, with corrections
+let steps = [];      // steps of the current booklet; regions are the corrected ones where they exist
+let drawn = null;    // the page currently on screen
+
+const pageView = createPageView($('page-stage'), $('sheet'), $('page-canvas'), (view) => { drawn = view; showOverlay(); });
+const modelView = createModelView($('model-stage'), placePrint);
+const overlay = createOverlay($('overlay'), { onStep: (n) => openStep(n, state.page), onPiece: (piece) => openPiece(piece, $('model-stage').getBoundingClientRect(), book), onChange: saveRectangles });
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v) || lo));
+const setName = () => state.booklet.split('/')[0];
+const fileName = () => state.booklet.split('/').at(-1);
+const activeStep = () => steps.find((s) => s.step === state.step) ?? null;
+
+function saveState() {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(state)) if (v) p.set(k, v);
+  history.replaceState(null, '', '#' + p);
+}
+async function post(address, body) {
+  const response = await fetch(address, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ set: setName(), ...body }) });
+  if (!response.ok) throw new Error(await response.text());
+}
+
+// ---- Set and booklet ----
+const book = {
+  get set() { return set.set; },
+  part: (element) => set.parts[element] ?? null,
+  async saveElement(piece, element) { await post('/api/element', { picture: piece.picture, element }); piece.element = element; piece.sure = true; },
+  async savePart(element, part, colour) { await post('/api/part', { element, part, colour }); set.parts[element] = { part, colour, checked: true }; },
+};
+async function loadSet(name) {
+  if (set?.set === name) return;
+  const response = await fetch('/api/set?set=' + encodeURIComponent(name));
+  if (!response.ok) throw new Error(await response.text());
+  set = await response.json() ?? { set: name, booklets: [], inventory: [], parts: {}, rectangles: {}, elements: {}, unscanned: true };
+  for (const b of set.booklets) for (const p of b.pieces) if (set.elements[p.picture]) { p.element = set.elements[p.picture]; p.sure = true; }
+  $('elements').replaceChildren(...set.inventory.map((p) => new Option(p.element, p.element)));
+}
+const copy = (regions) => regions.map((r) => ({ page: r.page, rect: [...r.rect] }));
+async function openBooklet(path, page = 1, step = null) {
+  closeStep();
+  state.booklet = path;
+  $('booklet').value = path;
+  $('page-message').textContent = 'Opening booklet…';
+  try {
+    await loadSet(setName());
+    if (state.booklet !== path) return;
+    const found = set.booklets.find((b) => b.booklet === fileName());
+    steps = (found?.steps ?? []).map((s) => {
+      const mine = set.rectangles[`${fileName()}/${s.step}`];
+      return { step: s.step, detected: s.regions, corrected: !!mine, regions: copy(mine?.regions ?? s.regions) };
+    });
+    $('step-count').textContent = steps.length ? `of ${steps.at(-1).step}` : '';
+    if (!await pageView.open('/booklets/' + path.split('/').map(encodeURIComponent).join('/'))) return;
+    if (step && steps.some((s) => s.step === step)) await openStep(step, page);
+    else await showPage(page);
+    if (set.unscanned) $('page-message').textContent = `Steps are not known for this set yet. Run "node scan.js ${set.set}" in the viewer folder.`;
+  } catch (e) { console.error(e); $('page-message').textContent = `The booklet could not be opened: ${e.message}`; }
+}
+
+// ---- Page ----
+function showOverlay() {
+  if (!drawn || drawn.page !== state.page) return overlay.render(null);
+  const active = activeStep(), rect = active?.regions.find((r) => r.page === state.page)?.rect;
+  const all = set.booklets.find((b) => b.booklet === fileName())?.pieces ?? [];
+  const pieces = rect ? all.filter((p) => p.page === state.page && contains(rect, [(p.rect[0] + p.rect[2]) / 2, (p.rect[1] + p.rect[3]) / 2])) : [];
+  overlay.render(drawn, steps, active, pieces);
+}
+async function showPage(page) {
+  if (!pageView.count) return;
+  state.page = clamp(page, 1, pageView.count);
+  if (state.step && !activeStep().regions.some((r) => r.page === state.page)) closeStep();
+  $('page').value = state.page;
+  $('page-count').textContent = `of ${pageView.count}`;
+  $('page-prev').disabled = state.page === 1;
+  $('page-next').disabled = state.page === pageView.count;
+  saveState();
+  showOverlay();
+  showStepTools();
+  try { await pageView.show(state.page); $('page-message').textContent = ''; }
+  catch (e) { console.error(e); $('page-message').textContent = `Page ${state.page} could not be drawn: ${e.message}`; }
+}
+
+// ---- Step ----
+function showStepTools() {
+  const step = activeStep();
+  $('step').value = step?.step ?? '';
+  $('step-tools').hidden = !step;
+  $('split').classList.toggle('with-step', !!step);
+  if (!step) return;
+  const pages = step.regions.map((r) => r.page);
+  $('step-pages').textContent = `Step ${step.step} on page${pages.length > 1 ? 's' : ''} ${pages.join(', ')}`;
+  $('page-add').hidden = pages.at(-1) >= pageView.count;
+  $('page-remove').hidden = pages.length < 2;
+  $('rect-reset').hidden = !step.corrected;
+}
+async function openStep(n, page) {
+  const step = steps.find((s) => s.step === n);
+  if (!step) return;
+  if (state.step !== n) closePieces();
+  state.step = n;
+  showModel();
+  await showPage(step.regions.some((r) => r.page === page) ? page : step.regions[0].page);
+}
+function closeStep() {
+  if (!state.step) return;
+  state.step = null;
+  shown = null;
+  closePieces();
+  modelView.clear();
+  showStepTools();
+  showOverlay();
+  saveState();
+}
+// Moves to the neighbouring step, on into the next booklet of the set if needed.
+function moveStep(by) {
+  const at = steps.findIndex((s) => s.step === state.step);
+  let target;
+  if (at >= 0) target = steps[at + by];
+  else if (by > 0) target = steps.find((s) => s.regions.at(-1).page >= state.page);
+  else target = steps.findLast((s) => s.regions[0].page <= state.page);
+  if (target) return openStep(target.step);
+  const list = files.booklets.map((b) => b.path).filter((p) => p.split('/')[0] === setName());
+  const next = list[list.indexOf(state.booklet) + by];
+  const other = next && set.booklets.find((b) => b.booklet === next.split('/').at(-1))?.steps.at(by > 0 ? 0 : -1);
+  if (other) openBooklet(next, other.regions[0].page, other.step);
+}
+async function saveRectangles(step, reset = false) {
+  step.regions.sort((a, b) => a.page - b.page);
+  const key = `${fileName()}/${step.step}`;
+  try {
+    await post('/api/rectangles', { booklet: fileName(), step: step.step, regions: reset ? null : step.regions });
+    step.corrected = !reset;
+    if (reset) delete set.rectangles[key]; else set.rectangles[key] = { regions: copy(step.regions) };
+    $('page-message').textContent = '';
+  } catch (e) { $('page-message').textContent = `The change was not saved: ${e.message}`; }
+  showStepTools();
+  showOverlay();
+}
+$('page-add').onclick = async () => {
+  const step = activeStep(), page = step.regions.at(-1).page + 1;
+  step.regions.push({ page, rect: [0, 0, drawn.width, drawn.height] });
+  await saveRectangles(step);
+  showPage(page);
+};
+$('page-remove').onclick = async () => {
+  const step = activeStep();
+  step.regions = step.regions.filter((r) => r.page !== state.page);
+  await saveRectangles(step);
+  showPage(step.regions[0].page);
+};
+$('rect-reset').onclick = async () => {
+  const step = activeStep();
+  step.regions = copy(step.detected);
+  await saveRectangles(step, true);
+  showPage(step.regions.some((r) => r.page === state.page) ? state.page : step.regions[0].page);
+};
+
+// ---- Model of the open step: models/<set>/<booklet>/step-001.ldr (or .mpd) ----
+let shown = null; // "path|modified" of the model on screen
+async function showModel() {
+  if (!state.step) return;
+  const base = `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(state.step).padStart(3, '0')}`;
+  const file = files.models.find((m) => m.path === base + '.ldr' || m.path === base + '.mpd');
+  const key = file ? `${file.path}|${file.modified}` : base;
+  if (key === shown) return;
+  const again = !!file && !!shown?.startsWith(file.path + '|');
+  shown = key;
+  $('model-title').textContent = `Step ${state.step}`;
+  $('model-message').textContent = '';
+  $('model-empty').hidden = !!file;
+  $('view-reset').hidden = !file;
+  if (!again) { $('compare-tools').hidden = true; $('print-mix').value = 0; }
+  if (!file) {
+    modelView.clear();
+    $('model-empty').textContent = `There is no LDraw model for this step yet. It will show here when models/${base}.ldr is saved.`;
+    return;
+  }
+  try {
+    const answer = await modelView.open('/api/model?path=' + encodeURIComponent(file.path), again);
+    if (!answer) return;
+    await showCompare(again);
+    const m = answer.missing;
+    if (m.length) $('model-message').textContent = `${m.length} part file${m.length > 1 ? 's' : ''} not found: ${m.slice(0, 8).join(', ')}${m.length > 8 ? '…' : ''}`;
+  } catch (e) { console.error(e); if (shown === key) $('model-message').textContent = `The model could not be loaded: ${e.message}`; }
+}
+
+// ---- Comparing the model with the printed step ----
+let printRect = null; // the part of the page that lies over the model, in points
+let facing = false;   // whether the model is seen from the printed angle
+function placePrint(view) {
+  facing = !!view;
+  const print = $('print');
+  print.hidden = !view || !printRect || $('print-mix').value === '0';
+  if (print.hidden) return;
+  const [left, top] = view.at(printRect[0], printRect[1]);
+  print.style.width = (printRect[2] - printRect[0]) * view.pixels + 'px';
+  print.style.height = (printRect[3] - printRect[1]) * view.pixels + 'px';
+  print.style.transform = `translate(${left}px, ${top}px)`;
+  print.style.opacity = $('print-mix').value / 100;
+}
+function showPlaced() {
+  modelView.showPieces($('placed').valueAsNumber);
+  $('placed-count').textContent = `${$('placed').value} of ${modelView.pieces}`;
+}
+async function showCompare(again) {
+  const { printed, pieces } = modelView, key = shown;
+  $('compare-tools').hidden = !printed;
+  printRect = null;
+  if (!printed) return;
+  const before = $('placed').valueAsNumber, all = Number($('placed').max) === before;
+  $('placed').max = pieces;
+  $('placed').value = again && !all ? before : pieces;
+  $('placed-label').hidden = pieces < 2;
+  showPlaced();
+  const rect = activeStep()?.regions.find((r) => r.page === printed.page)?.rect;
+  if (!rect) return;
+  await pageView.picture(printed.page, rect, 4, $('print'));
+  if (key !== shown) return;
+  printRect = [...rect];
+  modelView.showPieces($('placed').valueAsNumber);
+}
+$('placed').oninput = showPlaced;
+$('print-mix').oninput = () => {
+  if (facing) showPlaced();
+  else modelView.resetView(); // turn back to the printed angle
+};
+
+// ---- File lists. Polled so a model rewritten on disk reloads by itself. ----
+let listed = '';
+async function refreshFiles() {
+  const response = await fetch('/api/files');
+  if (!response.ok) throw new Error('the server answered ' + response.status);
+  files = await response.json();
+  const paths = files.booklets.map((f) => f.path), names = JSON.stringify(paths), first = !state.booklet;
+  if (names !== listed) {
+    $('booklet').replaceChildren(...paths.map((p) => new Option(p, p, false, p === state.booklet)));
+    listed = names;
+  }
+  if (!paths.length) $('page-message').textContent = 'No PDF found in the booklets folder.';
+  else if (first) {
+    const known = paths.includes(saved.get('booklet'));
+    openBooklet(known ? saved.get('booklet') : paths[0], Number(saved.get('page')) || 1, Number(saved.get('step')) || null);
+  } else if (!paths.includes(state.booklet)) openBooklet(paths[0]);
+  showModel();
+}
+let offline = false;
+async function poll() {
+  if (!document.hidden) {
+    try { await refreshFiles(); if (offline) { offline = false; $('page-message').textContent = ''; } }
+    catch (e) { offline = true; $('page-message').textContent = `Lost contact with the viewer server (${e.message}). Start it again to continue.`; }
+  }
+  setTimeout(poll, 2000);
+}
+poll();
+
+// ---- Controls ----
+$('booklet').onchange = (e) => openBooklet(e.target.value);
+$('page').onchange = (e) => showPage(e.target.valueAsNumber);
+$('page-prev').onclick = () => showPage(state.page - 1);
+$('page-next').onclick = () => showPage(state.page + 1);
+$('zoom-in').onclick = () => pageView.zoomBy(1.25);
+$('zoom-out').onclick = () => pageView.zoomBy(0.8);
+$('zoom-fit').onclick = () => pageView.fit();
+$('step').onchange = (e) => (steps.length && e.target.value ? openStep(clamp(e.target.valueAsNumber, 1, steps.at(-1).step)) : closeStep());
+$('step-prev').onclick = () => moveStep(-1);
+$('step-next').onclick = () => moveStep(1);
+$('step-close').onclick = closeStep;
+$('view-reset').onclick = () => modelView.resetView();
+
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, #divider')) return;
+  const action = {
+    ArrowLeft: () => showPage(state.page - 1), ArrowRight: () => showPage(state.page + 1),
+    ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: closeStep,
+  }[e.key];
+  if (action) { e.preventDefault(); action(); }
+});
+
+const divider = $('divider');
+const setSplit = (percent) => document.documentElement.style.setProperty('--left', Math.min(80, Math.max(20, percent)) + '%');
+divider.onpointerdown = (e) => divider.setPointerCapture(e.pointerId);
+divider.onpointermove = (e) => { if (divider.hasPointerCapture(e.pointerId)) setSplit((e.clientX / innerWidth) * 100); };
+divider.ondblclick = () => setSplit(50);
+divider.onkeydown = (e) => {
+  const move = { ArrowLeft: -2, ArrowRight: 2 }[e.key];
+  if (move) { e.preventDefault(); setSplit((divider.offsetLeft / innerWidth) * 100 + move); }
+};

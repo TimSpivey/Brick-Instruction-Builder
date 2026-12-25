@@ -1,0 +1,2256 @@
+{
+ "243121": {
+  "number": "2431",
+  "part": "2431",
+  "colour": 4,
+  "exact": true,
+  "why": ""
+ },
+ "243123": {
+  "number": "2431",
+  "part": "2431",
+  "colour": 1,
+  "exact": true,
+  "why": ""
+ },
+ "300326": {
+  "number": "3003",
+  "part": "3003",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "302301": {
+  "number": "3023",
+  "part": "3023",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "303928": {
+  "number": "3039",
+  "part": "3039",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "306801": {
+  "number": "3068b",
+  "part": "3068b",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "379528": {
+  "number": "3795",
+  "part": "3795",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "393723": {
+  "number": "3937",
+  "part": "3937",
+  "colour": 1,
+  "exact": true,
+  "why": ""
+ },
+ "393826": {
+  "number": "3938",
+  "part": "3938",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "403201": {
+  "number": "4032a",
+  "part": "4032a",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "403226": {
+  "number": "4032a",
+  "part": "4032a",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "416221": {
+  "number": "4162",
+  "part": "4162",
+  "colour": 4,
+  "exact": true,
+  "why": ""
+ },
+ "474026": {
+  "number": "4740",
+  "part": "4740",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "4124096": {
+  "number": "6134",
+  "part": "6134",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "4125253": {
+  "number": "3070b",
+  "part": "3070b",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "4177431": {
+  "number": "32270",
+  "part": "32270",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "4209014": {
+  "number": "47398",
+  "part": "47398",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4210633": {
+  "number": "6141",
+  "part": "6141",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4210635": {
+  "number": "2420",
+  "part": "2420",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4210639": {
+  "number": "6541",
+  "part": "6541",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4210651": {
+  "number": "6636",
+  "part": "6636",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4210848": {
+  "number": "3070b",
+  "part": "3070b",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4210998": {
+  "number": "3460",
+  "part": "3460",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211000": {
+  "number": "3660",
+  "part": "3660",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211002": {
+  "number": "3795",
+  "part": "3795",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211008": {
+  "number": "4162",
+  "part": "4162",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211053": {
+  "number": "2431",
+  "part": "2431",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211056": {
+  "number": "3666",
+  "part": "3666",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211060": {
+  "number": "3003",
+  "part": "3003",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211065": {
+  "number": "3020",
+  "part": "3020",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211075": {
+  "number": "2454b",
+  "part": "2454b",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211094": {
+  "number": "3022",
+  "part": "3022",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211095": {
+  "number": "30136",
+  "part": "30136",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211096": {
+  "number": "3665",
+  "part": "3665",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211100": {
+  "number": "3009",
+  "part": "3009",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211103": {
+  "number": "3010",
+  "part": "3010",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211104": {
+  "number": "3622",
+  "part": "3622",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211127": {
+  "number": "3037",
+  "part": "3037",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211133": {
+  "number": "3623",
+  "part": "3623",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211135": {
+  "number": "3040b",
+  "part": "3040b",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4211151": {
+  "number": "3069b",
+  "part": "3069b",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4211159": {
+  "number": "4032a",
+  "part": "4032a",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4211180": {
+  "number": "30136",
+  "part": "30136",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4211186": {
+  "number": "3020",
+  "part": "3020",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4211189": {
+  "number": "3021",
+  "part": "3021",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4211222": {
+  "number": "3665",
+  "part": "3665",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4211242": {
+  "number": "3005",
+  "part": "3005",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4211353": {
+  "number": "2420",
+  "part": "2420",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211360": {
+  "number": "2445",
+  "part": "2445",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211385": {
+  "number": "3001",
+  "part": "3001",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211387": {
+  "number": "3003",
+  "part": "3003",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211393": {
+  "number": "3009",
+  "part": "3009",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211398": {
+  "number": "3023",
+  "part": "3023",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211413": {
+  "number": "3068b",
+  "part": "3068b",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211414": {
+  "number": "3069b",
+  "part": "3069b",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211440": {
+  "number": "3700",
+  "part": "3700",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211444": {
+  "number": "3709",
+  "part": "3709",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211445": {
+  "number": "3710",
+  "part": "3710",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211498": {
+  "number": "4510",
+  "part": "4510",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211525": {
+  "number": "6141",
+  "part": "6141",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211535": {
+  "number": "6541",
+  "part": "6541",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211568": {
+  "number": "32028",
+  "part": "32028",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211636": {
+  "number": "30414",
+  "part": "30414",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4211881": {
+  "number": "6134",
+  "part": "6134",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4216695": {
+  "number": "3022",
+  "part": "3022",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4216945": {
+  "number": "3460",
+  "part": "3460",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4221745": {
+  "number": "4460b",
+  "part": "4460b",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4223683": {
+  "number": "4477",
+  "part": "4477",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "4226876": {
+  "number": "48336",
+  "part": "48336",
+  "colour": 4,
+  "exact": true,
+  "why": ""
+ },
+ "4234534": {
+  "number": "3678b",
+  "part": "3678b",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4246896": {
+  "number": "50950",
+  "part": "50950",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4246957": {
+  "number": "3034",
+  "part": "3034",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "4251796": {
+  "number": "3036",
+  "part": "3036",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "4257526": {
+  "number": "4477",
+  "part": "4477",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4267425": {
+  "number": "970c24",
+  "part": "73200b",
+  "colour": 379,
+  "exact": false,
+  "why": "Plain legs in one color"
+ },
+ "4504375": {
+  "number": "54200",
+  "part": "54200",
+  "colour": 288,
+  "exact": true,
+  "why": ""
+ },
+ "4504378": {
+  "number": "54200",
+  "part": "54200",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4505068": {
+  "number": "59349",
+  "part": "59349",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4507311": {
+  "number": "3036",
+  "part": "3036",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "4509915": {
+  "number": "30363",
+  "part": "30363",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4514846": {
+  "number": "60479",
+  "part": "60479",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4521948": {
+  "number": "3005",
+  "part": "3005",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "4526110": {
+  "number": "62810",
+  "part": "62810",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "4526932": {
+  "number": "6564",
+  "part": "6564",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4529236": {
+  "number": "59900",
+  "part": "59900",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "4529240": {
+  "number": "59900",
+  "part": "59900",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4529728": {
+  "number": "50305",
+  "part": "50305",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4530712": {
+  "number": "3958",
+  "part": "3958",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "4539090": {
+  "number": "3069b",
+  "part": "3069b",
+  "colour": 320,
+  "exact": true,
+  "why": ""
+ },
+ "4549436": {
+  "number": "3024",
+  "part": "3024",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "4550324": {
+  "number": "2431",
+  "part": "2431",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "4550325": {
+  "number": "30136",
+  "part": "30136",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4550329": {
+  "number": "3795",
+  "part": "3795",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "4558953": {
+  "number": "87087",
+  "part": "87087",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4558955": {
+  "number": "87087",
+  "part": "87087",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4565452": {
+  "number": "6589",
+  "part": "6589",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "4567448": {
+  "number": "85080",
+  "part": "85080",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4567887": {
+  "number": "85984",
+  "part": "85984",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4568637": {
+  "number": "85984",
+  "part": "85984",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4579659": {
+  "number": "3004",
+  "part": "3004",
+  "colour": 484,
+  "exact": true,
+  "why": ""
+ },
+ "4612621": {
+  "number": "64799",
+  "part": "64799",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4616581": {
+  "number": "3004",
+  "part": "3004",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "4616593": {
+  "number": "3678b",
+  "part": "3678b",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "4621946": {
+  "number": "43723",
+  "part": "43723",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "4624186": {
+  "number": "87620",
+  "part": "87620",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4626904": {
+  "number": "3710",
+  "part": "3710",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "4654582": {
+  "number": "99781",
+  "part": "99781",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4659665": {
+  "number": "3899",
+  "part": "3899",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6000853": {
+  "number": "98560",
+  "part": "3684c",
+  "colour": 72,
+  "exact": false,
+  "why": "LDraw files it under 3684c"
+ },
+ "6001001": {
+  "number": "3030",
+  "part": "3030",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6004990": {
+  "number": "99780",
+  "part": "99780",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6005668": {
+  "number": "93606",
+  "part": "93606",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6013081": {
+  "number": "11203",
+  "part": "11203",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "6013658": {
+  "number": "60481",
+  "part": "60481",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6015424": {
+  "number": "3666",
+  "part": "3666",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6016172": {
+  "number": "99781",
+  "part": "99781",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6019987": {
+  "number": "11458",
+  "part": "11458",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6020193": {
+  "number": "99780",
+  "part": "99780",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6022079": {
+  "number": "2423",
+  "part": "2423",
+  "colour": 484,
+  "exact": true,
+  "why": ""
+ },
+ "6024730": {
+  "number": "92947",
+  "part": "92947",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6028018": {
+  "number": "50304",
+  "part": "50304",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6028811": {
+  "number": "11215",
+  "part": "11215",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6029948": {
+  "number": "11477",
+  "part": "11477",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6035351": {
+  "number": "3685",
+  "part": "3685",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6035540": {
+  "number": "3021",
+  "part": "3021",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6037666": {
+  "number": "13731",
+  "part": "13731",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6038296": {
+  "number": "50303",
+  "part": "50303",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6038682": {
+  "number": "30565",
+  "part": "30565",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6042955": {
+  "number": "11153",
+  "part": "11153",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6051511": {
+  "number": "15573",
+  "part": "15573",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6056381": {
+  "number": "3069b",
+  "part": "3069b",
+  "colour": 5,
+  "exact": true,
+  "why": ""
+ },
+ "6057397": {
+  "number": "16091",
+  "part": "16091",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6057414": {
+  "number": "11458",
+  "part": "11458",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6062089": {
+  "number": "3022",
+  "part": "3022",
+  "colour": 379,
+  "exact": true,
+  "why": ""
+ },
+ "6062574": {
+  "number": "87087",
+  "part": "87087",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6070695": {
+  "number": "14769",
+  "part": "14769",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6075066": {
+  "number": "14395",
+  "part": "14395",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6092585": {
+  "number": "15573",
+  "part": "15573",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6092590": {
+  "number": "15573",
+  "part": "15573",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6099187": {
+  "number": "3666",
+  "part": "3666",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6117972": {
+  "number": "44728",
+  "part": "44728",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6129807": {
+  "number": "11211",
+  "part": "11211",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6133611": {
+  "number": "60479",
+  "part": "60479",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6133852": {
+  "number": "18980",
+  "part": "18980",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6133896": {
+  "number": "3068b",
+  "part": "3068b",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6134378": {
+  "number": "99563",
+  "part": "99563",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6135287": {
+  "number": "24866",
+  "part": "24866",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6135494": {
+  "number": "24316",
+  "part": "24316",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6163478": {
+  "number": "24299",
+  "part": "24299",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6164073": {
+  "number": "26601",
+  "part": "26601",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6167465": {
+  "number": "6636",
+  "part": "6636",
+  "colour": 27,
+  "exact": true,
+  "why": ""
+ },
+ "6167628": {
+  "number": "970c33",
+  "part": "73200b",
+  "colour": 30,
+  "exact": false,
+  "why": "Plain legs in one color"
+ },
+ "6167798": {
+  "number": "11833",
+  "part": "11833",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6167854": {
+  "number": "18980",
+  "part": "18980",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6167879": {
+  "number": "24324",
+  "part": "24324",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6167894": {
+  "number": "3032",
+  "part": "3032",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6168615": {
+  "number": "28802",
+  "part": "28802",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6170387": {
+  "number": "22886",
+  "part": "22886",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6170569": {
+  "number": "2921",
+  "part": "2921",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6174229": {
+  "number": "24093",
+  "part": "24093",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6174856": {
+  "number": "99780",
+  "part": "99780",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6174919": {
+  "number": "3937",
+  "part": "3937",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "6177535": {
+  "number": "2420",
+  "part": "2420",
+  "colour": 84,
+  "exact": true,
+  "why": ""
+ },
+ "6179182": {
+  "number": "25214",
+  "part": "25214",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6186045": {
+  "number": "3937",
+  "part": "3937",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6186675": {
+  "number": "20482",
+  "part": "20482",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6192171": {
+  "number": "3626cpr2265",
+  "part": "3626c",
+  "colour": 78,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6195325": {
+  "number": "18674",
+  "part": "18674",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6196591": {
+  "number": "11477",
+  "part": "11477",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6199511": {
+  "number": "6180",
+  "part": "6180",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6206249": {
+  "number": "32064a",
+  "part": "32064a",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6209679": {
+  "number": "24866",
+  "part": "24866",
+  "colour": 5,
+  "exact": true,
+  "why": ""
+ },
+ "6209684": {
+  "number": "24866",
+  "part": "24866",
+  "colour": 30,
+  "exact": true,
+  "why": ""
+ },
+ "6210076": {
+  "number": "99563",
+  "part": "99563",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6210271": {
+  "number": "35480",
+  "part": "35480",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6210460": {
+  "number": "32607",
+  "part": "32607",
+  "colour": 30,
+  "exact": true,
+  "why": ""
+ },
+ "6211916": {
+  "number": "14718",
+  "part": "14718",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6212758": {
+  "number": "35480",
+  "part": "35480",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "6213378": {
+  "number": "28192",
+  "part": "28192",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6213779": {
+  "number": "3069b",
+  "part": "3069b",
+  "colour": 3,
+  "exact": true,
+  "why": ""
+ },
+ "6214234": {
+  "number": "24866",
+  "part": "24866",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "6214309": {
+  "number": "33909",
+  "part": "33909",
+  "colour": 320,
+  "exact": true,
+  "why": ""
+ },
+ "6221607": {
+  "number": "35480",
+  "part": "35480",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6226436": {
+  "number": "99207",
+  "part": "99207",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6228923": {
+  "number": "32952",
+  "part": "32952",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6229130": {
+  "number": "32607",
+  "part": "32607",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6240515": {
+  "number": "96874",
+  "part": "96874",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "6245261": {
+  "number": "13770",
+  "part": "13770",
+  "colour": 297,
+  "exact": true,
+  "why": ""
+ },
+ "6246844": {
+  "number": "18838",
+  "part": "18838",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6248822": {
+  "number": "11458",
+  "part": "11458",
+  "colour": 1,
+  "exact": true,
+  "why": ""
+ },
+ "6248890": {
+  "number": "35480",
+  "part": "35480",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6248944": {
+  "number": "35480",
+  "part": "35480",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6248952": {
+  "number": "28192",
+  "part": "28192",
+  "colour": 379,
+  "exact": true,
+  "why": ""
+ },
+ "6248957": {
+  "number": "3020",
+  "part": "3020",
+  "colour": 379,
+  "exact": true,
+  "why": ""
+ },
+ "6249390": {
+  "number": "3022",
+  "part": "3022",
+  "colour": 3,
+  "exact": true,
+  "why": ""
+ },
+ "6252060": {
+  "number": "33909",
+  "part": "33909",
+  "colour": 1,
+  "exact": true,
+  "why": ""
+ },
+ "6256734": {
+  "number": "22388",
+  "part": "22388",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6256923": {
+  "number": "41740",
+  "part": "41740",
+  "colour": 4,
+  "exact": true,
+  "why": ""
+ },
+ "6257592": {
+  "number": "41740",
+  "part": "41740",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6258831": {
+  "number": "20482",
+  "part": "20482",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6265371": {
+  "number": "3626cpr2903",
+  "part": "3626c",
+  "colour": 78,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6266075": {
+  "number": "23187",
+  "part": null,
+  "colour": 70,
+  "exact": false,
+  "why": ""
+ },
+ "6266209": {
+  "number": "50340",
+  "part": "50340",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6266968": {
+  "number": "2417",
+  "part": "2417",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6267495": {
+  "number": "26604",
+  "part": "26604",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6268814": {
+  "number": "2423",
+  "part": "2423",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6268959": {
+  "number": "4495b",
+  "part": "4495b",
+  "colour": 14,
+  "exact": true,
+  "why": ""
+ },
+ "6270028": {
+  "number": "36752",
+  "part": "36752c02",
+  "colour": 70,
+  "exact": false,
+  "why": "LDraw has several versions of these wands, and this one looks closest"
+ },
+ "6270031": {
+  "number": "36752",
+  "part": "36752c02",
+  "colour": 28,
+  "exact": false,
+  "why": "LDraw has several versions of these wands, and this one looks closest"
+ },
+ "6270032": {
+  "number": "36752",
+  "part": "36752c02",
+  "colour": 308,
+  "exact": false,
+  "why": "LDraw has several versions of these wands, and this one looks closest"
+ },
+ "6279875": {
+  "number": "61332",
+  "part": "61332",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6281919": {
+  "number": "59276",
+  "part": null,
+  "colour": 0,
+  "exact": false,
+  "why": ""
+ },
+ "6284070": {
+  "number": "98138",
+  "part": "98138",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6284574": {
+  "number": "98138",
+  "part": "98138",
+  "colour": 4,
+  "exact": true,
+  "why": ""
+ },
+ "6284575": {
+  "number": "98138",
+  "part": "98138",
+  "colour": 1,
+  "exact": true,
+  "why": ""
+ },
+ "6290456": {
+  "number": "37762",
+  "part": "37762",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6295464": {
+  "number": "3666",
+  "part": "3666",
+  "colour": 84,
+  "exact": true,
+  "why": ""
+ },
+ "6299413": {
+  "number": "42924",
+  "part": "42924",
+  "colour": 1,
+  "exact": true,
+  "why": ""
+ },
+ "6299637": {
+  "number": "27925",
+  "part": "27925",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6306775": {
+  "number": "32828",
+  "part": "32828",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6307452": {
+  "number": "32474",
+  "part": "32474",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "6307616": {
+  "number": "65509",
+  "part": "65509",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6308045": {
+  "number": "99207",
+  "part": "99207",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6309059": {
+  "number": "33909",
+  "part": "33909",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6313554": {
+  "number": "24246",
+  "part": "24246",
+  "colour": 191,
+  "exact": true,
+  "why": ""
+ },
+ "6313653": {
+  "number": "16577",
+  "part": "16577",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6315782": {
+  "number": "6141",
+  "part": "6141",
+  "colour": 484,
+  "exact": true,
+  "why": ""
+ },
+ "6322841": {
+  "number": "98138",
+  "part": "98138",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6323688": {
+  "number": "92338",
+  "part": "92338-f1",
+  "colour": 297,
+  "exact": false,
+  "why": "LDraw shows the chain pulled straight"
+ },
+ "6331866": {
+  "number": "99563",
+  "part": "99563",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6342692": {
+  "number": "60596",
+  "part": "60596",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6343854": {
+  "number": "78329",
+  "part": "78329",
+  "colour": 84,
+  "exact": true,
+  "why": ""
+ },
+ "6345639": {
+  "number": "73825",
+  "part": "73825",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6352222": {
+  "number": "60897",
+  "part": "60897",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "6359662": {
+  "number": "93552pat0002",
+  "part": "93552",
+  "colour": 70,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6360619": {
+  "number": "85080",
+  "part": "85080",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6364632": {
+  "number": "3626cpr3576",
+  "part": "3626c",
+  "colour": 78,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6368432": {
+  "number": "30357",
+  "part": "30357",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6371582": {
+  "number": "78329",
+  "part": "78329",
+  "colour": 4,
+  "exact": true,
+  "why": ""
+ },
+ "6382326": {
+  "number": "80497",
+  "part": "80497",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6385253": {
+  "number": "78443",
+  "part": "78443",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6385280": {
+  "number": "78444",
+  "part": "78444",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6388018": {
+  "number": "4274",
+  "part": "4274",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6388127": {
+  "number": "70681",
+  "part": "70681",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6388133": {
+  "number": "86996",
+  "part": "86996",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6392872": {
+  "number": "3460",
+  "part": "3460",
+  "colour": 27,
+  "exact": true,
+  "why": ""
+ },
+ "6396247": {
+  "number": "98138",
+  "part": "98138",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6396392": {
+  "number": "33909",
+  "part": "33909",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6398657": {
+  "number": "3030",
+  "part": "3030",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6400754": {
+  "number": "32607",
+  "part": "32607",
+  "colour": 288,
+  "exact": true,
+  "why": ""
+ },
+ "6406415": {
+  "number": "87693",
+  "part": "87693",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6411592": {
+  "number": "23986",
+  "part": "23986",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6413109": {
+  "number": "78329",
+  "part": "78329",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6415991": {
+  "number": "3172",
+  "part": "3172",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6421522": {
+  "number": "73831",
+  "part": "73831",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6422081": {
+  "number": "60592",
+  "part": "60592",
+  "colour": 31,
+  "exact": true,
+  "why": ""
+ },
+ "6422225": {
+  "number": "33909",
+  "part": "33909",
+  "colour": 3,
+  "exact": true,
+  "why": ""
+ },
+ "6423391": {
+  "number": "99780",
+  "part": "99780",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6424674": {
+  "number": "3386",
+  "part": "3386",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6428168": {
+  "number": "77850",
+  "part": "77850",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6429553": {
+  "number": "20482",
+  "part": "20482",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6431822": {
+  "number": "77844",
+  "part": "77844",
+  "colour": 84,
+  "exact": true,
+  "why": ""
+ },
+ "6433069": {
+  "number": "3172",
+  "part": "3172",
+  "colour": 4,
+  "exact": true,
+  "why": ""
+ },
+ "6436419": {
+  "number": "78258",
+  "part": "78258",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6437958": {
+  "number": "99563",
+  "part": "99563",
+  "colour": 14,
+  "exact": true,
+  "why": ""
+ },
+ "6438836": {
+  "number": "3172",
+  "part": "3172",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6439053": {
+  "number": "3484",
+  "part": "3484",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6441762": {
+  "number": "32028",
+  "part": "32028",
+  "colour": 3,
+  "exact": true,
+  "why": ""
+ },
+ "6443062": {
+  "number": "87994",
+  "part": "87994",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "6446106": {
+  "number": "15070",
+  "part": "15070",
+  "colour": 10,
+  "exact": true,
+  "why": ""
+ },
+ "6449861": {
+  "number": "60592",
+  "part": "60592",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6454936": {
+  "number": "37762",
+  "part": "37762",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "6457283": {
+  "number": "3743",
+  "part": "3743",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6463667": {
+  "number": "20482",
+  "part": "20482",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "6470001": {
+  "number": "40379",
+  "part": "40379",
+  "colour": 84,
+  "exact": true,
+  "why": ""
+ },
+ "6473748": {
+  "number": "86876",
+  "part": "86876",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6485348": {
+  "number": "79756",
+  "part": "79756",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6488702": {
+  "number": "42195",
+  "part": "42195",
+  "colour": 1,
+  "exact": true,
+  "why": ""
+ },
+ "6492338": {
+  "number": "60601",
+  "part": "60601",
+  "colour": 308,
+  "exact": true,
+  "why": ""
+ },
+ "6492538": {
+  "number": "77850",
+  "part": "77850",
+  "colour": 84,
+  "exact": true,
+  "why": ""
+ },
+ "6493699": {
+  "number": "99781",
+  "part": "99781",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6506037": {
+  "number": "68568",
+  "part": "68568",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6507955": {
+  "number": "23969",
+  "part": "23969",
+  "colour": 43,
+  "exact": true,
+  "why": ""
+ },
+ "6510077": {
+  "number": "1748",
+  "part": "1748",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "6510119": {
+  "number": "4042",
+  "part": "4042",
+  "colour": 47,
+  "exact": true,
+  "why": ""
+ },
+ "6510145": {
+  "number": "5092",
+  "part": "5092",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6510190": {
+  "number": "65578",
+  "part": "65578",
+  "colour": 2,
+  "exact": true,
+  "why": ""
+ },
+ "6514136": {
+  "number": "60601",
+  "part": "60601",
+  "colour": 47,
+  "exact": true,
+  "why": ""
+ },
+ "6514185": {
+  "number": "87552",
+  "part": "87552",
+  "colour": 47,
+  "exact": true,
+  "why": ""
+ },
+ "6515236": {
+  "number": "18677",
+  "part": "18677",
+  "colour": 288,
+  "exact": true,
+  "why": ""
+ },
+ "6515849": {
+  "number": "2632",
+  "part": "2632",
+  "colour": 226,
+  "exact": true,
+  "why": ""
+ },
+ "6516544": {
+  "number": "1748",
+  "part": "1748",
+  "colour": 4,
+  "exact": true,
+  "why": ""
+ },
+ "6522056": {
+  "number": "7102",
+  "part": null,
+  "colour": 70,
+  "exact": false,
+  "why": ""
+ },
+ "6523921": {
+  "number": "7133",
+  "part": "7133",
+  "colour": 47,
+  "exact": true,
+  "why": ""
+ },
+ "6526067": {
+  "number": "36752",
+  "part": "36752c02",
+  "colour": 71,
+  "exact": false,
+  "why": "LDraw has several versions of these wands, and this one looks closest"
+ },
+ "6529039": {
+  "number": "2640",
+  "part": "2640",
+  "colour": 226,
+  "exact": true,
+  "why": ""
+ },
+ "6531966": {
+  "number": "973c07h02pr0004",
+  "part": "76382",
+  "colour": 308,
+  "exact": false,
+  "why": "Plain body in one color, without its printing or arm and hand colors"
+ },
+ "6531970": {
+  "number": "973c12h02pr0008",
+  "part": "76382",
+  "colour": 72,
+  "exact": false,
+  "why": "Plain body in one color, without its printing or arm and hand colors"
+ },
+ "6532225": {
+  "number": "973c36h02pr0001",
+  "part": "76382",
+  "colour": 30,
+  "exact": false,
+  "why": "Plain body in one color, without its printing or arm and hand colors"
+ },
+ "6532365": {
+  "number": "79756",
+  "part": "79756",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6536568": {
+  "number": "27448",
+  "part": "27448",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6545657": {
+  "number": "30987",
+  "part": "30987",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6547502": {
+  "number": "87994",
+  "part": "87994",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "6549304": {
+  "number": "32124",
+  "part": "32124",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6555880": {
+  "number": "62930",
+  "part": "62930",
+  "colour": 47,
+  "exact": true,
+  "why": ""
+ },
+ "6572522": {
+  "number": "22885",
+  "part": "22885",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6578910": {
+  "number": "28621pr0039",
+  "part": "28621",
+  "colour": 0,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6578914": {
+  "number": "28621pr0045",
+  "part": "28621",
+  "colour": 78,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6578916": {
+  "number": "970c27pr0058",
+  "part": "73200b",
+  "colour": 15,
+  "exact": false,
+  "why": "Plain legs in one color"
+ },
+ "6578917": {
+  "number": "26603pr0013",
+  "part": "26603",
+  "colour": 15,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6578918": {
+  "number": "3069bpr0217",
+  "part": "3069b",
+  "colour": 19,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6578985": {
+  "number": "87552pr0020",
+  "part": "87552",
+  "colour": 47,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6578986": {
+  "number": "87552pr0019",
+  "part": "87552",
+  "colour": 47,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6579924": {
+  "number": "67900",
+  "part": null,
+  "colour": 362,
+  "exact": false,
+  "why": ""
+ },
+ "6579937": {
+  "number": "77180",
+  "part": "77180",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6579938": {
+  "number": "30503",
+  "part": "30503",
+  "colour": 379,
+  "exact": true,
+  "why": ""
+ },
+ "6579939": {
+  "number": "3766",
+  "part": "3766",
+  "colour": 28,
+  "exact": true,
+  "why": ""
+ },
+ "6582499": {
+  "number": "2449",
+  "part": "2449",
+  "colour": 378,
+  "exact": true,
+  "why": ""
+ },
+ "6591906": {
+  "number": "973c27h02pr0023",
+  "part": "76382",
+  "colour": 15,
+  "exact": false,
+  "why": "Plain body in one color, without its printing or arm and hand colors"
+ },
+ "6592461": {
+  "number": "973c03h12pr0006",
+  "part": "76382",
+  "colour": 0,
+  "exact": false,
+  "why": "Plain body in one color, without its printing or arm and hand colors"
+ },
+ "6592727": {
+  "number": "87552pr0018",
+  "part": "87552",
+  "colour": 47,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6592729": {
+  "number": "87552pr0021",
+  "part": "87552",
+  "colour": 47,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ }
+}

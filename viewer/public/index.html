@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick Instruction Viewer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module" src="/main.js"></script>
+</head>
+<body>
+<main id="split">
+  <section class="pane" id="page-pane" aria-label="Instruction page">
+    <header>
+      <select id="booklet" aria-label="Booklet"></select>
+      <div class="stepper">
+        <button id="page-prev" aria-label="Previous page" title="Previous page (Left arrow)">&#8249;</button>
+        <label>Page <input id="page" type="number" min="1" value="1"></label><span id="page-count"></span>
+        <button id="page-next" aria-label="Next page" title="Next page (Right arrow)">&#8250;</button>
+      </div>
+      <div class="stepper">
+        <button id="step-prev" aria-label="Previous step" title="Previous step (Down arrow)">&#8249;</button>
+        <label>Step <input id="step" type="number" min="1" placeholder="–"></label><span id="step-count"></span>
+        <button id="step-next" aria-label="Next step" title="Next step (Up arrow)">&#8250;</button>
+      </div>
+      <div class="stepper">
+        <button id="zoom-out" aria-label="Zoom out">&minus;</button>
+        <button id="zoom-fit">Fit</button>
+        <button id="zoom-in" aria-label="Zoom in">+</button>
+      </div>
+    </header>
+    <div class="tools" id="step-tools" hidden>
+      <span id="step-pages"></span>
+      <button id="page-add">Include next page</button>
+      <button id="page-remove">Remove this page</button>
+      <button id="rect-reset">Undo my changes</button>
+      <button id="step-close" title="Close the step (Esc)">Close step</button>
+    </div>
+    <div class="stage" id="page-stage">
+      <div id="sheet" hidden><canvas id="page-canvas"></canvas><svg id="overlay"></svg></div>
+    </div>
+    <p class="message" id="page-message" role="status"></p>
+  </section>
+  <div id="divider" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabindex="0"></div>
+  <section class="pane" id="model-pane" aria-label="LDraw model">
+    <header>
+      <h1 id="model-title"></h1>
+      <button id="view-reset">Reset view</button>
+    </header>
+    <div class="tools" id="compare-tools" hidden>
+      <label id="placed-label">Pieces placed <input id="placed" type="range" min="1" step="1"> <output id="placed-count" for="placed"></output></label>
+      <label>Printed picture on top <input id="print-mix" type="range" min="0" max="100" value="0"></label>
+    </div>
+    <div class="stage" id="model-stage"><canvas id="print" hidden></canvas><p id="model-empty" hidden></p></div>
+    <p class="message" id="model-message" role="status"></p>
+  </section>
+</main>
+<template id="piece-template">
+  <section class="piece" role="dialog">
+    <header><h2></h2><button class="close" aria-label="Close">&times;</button></header>
+    <div class="piece-stage"><p class="piece-empty"></p></div>
+    <div class="piece-info">
+      <img alt="The piece as printed in the booklet">
+      <form>
+        <p class="piece-note"></p>
+        <label>LEGO ID <input name="element" inputmode="numeric" list="elements" autocomplete="off"></label>
+        <label>LDraw part <input name="part" autocomplete="off" spellcheck="false" placeholder="for example 3001"></label>
+        <label>Color <select name="colour"></select></label>
+        <button>Save</button>
+        <p class="piece-status" role="status"></p>
+      </form>
+    </div>
+  </section>
+</template>
+<datalist id="elements"></datalist>
+</body>
+</html>
