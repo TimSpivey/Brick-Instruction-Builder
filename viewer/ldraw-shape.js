@@ -41,7 +41,8 @@ export function shape(part) {
         const child = t.slice(14).join(' ').replaceAll('\\', '/').toLowerCase(), next = combine(m, t.slice(2, 14).map(Number));
         const stud = /^stud(2|p\d+|a|2a|6a?|9|10|13|15|17a?|26|el)?\.dat$/.test(child);
         if (stud && !inStud) allStuds.push({ at: next.slice(0, 3), down: [next[4], next[7], next[10]], hollow: /^stud(2a?|6a?|9|10|15|17a?)\.dat$/.test(child) });
-        if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft }); }
+        // Holes an axle fits in have shapes of their own, or are a plain round opening of its size, 12 across.
+        if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft }); }
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points
       } else if (t[0] === '2' || t[0] === '5') {

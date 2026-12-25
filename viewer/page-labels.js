@@ -14,7 +14,7 @@ export function printed({ data: d }, back) {
 // Each pixel becomes background, one of the piece colors, dark (stud sides and outlines) or, if asked for, the red line.
 export const RED = 254;
 export const UNSURE = 253; // pure white: the booklet's own arrows, drawn over the model
-export function label(image, back, palette, keep, line = false, all = false) {
+export function label(image, back, palette, keep, line = false, all = false, beside = false) {
   const { width: w, height: h, data: d } = image, out = new Uint8Array(w * h);
   const near = (i, c) => Math.hypot(d[i] - c[0], d[i + 1] - c[1], d[i + 2] - c[2]);
   for (let i = 0; i < w * h; i++) {
@@ -40,6 +40,7 @@ export function label(image, back, palette, keep, line = false, all = false) {
   }
   const main = sizes.indexOf(Math.max(...sizes)), box = [w, h, 0, 0];
   for (let i = 0; i < w * h; i++) {
+    if (beside && sizes[seen[i]] > 0.02 * sizes[main] && seen[i] !== main) continue; // a model drawn beside it, about to be joined
     if (seen[i] !== main) { out[i] = 0; continue; }
     const x = i % w, y = Math.floor(i / w);
     box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);

@@ -10,7 +10,9 @@
 // --accept writes a doubtful answer, --check only looks again at a step that has been written.
 // Limits for now: studs up, joined by studs, and at most one box per step.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -23,6 +25,7 @@ import { placeUnits, moved, landing } from './place-units.js';
 import { hingeOf, isTop, swing } from './hinges.js';
 import { takeLifted, recogniseLifted, seat } from './lifted.js';
 import { axes, axleFrames, onAxle, slides } from './axles.js';
+import { slideIn } from './slide-in.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,7 +61,7 @@ const stepFile = (n) => path.join(ROOT, 'models', set, path.basename(booklet, '.
 // Pieces in a model, with those of its assemblies counted one by one.
 const countPieces = (file) => { const [first, ...rest] = fs.readFileSync(file, 'utf8').split(/^(?=0 FILE )/m), count = (t) => [...t.matchAll(/^1 .* (\S+)$/gm)].reduce((n, [, f]) => n + (f.endsWith('.dat') ? 1 : count(rest.find((r) => r.startsWith(`0 FILE ${f}`)))), 0); return count(first); };
 const fresh = pieces.at(-1);
-let joins = null; // the pieces of a finished model that this step joins to the one that waits
+let apart0Before = null, joins = null; // the pieces of a finished model that this step joins to the one that waits
 let threaded = false, apart0 = []; // steps whose models wait to be joined later, while something else is built apart from them
 let built = [{ ...pieces[0], at: turned(0) }], before = null, printedAt = null;
 const load = (file) => {
@@ -84,12 +87,15 @@ const load = (file) => {
     p.picture = `${p.element}.png`;
   }
 };
-if (step > 1) load(stepFile(check ? step : step - 1));
+// --base <step> --view <file>: only finds how that step's model stands on this step's page, and writes it down (used to look ahead).
+const option = (name) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : null), viewFile = option('--view');
+if (step > 1) load(stepFile(check ? step : Number(option('--base') ?? step - 1)));
 if (step > 1 && !check && !pieces.length) {
   if (!apart0.length) throw new Error(`Step ${step} has no new pieces, and no model waits to be joined`);
   joins = built.map(({ assembly, ...p }) => p);
   console.log(`No new pieces: the model of step ${step - 1} joins the one of step ${apart0.at(-1)}`);
-  load(stepFile(apart0.at(-1)));
+  apart0Before = apart0.at(-1);
+  load(stepFile(apart0Before));
   pieces = joins;
 }
 
@@ -200,6 +206,8 @@ if (step > 1) {
   // The model stands below the parts box. What is above that only shows what is about to be built.
   const floor = Math.max(...callouts.map((c) => c.rect[3]));
   rect = others.filter((r) => r[3] > floor + 10).sort((a, b) => size(b) - size(a))[0];
+  // A model about to be joined can be a picture of its own, beside the one it goes to.
+  if (joins && rect) rect = others.filter((r) => size(r) > 0.03 * size(rect)).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], rect);
   // Far smaller than what is already built: this step starts something of its own, which joins the rest later.
   if (!check && !joins && rect && pieces.length > 1 && !box && built.length > 3) {
     const seen = built.flatMap((p) => shape(p.part).triangles.filter((_, i) => i % 5 === 0).map((t) => project(place(p.at, t.v[0]), { around: before[0], up: before[1] })));
@@ -238,7 +246,7 @@ const freshLabels = new Set(group.map((p) => paletteOf.get(p.colour)));
 const top = Math.max(...callouts.map((c) => c.rect[3])) * SCALE - T + 12 * SCALE;
 const within = (r, x, y, by) => x > (r[0] - by) * SCALE && x < (r[2] + by) * SCALE && y > (r[1] - by) * SCALE && y < (r[3] + by) * SCALE;
 const inside = rect ? (x, y) => within(rect, x + L, y + T, 2) && !boxes.some((b) => within(b, x + L, y + T, 1)) : (x, y) => y > top && x > 3 * SCALE;
-const whole = label(pixels, edgeColour(pixels), palette, inside, step > 1);
+const whole = label(pixels, edgeColour(pixels), palette, inside, step > 1, false, !!joins);
 if (redLabel && step > 1) redPieces(whole, redLabel, 4, 12 * SCALE * SCALE);
 const turnsOf = (camera, model, index) => {
   const list = closeup(whole, camera, model, index), [a, b] = list;
@@ -508,8 +516,12 @@ let slow = flags.includes('--thorough'), view = threaded ? { camera: { ...toLarg
 if (!threaded && (!view || view.score < GOOD - (line ? 0.1 : 0))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
 console.log(`Already built, alone: ${angles(view)}`);
 if (line && !threaded) view.camera = settled(view.camera, built); // an axle alone has too few lines to measure by
+if (viewFile) {
+  fs.writeFileSync(viewFile, JSON.stringify({ camera: toWhole(view.camera), score: view.score, w: whole.w, h: whole.h, box: whole.box, colours: [...paletteOf], labels: Buffer.from(whole.labels).toString('base64') }));
+  process.exit(0);
+}
 const lifted = blobs.map((blob) => {
-  const list = recogniseLifted(blob, whole, toWhole(view.camera), units, [...framesOf(built), ...(units.some(onAxle) ? axleFrames(built) : [])]).filter((o, i, all) => all.findIndex((p) => p.unit === o.unit && p.q === o.q && p.frame === o.frame) === i)
+  const list = recogniseLifted(blob, whole, toWhole(view.camera), units, joins ? [] : [...framesOf(built), ...(units.some(onAxle) ? axleFrames(built) : [])]).filter((o, i, all) => all.findIndex((p) => p.unit === o.unit && p.q === o.q && p.frame === o.frame) === i)
     .filter((o) => !o.frame || threaded || !onAxle(units[o.unit]) || !onAxle(built) || slides(built, moved(units[o.unit], o.q, [0, 0, 0], [0, 0, 0, ...o.frame.slice(3)]), { ...toWhole(view.camera), flat: 0 }, o).some((s) => s.aside < 4)), best = threaded ? byEnds(blob, list, units[0]) : list[0], unit = units[best?.unit]; // the best spot of each turn
   const alike = (q) => unit.length === 1 && !turnsOnTheSpot(unit[0]).some((t) => t.q === (q - best.q + 4) % 4);
   // A half turn of a symmetric piece gives the same drawing, which is no other answer.
@@ -522,6 +534,7 @@ const lifted = blobs.map((blob) => {
   units.splice(best.unit, 1);
   return { blob, seen: best, unit };
 });
+if (joins && !lifted.length) throw new Error('Cannot find the model that joins on the page');
 const viewed = { drawings: work.drawings, time: performance.now() };
 let options = slow && !line ? [] : line ? (units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
 if (!line && (!options.length || options[0].score < GOOD)) {
@@ -579,6 +592,26 @@ if (line && step > 2) {
   const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150 && s.p.colour !== 0); // black pieces are printed with white lines, which says little
   if (seen.length) console.log(`The step before, seen on this page: ${seen.map((s) => `${s.p.element} ${s.score.toFixed(2)}${s.score < 0.4 ? ' LOOKS WRONG' : ''}`).join(', ')}`);
 }
+// The step after shows this one finished: apart from its own new pieces, nothing may differ. So it tells the options apart.
+// Each gets the share of the page that is right, where any two of the options differ.
+function byNextPicture(list) {
+  if (!list.length) return list;
+  const file = path.join(os.tmpdir(), `step-${step + 1}-view-${process.pid}.json`);
+  execFileSync(process.execPath, [fileURLToPath(import.meta.url), set, booklet, String(step + 1), '--dry', '--base', String(joins ? apart0Before : step - 1), '--view', file], { stdio: 'ignore' });
+  const v = JSON.parse(fs.readFileSync(file, 'utf8')); fs.rmSync(file);
+  const page = Buffer.from(v.labels, 'base64'), label = new Map(v.colours), k = 0.5, w = Math.ceil(v.w * k), h = Math.ceil(v.h * k), camera = { ...v.camera, scale: v.camera.scale * k, x: v.camera.x * k, y: v.camera.y * k };
+  const seenAt = (i) => page[Math.floor(Math.floor(i / w) / k) * v.w + Math.floor((i % w) / k)];
+  const drawn = list.map((o) => draw(o.model, camera, w, h).map((n) => (n && n !== DARK ? label.get(o.model[n - 1].colour) ?? 250 : n)));
+  const right = list.map(() => 0);
+  let all = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (drawn.every((d) => d[i] === drawn[0][i])) continue;
+    const a = seenAt(i);
+    if (a === RED || a === UNSURE || a === DARK) continue;
+    all++; drawn.forEach((d, n) => { if (d[i] === a) right[n]++; });
+  }
+  return list.map((o, n) => ({ ...o, next: all ? right[n] / all : 0 })).sort((a, b) => b.next - a.next);
+}
 // Pieces drawn apart from the model go on last, where their arrows point.
 for (const { blob, seen, unit } of lifted) {
   const whereSeen = toWhole(best.camera), pulled = moved(unit, seen.q, [0, 0, 0], seen.frame && [0, 0, 0, ...seen.frame.slice(3)]);
@@ -588,6 +621,15 @@ for (const { blob, seen, unit } of lifted) {
     const at = seen.frame ? { move: [0, 0, 0], frame: [...slid.move, ...seen.frame.slice(3)] } : { move: slid.move };
     best.placed.push({ q: seen.q, ...at, covers: [], holds: [], unit, slid: seen.score });
     best.model = [...best.model, ...moved(unit, seen.q, at.move, at.frame)];
+    continue;
+  }
+  if (joins && seat(blob, seen, whole, toWhole(best.camera), best.model, unit).every((o) => o.miss > 8)) {
+    const spots = slideIn(best.model, pulled, whereSeen, seen).filter((o) => o.aside < 4);
+    const ranked = byNextPicture(spots.map((o) => ({ ...o, model: [...best.model, ...moved(unit, seen.q, o.move)] }))), [first, second] = ranked;
+    ranked.slice(0, 4).forEach((o) => console.log(`  Slides ${o.far} units along ${o.axis} to ${o.move.join(',')}, standing on ${o.under} squares, ${o.aside.toFixed(1)} aside: step ${step + 1} shows it ${(o.next * 100).toFixed(1)}%`));
+    if (!first || first.next < 0.5 || second && first.next - second.next < 0.02) throw new Error('Cannot tell where the model slides to');
+    best.placed.push({ q: seen.q, move: first.move, covers: [], holds: [], unit, slid: seen.score });
+    best.model = [...best.model, ...moved(unit, seen.q, first.move)];
     continue;
   }
   const list = seat(blob, seen, whole, toWhole(best.camera), best.model, unit), [first, second] = list;
@@ -602,7 +644,9 @@ const rival = options[1];
 let closeCall = false;
 if (rival) {
   const by = rival.rank === undefined ? options[0].score - rival.score : options[0].rank - rival.rank, duel = options[0].duel;
-  closeCall = by < CLEAR && !(byLines > 0.02) && !(duel?.differ > 100 && duel.mine - duel.theirs > 0.3);
+  // The same unit in the same spot, turned halfway, that looks the same to the last pixel and line, is the same answer.
+  const twin = duel?.differ === 0 && byLines === 0 && options[0].placed.length === rival.placed.length && options[0].placed.every((o, i) => String(o.move) === String(rival.placed[i].move) && String(o.frame) === String(rival.placed[i].frame));
+  closeCall = by < CLEAR && !twin && !(byLines > 0.02) && !(duel?.differ > 100 && duel.mine - duel.theirs > 0.3);
   console.log(`Next best is behind by ${by.toFixed(3)}${duel ? `; where they differ (${duel.differ} pixels), the best is right in ${(duel.mine * 100).toFixed()}% and the next in ${(duel.theirs * 100).toFixed()}%` : ''}${closeCall ? '  TOO CLOSE TO CALL' : ''}`);
 }
 console.log(`Cost: view ${viewed.drawings} drawings, ${Math.round(viewed.time - started)} ms; new piece ${placed.drawings - viewed.drawings} drawings, ${Math.round(placed.time - viewed.time)} ms; measuring the view ${work.drawings - placed.drawings} drawings, ${Math.round(finished - placed.time)} ms`);

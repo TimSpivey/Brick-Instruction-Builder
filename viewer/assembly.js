@@ -1,10 +1,12 @@
 // Builds the small assembly that a booklet shows in a box of numbered pictures.
 // Each picture shows what is built so far plus something new. The new piece is either pulled apart, with red arrows
 // that show where it goes, or already in place, and then it is whatever the pieces so far do not explain.
-import { shape, place, combine, turned, draw, project, DARK } from './ldraw-shape.js';
+import { shape, place, combine, turned, draw, project, middle, DARK } from './ldraw-shape.js';
 import { lay, RED, UNSURE } from './page-labels.js';
 import { body, joinSpots, joinSpotsOn, framesOf } from './joints.js';
-import { landing } from './place-units.js';
+import { landing, moved } from './place-units.js';
+import { axes, isShaft, upright, slides } from './axles.js';
+import { closeup } from './closeup.js';
 import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
 
@@ -136,6 +138,34 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
           const between = arrows.filter((a) => (a.box[1] + a.box[3]) / 2 > (next.box[1] + next.box[3]) / 2 && (a.box[1] + a.box[3]) / 2 < (under.box[1] + under.box[3]) / 2);
           attach(next, between, origin, true);
           under = next;
+        }
+        return;
+      }
+      // One long arrow through everything: an axle goes down through a stack (step 76). Each piece goes against what is there, the axle last.
+      if (built.length && blobs.length === 1 + left.length && left.every((p) => axes(p.part).length) && left.some((p) => isShaft(p.part))) {
+        const view = lay(picture, built, camera, colours(), new Set()).camera, page = { ...camera, flat: 0, x: view.x, y: view.y }, [, middleY] = project(middle(built), page), level = view.y + middleY * camera.scale;
+        const rows = blobs.map((b) => ({ b, y: (b.box[1] + b.box[3]) / 2 })).sort((a, b) => Math.abs(a.y - level) - Math.abs(b.y - level)).slice(1);
+        const frames = [1, -1].map((s) => ({ at: [0, 0, 0, 1, 0, 0, 0, s, 0, 0, 0, s] })), named = rows.map(({ b, y }) => {
+          const own = new Uint8Array(picture.w * picture.h);
+          for (const i of b.dots) own[i] = picture.labels[i];
+          const list = recogniseLifted({ ...b, own }, picture, page, left.map((p) => [{ ...p, at: upright(p.part) }]), frames).filter((o) => o.frame);
+          // Either end can be up; the lines tell which.
+          const [first] = list, ends = first ? frames.map((f) => list.find((o) => o.unit === first.unit && o.frame === f.at)).filter(Boolean) : [];
+          for (const o of ends) o.lines = closeup({ ...picture, labels: printedRed }, { ...page, x: o.x, y: o.y }, moved([{ ...left[o.unit], at: upright(left[o.unit].part) }], o.q, [0, 0, 0], o.frame), 0, true).find((t) => !t.q).edges;
+          ends.sort((a, b) => b.lines - a.lines);
+          if (!first) throw new Error(`Box picture ${n + 1}: a shape on the axle looks like none of the pieces`);
+          return { piece: left[first.unit], seen: ends[0], other: ends[1] };
+        });
+        if (new Set(named.map((o) => o.piece)).size !== left.length) throw new Error(`Box picture ${n + 1}: cannot tell the pieces on the axle apart`);
+        for (const { piece, seen, other } of [...named.filter((o) => !isShaft(o.piece.part)), ...named.filter((o) => isShaft(o.piece.part))]) {
+          let show = seen;
+          const slide = (o) => { const pulled = moved([{ ...piece, at: upright(piece.part) }], o.q, [0, 0, 0], o.frame); return { o, pulled, spot: slides(built, pulled, page, o, !isShaft(piece.part))[0] }; };
+          // The arrow runs through everything, so an axle goes in the way round that lets it in the furthest: with its stop behind.
+          const ways = [seen, ...(isShaft(piece.part) && other ? [other] : [])].map(slide).filter((s) => s.spot), { pulled, spot } = ways.sort((a, b) => b.spot.far - a.spot.far)[0] ?? {};
+          if (ways[0]) show = ways[0].o;
+          if (!spot || spot.aside > 4) throw new Error(`Box picture ${n + 1}: ${name(piece)} is not in line with a hole`);
+          use(piece, [...pulled[0].at.slice(0, 3).map((v, k) => v + spot.move[k]), ...pulled[0].at.slice(3)]);
+          log(`Box ${n + 1}: ${name(piece)} on the axle, ${show.frame[7] > 0 ? 'upright' : 'upside down'} (lines ${show.lines.toFixed(3)}, other way ${(show === seen ? other : seen)?.lines.toFixed(3)}), agreement ${seen.score.toFixed(3)}, slid ${spot.far.toFixed(0)} to ${spot.move.join(',')}, ${spot.aside.toFixed(1)} aside`);
         }
         return;
       }

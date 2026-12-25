@@ -17,6 +17,12 @@ export function axes(part) {
   return list;
 }
 const axesOf = (pieces) => pieces.flatMap((p) => axes(p.part).map((a) => ({ at: place(p.at, a.at), dir: spin(p.at, a.dir), shaft: a.shaft })));
+// A placement in which a part's axle line stands upright.
+export function upright(part) {
+  const [x, , z] = axes(part)[0].dir;
+  return Math.abs(x) > 0.9 ? [0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1] : Math.abs(z) > 0.9 ? [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0] : [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
+}
+export const isShaft = (part) => axes(part).some((a) => a.shaft);
 export const onAxle = (unit) => unit.some((p) => axes(p.part).length);
 // Frames in which an axle stands upright, either way up.
 export function axleFrames(model) {
@@ -47,12 +53,13 @@ function face(pieces, axis, u, v, way) {
   return reach;
 }
 // Every way the unit, already turned as `pieces`, slides onto an axle of the model or takes the model's hole on its own axle.
+// With `holes`, a hole can also be lined up with a hole, before the axle goes through both.
 // Returns moves for the unit, sliding from where the page shows it (its origin at `seen`), nearest to that line first.
-export function slides(model, pieces, camera, seen) {
+export function slides(model, pieces, camera, seen, holes = false) {
   const list = [], land = (p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; };
   const origin = [0, 0, 0];
   for (const fixed of axesOf(model)) for (const own of axesOf(pieces)) {
-    if (fixed.shaft === own.shaft || Math.abs(dot(fixed.dir, own.dir)) < 0.99) continue;
+    if ((holes ? fixed.shaft || own.shaft : fixed.shaft === own.shaft) || Math.abs(dot(fixed.dir, own.dir)) < 0.99) continue;
     const d = fixed.at.map((v, k) => v - own.at[k]), along = dot(d, fixed.dir), move = d.map((v, k) => v - along * fixed.dir[k]); // on the line, wherever along it
     const [x, y] = land(move), end = land(move.map((v, k) => v + 20 * fixed.dir[k])), ux = (end[0] - x) / 20, uy = (end[1] - y) / 20, size = ux * ux + uy * uy;
     const t = ((seen.x - x) * ux + (seen.y - y) * uy) / size, aside = Math.abs((seen.x - x) * uy - (seen.y - y) * ux) / Math.sqrt(size) / camera.scale;
