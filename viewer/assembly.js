@@ -94,9 +94,10 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
       let red = picture.labels.map((v) => (v === RED ? 1 : 0));
       for (let by = 0; by < 3; by++) red = red.map((v, i) => (v || red[i - 1] || red[i + 1] || red[i - picture.w] || red[i + picture.w] ? 1 : 0));
       picture = { ...picture, labels: picture.labels.map((v, i) => (red[i] ? RED : v)) };
-      const blobs = shapes(picture, (v) => v && !skip(v), least);
-      if (blobs.length !== (arrows.length ? 2 : 1)) throw new Error(`Box picture ${n + 1} shows ${blobs.length} separate shapes, which this cannot read yet`);
-      blobs.sort((a, b) => b.dots.length - a.dots.length);
+      const blobs = shapes(picture, (v) => v && !skip(v), least).sort((a, b) => b.dots.length - a.dots.length), wanted = arrows.length ? 2 : 1;
+      // Text such as "2x" is mostly black.
+      while (blobs.length > wanted && blobs.at(-1).dots.filter((i) => picture.labels[i] === DARK).length > 0.5 * blobs.at(-1).dots.length) blobs.pop();
+      if (blobs.length !== wanted) throw new Error(`Box picture ${n + 1} shows ${blobs.length} separate shapes, which this cannot read yet`);
       if (!camera) camera = views.map((v) => ({ v, score: recognise(picture, blobs[0], left, v)[0].score })).sort((a, b) => b.score - a.score)[0].v;
       blobs.sort((a, b) => a.box[1] - b.box[1]);
       const down = arrows[0]?.down, [goal, moving] = !arrows.length ? [blobs[0]] : down ? [blobs[1], blobs[0]] : [blobs[0], blobs[1]];
@@ -111,15 +112,15 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
       if (!moving) return;
       const list = recognise(picture, moving, left, camera), best = list[0];
       // Pulled apart means moved straight up or down, so it can only join where the page's left-to-right place agrees.
-      const wanted = down ? 'on top' : 'underneath', off = (o) => Math.abs(project(o.move, camera)[0] * camera.scale - (best.x - origin.x)) / camera.scale;
-      const spots = joinSpots(bodies(), [body(best.piece.part, turned(best.q))]).filter((o) => o.level === wanted && off(o) < 2.5).map((o) => {
+      const level = down ? 'on top' : 'underneath', off = (o) => Math.abs(project(o.move, camera)[0] * camera.scale - (best.x - origin.x)) / camera.scale;
+      const spots = joinSpots(bodies(), [body(best.piece.part, turned(best.q))]).filter((o) => o.level === level && off(o) < 2.5).map((o) => {
         const points = [...o.covers, ...o.holds].map(({ at }) => { const y = down ? o.move[1] + shape(best.piece.part).bottom : o.move[1], [px, py] = project([at[0], y, at[1]], camera); return [origin.x + px * camera.scale, origin.y + py * camera.scale]; });
         const miss = arrows.map((a) => Math.min(...points.map(([x]) => Math.abs(x - a.x))) / camera.scale), far = arrows.map((a) => Math.min(...points.map(([x, y]) => Math.hypot(x - a.x, y - a.tip))) / camera.scale);
         return { ...o, missed: miss.filter((m) => m > 3).length, far: far.reduce((x, y) => x + y, 0) / far.length };
       }).sort((x, y) => x.missed - y.missed || x.far - y.far);
       if (!spots.length || spots[0].missed) throw new Error(`Box picture ${n + 1}: no spot fits the arrows for ${name(best.piece)}`);
       use(best.piece, turned(best.q, spots[0].move));
-      log(`Box ${n + 1}: ${arrows.length} arrow${arrows.length > 1 ? 's' : ''} ${down ? 'down' : 'up'}, ${name(best.piece)}, turn ${best.q}, ${wanted} at ${spots[0].move.join(',')}, agreement ${best.score.toFixed(3)}, next piece ${lead(list, best)}; ${spots.length} spot${spots.length > 1 ? 's' : ''} fit`);
+      log(`Box ${n + 1}: ${arrows.length} arrow${arrows.length > 1 ? 's' : ''} ${down ? 'down' : 'up'}, ${name(best.piece)}, turn ${best.q}, ${level} at ${spots[0].move.join(',')}, agreement ${best.score.toFixed(3)}, next piece ${lead(list, best)}; ${spots.length} spot${spots.length > 1 ? 's' : ''} fit`);
       return;
     }
     // In place already: what the pieces so far do not explain is new.

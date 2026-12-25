@@ -11,9 +11,13 @@ function cells(part) {
   for (const t of triangles) if (!t.stud) for (const [x, , z] of t.v) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); }
   const reach = Math.ceil(Math.max(...box.map(Math.abs))) + 2, size = 2 * reach;
   const seen = draw([{ part, at: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] }], { around: 0, up: 90, scale: 1, x: reach, y: reach }, size, size);
-  const line = (from, to) => { const n = Math.max(1, Math.round((to - from) / 20)); return Array.from({ length: n }, (_, i) => Math.round((from + to) / 2 + (i - (n - 1) / 2) * 20)); };
+  // Squares 20 apart. Where the outline is a little off, as on wedges, the studs say where they really are.
+  const line = (from, to, k) => {
+    const n = Math.max(1, Math.round((to - from) / 20)), first = (from + to) / 2 - (n - 1) * 10, off = studs.length ? ((first - studs[0][k]) % 20 + 30) % 20 - 10 : 0;
+    return Array.from({ length: n }, (_, i) => Math.round(first - (Math.abs(off) < 5 ? off : 0) + i * 20));
+  };
   const list = [];
-  for (const x of line(box[0], box[2])) for (const z of line(box[1], box[3])) {
+  for (const x of line(box[0], box[2], 0)) for (const z of line(box[1], box[3], 2)) {
     let full = 0;
     for (let i = -9; i < 9; i++) for (let j = -9; j < 9; j++) if (seen[(reach - z + i) * size + reach + x + j]) full++;
     if (full > 0.75 * 324 || studs.some((s) => near(s, [x, 0, z]))) list.push([x, 0, z]);

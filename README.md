@@ -2,7 +2,7 @@
 
 Builds LDraw models from LEGO instruction booklets, one step at a time, and shows each model next to the printed step so it can be checked.
 
-The first set is **76467**. Steps 1 to 26 of booklet 6619357 are placed.
+The first set is **76467**. Steps 1 to 32 of booklet 6619357 are placed.
 
 LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse this project.
 
@@ -50,6 +50,8 @@ The file keeps the placements themselves, so rewriting or reordering a model doe
 3. Each new piece is drawn once in each of its four quarter turns. Trying a stud only means sliding that drawing over the page. It counts what becomes right and wrong, including studs that should be hidden under the model, and how much of the booklet's red line runs along the piece's edge.
 4. Several loose pieces in one step are placed in whatever order they join, keeping the five best ways after each piece.
 5. A close look at every new piece compares its lines with the page in each turn that fills the same squares. This tells which way a small slope faces, which hardly changes the page as a whole.
+
+A piece shown lifted off the model, with red arrows, is recognised where it is drawn and then set down on the studs its arrows point at. The next step's page confirms it.
 
 A small assembly shown in its own box is built first, following the arrows in the box, and then attached as if it were one piece. It is saved as a submodel inside the step's file.
 

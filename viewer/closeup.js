@@ -24,9 +24,9 @@ export function turnsOnTheSpot({ part, at }) {
 
 // `page` holds the labels of the step picture and `camera` fits it. Returns the turns, best first, each with
 // score = how well its lines and colors match in the area where any of the turns shows, and that area in pixels.
-export function closeup(page, camera, model, index) {
+export function closeup(page, camera, model, index, always = false) {
   const piece = model[index], turns = turnsOnTheSpot(piece);
-  if (turns.length < 2) return [{ ...turns[0], score: 1, area: 0 }];
+  if (turns.length < 2 && !always) return [{ ...turns[0], score: 1, area: 0 }];
   const points = turns.flatMap((t) => shape(piece.part).triangles.flatMap((s) => s.v.map((v) => project(place(t.at, v), camera)))), ROOM = 8;
   const low = (k) => Math.floor(points.reduce((m, p) => Math.min(m, p[k]), Infinity) * camera.scale), high = (k) => Math.ceil(points.reduce((m, p) => Math.max(m, p[k]), -Infinity) * camera.scale);
   const left = low(0) - ROOM, top = low(1) - ROOM, w = high(0) - low(0) + 2 * ROOM, h = high(1) - low(1) + 2 * ROOM, view = { ...camera, x: -left, y: -top };

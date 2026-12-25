@@ -63,7 +63,9 @@ export function shrink({ w, labels, box }, size) {
 // Lays the drawing anywhere on the page and keeps the place where most of it finds its own color.
 // Whatever else the page shows may be the new piece, so it does not count against a place.
 export function lay(target, model, camera, colourOf, fresh) {
-  const reach = Math.ceil(Math.max(...model.flatMap((p) => shape(p.part).triangles.flatMap((t) => t.v.map((v) => Math.hypot(...project(place(p.at, v), camera).slice(0, 2))))))* camera.scale) + 2;
+  let far = 0;
+  for (const p of model) for (const t of shape(p.part).triangles) for (const v of t.v) { const [x, y] = project(place(p.at, v), camera); far = Math.max(far, Math.hypot(x, y)); }
+  const reach = Math.ceil(far * camera.scale) + 2;
   const size = 2 * reach, labels = draw(model, { ...camera, x: reach, y: reach }, size, size), dots = [];
   labels.forEach((l, i) => { if (l) dots.push([i % size - reach, Math.floor(i / size) - reach, l === DARK ? DARK : colourOf[l]]); });
   const at = (x, y, every) => {
