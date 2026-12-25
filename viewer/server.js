@@ -368,12 +368,13 @@ async function handle(req, res) {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';
     return sendJson(res, /^\w+$/.test(set) && /^[\w-]+\.pdf$/i.test(booklet) ? await readChecks(set, booklet) : {});
   }
-  if (pathname === '/api/export') { // one LDraw file: every step, or the model as it stands at "step"
-    const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = url.searchParams.get('step');
-    if (!/^\w+$/.test(set) || !/^[\w-]+\.pdf$/i.test(booklet) || !/^[1-9]\d*$/.test(step ?? '1')) throw bad('Unknown step');
-    const { text, last } = await exportLdraw(set, booklet, step === null ? null : Number(step));
-    const name = `${set}-${booklet.replace(/\.pdf$/i, '')}-${step === null ? `all-steps-to-${last}` : `step-${last}`}.ldr`;
+  if (pathname === '/api/export') { // one LDraw file: the model as it stands at "step", or with "all" the steps up to it
+    const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = url.searchParams.get('step') ?? '', all = url.searchParams.has('all');
+    if (!/^\w+$/.test(set) || !/^[\w-]+\.pdf$/i.test(booklet) || !/^[1-9]\d*$/.test(step)) throw bad('Unknown step');
+    const { text, left } = await exportLdraw(set, booklet, Number(step), !all);
+    const name = `${set}-${booklet.replace(/\.pdf$/i, '')}-${all ? `steps-1-to-${step}` : `step-${step}`}.ldr`;
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    if (left) res.setHeader('X-Left-Out', left);
     return send(res, 200, 'text/plain; charset=utf-8', text);
   }
   if (pathname === '/api/parts-list') {

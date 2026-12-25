@@ -191,7 +191,7 @@ async function showModel() {
   $('model-title').textContent = `Step ${state.step}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
-  $('view-reset').hidden = $('export-step').hidden = !file;
+  $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = !file;
   if (!again) { $('compare-tools').hidden = true; $('print-mix').value = 0; }
   if (!file) {
     modelView.clear();
@@ -209,23 +209,23 @@ async function showModel() {
 }
 
 // ---- Export for BrickLink Studio and other LDraw programs ----
-async function exportSteps(step) {
-  const button = $(step ? 'export-step' : 'export-all');
+async function exportSteps(button, all) {
   button.disabled = true;
   $('model-message').textContent = '';
   try {
-    const response = await fetch(`/api/export?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}${step ? `&step=${step}` : ''}`);
+    const response = await fetch(`/api/export?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}&step=${state.step}${all ? '&all' : ''}`);
     if (!response.ok) throw new Error(await response.text());
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await response.blob());
     link.download = response.headers.get('Content-Disposition').match(/filename="(.+)"/)[1];
     link.click();
+    $('model-message').textContent = response.headers.get('X-Left-Out') ?? '';
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   } catch (e) { $('model-message').textContent = `The export did not work: ${e.message}`; }
   button.disabled = false;
 }
-$('export-step').onclick = () => exportSteps(state.step);
-$('export-all').onclick = () => exportSteps(null);
+$('export-step').onclick = (e) => exportSteps(e.target, false);
+$('export-all').onclick = (e) => exportSteps(e.target, true);
 
 // ---- Comparing the model with the printed step ----
 let printRect = null; // the part of the page that lies over the model, in points

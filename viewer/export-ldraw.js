@@ -1,13 +1,15 @@
-// node export-ldraw.js <set> <booklet.pdf> [step]
+// node export-ldraw.js <set> <booklet.pdf> [step] [--all]
 // Joins the step models of a booklet into one LDraw file, exports\<set>\<booklet>.ldr, with one "0 STEP" per printed
 // step, which LDraw programs read as building steps.
-// With a step number it writes the model as it stands at that step to <booklet>-step-NNN.ldr instead, without the
-// "0 STEP" lines of the steps before it. A small assembly that is new in that step keeps its own.
+// With a step number and --all it stops at that step. With only a step number it writes the model as it stands at that
+// step to <booklet>-step-NNN.ldr instead, without the "0 STEP" lines of the steps before it. A small assembly that is
+// new in that step keeps its own.
 // Submodels are in the same file. It is still named .ldr, because that is the only LDraw extension Studio's manual lists.
 //
 // The last step's model decides what is in the file and where. A piece belongs to the first step from which on it stays
 // where it is. Small assemblies stay submodels with their own steps. The file is read back and must hold the same
 // pieces as the last step's model, or it is not kept.
+// Models that wait to be joined later ("!APART" in the step's file) are not in it; the result says so in "left".
 // The viewer's export buttons use the same code.
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -20,22 +22,23 @@ const isPiece = (line) => /^\s*1\s/.test(line);
 const partOf = (line) => normalize(line.trim().split(/\s+/).slice(14).join(' '));
 const cannot = (message) => Object.assign(new Error(message), { status: 400 }); // the viewer shows these
 
-// Returns the file's text: every step that has a model, or with "only" the model as it stands at that one step.
-export async function exportLdraw(set, booklet, only = null) {
+// Returns the file's text: every step up to "until" (or the last one with a model), or with "single" the model as it stands there.
+export async function exportLdraw(set, booklet, until = null, single = false) {
   const name = booklet.replace(/\.pdf$/i, '');
-  const files = [...await stepFiles(path.join(ROOT, 'models', set, name))].filter(([step]) => only === null || step <= only);
+  const files = [...await stepFiles(path.join(ROOT, 'models', set, name))].filter(([step]) => until === null || step <= until);
   // Steps at the end that build something apart from the model wait until it is joined.
-  if (only === null) while (files.length > 1 && /^0 !APART /m.test(await fsp.readFile(files.at(-1)[1], 'utf8'))) files.pop();
+  if (until === null) while (files.length > 1 && /^0 !APART /m.test(await fsp.readFile(files.at(-1)[1], 'utf8'))) files.pop();
   const last = files.at(-1)?.[0];
   if (!files.length) throw cannot('No step has a model yet');
-  if (only !== null && last !== only) throw cannot(`Step ${only} has no model`);
+  if (until !== null && last !== until) throw cannot(`Step ${until} has no model`);
   files.forEach(([step], i) => { if (step !== i + 1) throw cannot(`Step ${i + 1} has no model`); });
 
   const notes = [];
   const steps = [];
   for (const [step, file] of files) {
     const [main, ...submodels] = splitSections(await fsp.readFile(file, 'utf8'), path.basename(file));
-    steps.push({ step, pieces: main.lines.filter(isPiece).map((l) => l.trim()), submodels: new Map(submodels.map((s) => [s.name, s.lines.filter((l) => l.trim())])) });
+    const apart = main.lines.flatMap((l) => l.match(/^\s*0 !APART\s+(\d[\d\s,]*)$/)?.[1].trim().split(/[\s,]+/).map(Number) ?? []);
+    steps.push({ step, apart, pieces: main.lines.filter(isPiece).map((l) => l.trim()), submodels: new Map(submodels.map((s) => [s.name, s.lines.filter((l) => l.trim())])) });
   }
   const final = steps.at(-1);
 
@@ -56,11 +59,21 @@ export async function exportLdraw(set, booklet, only = null) {
     }
   }
 
+  // Finished models that are not in this one. A model that shrinks without saying so counts too.
+  const waiting = new Set(final.apart), count = async (step) => (await readPlacements(files[step - 1][1])).length;
+  for (let i = 1; i < files.length; i++) if (!steps[i].apart.includes(i) && await count(i + 1) < await count(i)) waiting.add(i);
+  let missing = 0;
+  for (const step of waiting) missing += await count(step);
+  const at = [...waiting].sort((a, b) => a - b);
+  const left = !missing ? '' : `This file leaves out ${missing} pieces: ${at.length > 1
+    ? `the separate models finished at steps ${at.join(' and ')}, not joined to this one yet. Open those steps to export them.`
+    : `the separate model finished at step ${at[0]}, not joined to this one yet. Open that step to export it.`}`;
+
   const title = `${set}-${name}.ldr`;
-  const out = [`0 FILE ${title}`, `0 Set ${set}, booklet ${name}, ${only === null ? `steps 1 to ${last}` : `the model at step ${last}`}`, `0 Name: ${title}`, '0 Author: Brick Instruction Builder'];
-  if (only === null) for (const [step, pieces] of starts) out.push(`0 // Step ${step}`, ...pieces, '0 STEP');
+  const out = [`0 FILE ${title}`, `0 Set ${set}, booklet ${name}, ${single ? `the model at step ${last}` : `steps 1 to ${last}`}`, `0 Name: ${title}`, '0 Author: Brick Instruction Builder'];
+  if (!single) for (const [step, pieces] of starts) out.push(`0 // Step ${step}`, ...pieces, '0 STEP');
   else out.push(...final.pieces, '0 STEP');
-  const older = new Set(only === null ? [] : steps.slice(0, -1).flatMap((s) => [...s.submodels.keys()])); // built in earlier steps
+  const older = new Set(!single ? [] : steps.slice(0, -1).flatMap((s) => [...s.submodels.keys()])); // built in earlier steps
   const used = new Set(), queue = final.pieces.map(partOf);
   while (queue.length) {
     const sub = queue.shift();
@@ -88,19 +101,20 @@ export async function exportLdraw(set, booklet, only = null) {
   } finally { await fsp.rm(folder, { recursive: true, force: true }); }
   const { gone, fresh } = compare(await readPlacements(files.at(-1)[1]), pieces);
   if (gone.length || fresh.length) throw cannot(`The export does not match step ${last}: ${gone.length} missing, ${fresh.length} extra`);
-  return { text, last, pieces: pieces.length, submodels: used.size, notes };
+  return { text, last, pieces: pieces.length, submodels: used.size, notes, left };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [set, booklet, step] = process.argv.slice(2);
+  const [set, booklet, step] = process.argv.slice(2).filter((a) => a !== '--all'), all = process.argv.includes('--all');
   if (!/^\w+$/.test(set ?? '') || !/^[\w-]+(\.pdf)?$/i.test(booklet ?? '') || !/^\d*$/.test(step ?? '')) {
-    console.error('Usage: node export-ldraw.js <set> <booklet.pdf> [step]');
+    console.error('Usage: node export-ldraw.js <set> <booklet.pdf> [step] [--all]');
     process.exit(2);
   }
-  const made = await exportLdraw(set, booklet, step ? Number(step) : null);
+  const made = await exportLdraw(set, booklet, step ? Number(step) : null, !!step && !all);
   for (const note of made.notes) console.log(note);
-  const target = path.join(ROOT, 'exports', set, booklet.replace(/\.pdf$/i, '') + (step ? `-step-${step.padStart(3, '0')}` : '') + '.ldr');
+  if (made.left) console.log(made.left);
+  const target = path.join(ROOT, 'exports', set, booklet.replace(/\.pdf$/i, '') + (step ? `-${all ? 'to-' : ''}step-${step.padStart(3, '0')}` : '') + '.ldr');
   await fsp.mkdir(path.dirname(target), { recursive: true });
   await fsp.writeFile(target, made.text);
-  console.log(`${path.relative(ROOT, target)}: ${step ? `step ${step}` : `${made.last} steps`}, ${made.pieces} pieces, ${made.submodels} submodels, same as step ${made.last}`);
+  console.log(`${path.relative(ROOT, target)}: ${step && !all ? `step ${step}` : `${made.last} steps`}, ${made.pieces} pieces, ${made.submodels} submodels, same as step ${made.last}`);
 }
