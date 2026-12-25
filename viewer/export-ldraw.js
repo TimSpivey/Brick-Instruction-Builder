@@ -69,6 +69,13 @@ export async function exportLdraw(set, booklet, only = null) {
     queue.push(...lines.filter(isPiece).map(partOf));
   }
 
+  // The end of a model ends its last step. With a marker there too, Studio may show an empty step after it.
+  for (let i = out.length - 1, open = true; i >= 0; i--) {
+    if (/^0 FILE /.test(out[i])) open = true;
+    else if (open && /^\s*0\s+STEP\b/i.test(out[i])) { out.splice(i, 1); open = false; }
+    else if (isPiece(out[i])) open = false;
+  }
+
   // Read the result back: it must hold the same pieces as the last step's model.
   const text = out.join('\r\n') + '\r\n';
   const folder = await fsp.mkdtemp(path.join(os.tmpdir(), 'ldraw-export-')), draft = path.join(folder, title);

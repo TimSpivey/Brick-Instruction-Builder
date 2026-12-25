@@ -48,7 +48,7 @@ The file keeps the placements themselves, so rewriting or reordering a model doe
 
 Open a step in the viewer. Both buttons save an LDraw file (`.ldr`) to your downloads, for BrickLink Studio and other LDraw programs.
 
-- **Export All Steps** has every step placed so far, each ended by a `0 STEP` line, so it opens as building steps. Small assemblies are submodels with their own steps.
+- **Export All Steps** has every step placed so far, with a `0 STEP` line between them, so it opens as building steps. Small assemblies are submodels with their own steps.
 - **Export This Step** has the model as shown, without the `0 STEP` lines of the steps before it.
 
 Every export is read back and compared with the step's model before it is saved.
