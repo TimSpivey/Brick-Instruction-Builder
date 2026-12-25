@@ -153,6 +153,12 @@ if (step > 1) {
   if (box && !check) {
     boxes.push(box);
     let small = others.filter((r) => inBox(box, r)).sort((a, b) => (Math.abs(a[3] - b[3]) > 60 && a[1] > b[3] ? 1 : b[1] > a[3] ? -1 : a[0] - b[0]));
+    // A picture can come in slices: a strip that starts where the picture ends belongs to it, and one inside it adds nothing.
+    small = small.filter((r) => !small.some((o) => holds(o, r)));
+    for (const r of [...small]) {
+      const on = small.find((o) => o !== r && Math.abs(o[3] - r[1]) < 1.5 && r[0] > o[0] - 1 && r[2] < o[2] + 2 && r[3] - r[1] < 0.4 * (o[3] - o[1]));
+      if (on) { small.splice(small.indexOf(r), 1); small[small.indexOf(on)] = [Math.min(on[0], r[0]), on[1], Math.max(on[2], r[2]), r[3]]; }
+    }
     // The printed numbers give the order, whichever way the pictures are arranged. Each stands beside or above its picture's top left.
     const numbers = (await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 9 && over(box, [t.transform[4], height - t.transform[5]])).map((t) => ({ n: Number(t.str), x: t.transform[4], y: height - t.transform[5] }));
     const pairs = small.flatMap((r) => numbers.map((t) => ({ r, n: t.n, far: Math.hypot(Math.max(0, r[0] - t.x), Math.max(0, r[1] - t.y, t.y - r[3])) + (t.x > r[0] + 15 ? 1000 : 0) }))).sort((a, b) => a.far - b.far), given = new Map();

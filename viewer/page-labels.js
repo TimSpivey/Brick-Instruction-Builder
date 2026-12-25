@@ -54,13 +54,17 @@ export function redPieces({ w, h, labels }, piece, wide, least) {
   const all = m, step = (m, f) => m.map((v, i) => f(v, m[i - 1], m[i + 1], m[i - w], m[i + w]));
   for (let n = 0; n < wide; n++) m = step(m, (v, a, b, c, d) => (v && a && b && c && d ? 1 : 0));
   for (let n = 0; n <= wide; n++) m = step(m, (v, a, b, c, d) => (v || a || b || c || d ? 1 : 0)).map((v, i) => (v && all[i] ? 1 : 0));
-  const seen = new Uint8Array(w * h);
+  const seen = new Uint8Array(w * h), rest = [];
   for (let s = 0; s < w * h; s++) {
     if (!m[s] || seen[s]) continue;
     const dots = [s]; seen[s] = 1;
     for (let n = 0; n < dots.length; n++) for (const j of [dots[n] - 1, dots[n] + 1, dots[n] - w, dots[n] + w]) if (m[j] && !seen[j]) { seen[j] = 1; dots.push(j); }
     if (dots.length > least) for (const i of dots) labels[i] = piece;
+    else rest.push(dots);
   }
+  // A narrow face of the same piece lies all along it, where an arrow only touches it with its tip.
+  const near = (i) => { for (let y = -8; y <= 8; y += 2) for (let x = -8; x <= 8; x += 2) if (labels[i + y * w + x] === piece) return true; return false; };
+  for (const dots of rest) if (dots.filter(near).length > 0.4 * dots.length) for (const i of dots) labels[i] = piece;
 }
 export const isRed = (c) => c[0] > 140 && c[1] < 70 && c[2] < 80;
 export const edgeColour = ({ width: w, height: h, data: d }) => {

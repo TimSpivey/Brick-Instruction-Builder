@@ -150,7 +150,7 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
           const seen = rest.length ? recogniseLifted({ ...moving, own }, picture, page, rest.map((p) => [{ ...p, at: turned(0) }]), framesOf(model)).find((o) => o.frame) : null;
           return { standing, model, moving: { ...moving, own, before: printedRed }, rest, page, seen, score: (standing?.score ?? 0.5) + (seen?.score ?? 0) };
         }).sort((a, b) => b.score - a.score), [{ standing, model, moving, rest, page, seen }] = ways;
-        const piece = rest[seen.unit], [spot, second] = seat(moving, seen, picture, page, model, [{ ...piece, at: turned(0) }]);
+        const piece = rest[seen.unit], [spot, second] = seat(moving, seen, picture, page, model, [{ ...piece, at: turned(0) }], arrows.length);
         if (!spot || spot.miss > 8 || (second && second.miss - spot.miss < 3)) throw new Error(`Box picture ${n + 1}: the slanted arrows do not show where ${name(piece)} goes`);
         if (standing) use(standing.piece, turned(standing.q));
         use(piece, landing(seen.q, spot.move, spot.frame));

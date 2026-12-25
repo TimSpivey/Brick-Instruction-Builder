@@ -76,7 +76,8 @@ export function recogniseLifted(blob, page, camera, units, frames) {
 }
 
 // Where the lifted unit joins the model: straight below or above where it is drawn, at the end of its arrows.
-export function seat(blob, seen, page, camera, model, unit) {
+// Not every stud needs an arrow: `arrows` says how many there are, if known.
+export function seat(blob, seen, page, camera, model, unit, arrows = Infinity) {
   const { w, h } = page, land = (p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; };
   const world = (o, p) => (o.frame ? place(o.frame, p) : p), low = Math.max(...unit.map((p) => p.at[1] + shape(p.part).bottom));
   return joinSpotsOn(model, moved(unit, seen.q, [0, 0, 0])).filter((o) => String(o.frame) === String(seen.frame)).map((o) => {
@@ -98,7 +99,7 @@ export function seat(blob, seen, page, camera, model, unit) {
         if (red(px, py)) { end = t; gap = 0; } else if (left && end !== null && ++gap > 4 && Math.abs(t - from) > reach) break;
       }
       return end === null ? h : Math.abs(end);
-    });
+    }).sort((a, b) => a - b).slice(0, arrows);
     return { ...o, q: seen.q, along, aside: Math.abs(dx * u[1] - dy * u[0]) / camera.scale, miss: miss.reduce((a, b) => a + b, 0) / miss.length / camera.scale };
   }).filter((o) => o.aside < 4 && (o.level === 'on top') === (o.along < 0)).sort((a, b) => a.miss - b.miss);
 }

@@ -65,7 +65,8 @@ export function body(part, at) {
 const spin = (m, [x, y, z]) => [m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z, m[9] * x + m[10] * y + m[11] * z];
 const known2 = new WeakMap(), square = (at) => at[7] > 0.999;
 export function framesOf(model) {
-  if (known2.has(model)) return known2.get(model);
+  // A model that has grown since is looked at again.
+  if (known2.get(model)?.size === model.length) return known2.get(model).frames;
   const frames = [];
   for (const { part, at } of model) for (const s of shape(part).allStuds) {
     const down = spin(at, s.down);
@@ -83,7 +84,7 @@ export function framesOf(model) {
       return square(at) ? { ...body(p.part, straight), studs } : { studs, cells: [], top: at[1], bottom: at[1] };
     });
   }
-  known2.set(model, frames);
+  known2.set(model, { size: model.length, frames });
   return frames;
 }
 export function joinSpotsOn(model, unit) {
