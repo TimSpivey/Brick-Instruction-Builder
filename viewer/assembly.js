@@ -1,0 +1,167 @@
+// Builds the small assembly that a booklet shows in a box of numbered pictures.
+// Each picture shows what is built so far plus something new. The new piece is either pulled apart, with red arrows
+// that show where it goes, or already in place, and then it is whatever the pieces so far do not explain.
+import { shape, place, combine, turned, draw, project, DARK } from './ldraw-shape.js';
+import { lay, RED, UNSURE } from './page-labels.js';
+import { body, joinSpots } from './joints.js';
+
+const skip = (v) => v === RED || v === UNSURE;
+// The box around a shape, leaving out thin bits such as the pale edge an arrow leaves behind.
+function solidBox(points) {
+  const range = (k) => {
+    const count = new Map();
+    for (const p of points) count.set(p[k], (count.get(p[k]) ?? 0) + 1);
+    const least = Math.max(...count.values()) * 0.12, kept = [...count].filter(([, n]) => n > least).map(([v]) => v);
+    return [Math.min(...kept), Math.max(...kept) + 1];
+  };
+  const [l, right] = range(0), [t, b] = range(1);
+  return [l, t, right, b];
+}
+const sprites = new Map();
+// One drawing of a piece per quarter turn, reused wherever the piece is tried.
+function sprite(piece, q, camera) {
+  const key = [piece.part, piece.label, q, camera.around, camera.up].join();
+  if (!sprites.has(key)) {
+    const reach = Math.ceil(Math.max(...shape(piece.part).triangles.flatMap((t) => t.v.map((v) => Math.hypot(...v)))) * camera.scale) + 2, size = 2 * reach;
+    const dots = [];
+    draw([{ part: piece.part, at: turned(q) }], { ...camera, x: reach, y: reach }, size, size).forEach((v, i) => {
+      if (!v) return;
+      const x = i % size - reach, y = Math.floor(i / size) - reach;
+      dots.push([x, y, v === DARK ? DARK : piece.label]);
+    });
+    sprites.set(key, { dots, box: solidBox(dots) });
+  }
+  return sprites.get(key);
+}
+// Separate shapes in a picture, or its red arrows.
+function shapes({ w, h, labels }, wanted, least) {
+  const seen = new Uint8Array(w * h), list = [];
+  for (let s = 0; s < w * h; s++) {
+    if (seen[s] || !wanted(labels[s])) continue;
+    const dots = [s]; seen[s] = 1;
+    for (let n = 0; n < dots.length; n++) {
+      const i = dots[n], x = i % w;
+      for (const [j, ok] of [[i - 1, x > 0], [i + 1, x < w - 1], [i - w, i >= w], [i + w, i < w * (h - 1)]]) if (ok && !seen[j] && wanted(labels[j])) { seen[j] = 1; dots.push(j); }
+    }
+    if (dots.length < least) continue;
+    const box = [w, h, 0, 0];
+    for (const i of dots) { const x = i % w, y = Math.floor(i / w); box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1); }
+    list.push({ dots, box });
+  }
+  return list;
+}
+// From its widest row, an arrow narrows slowly towards its tip and suddenly towards its tail.
+function arrow({ dots, box }, w) {
+  const rows = new Map();
+  for (const i of dots) rows.set(Math.floor(i / w), (rows.get(Math.floor(i / w)) ?? 0) + 1);
+  const [y, width] = [...rows].sort((a, b) => b[1] - a[1])[0], by = Math.max(3, Math.round(width / 4)), down = (rows.get(y + by) ?? 0) > (rows.get(y - by) ?? 0);
+  return { x: (box[0] + box[2]) / 2, tip: down ? box[3] : box[1], down };
+}
+// Which piece, turned how, a separate shape shows.
+function recognise(picture, blob, pieces, camera) {
+  const own = new Uint8Array(picture.w * picture.h), points = blob.dots.map((i) => [i % picture.w, Math.floor(i / picture.w)]), [l, t, r, b] = solidBox(points);
+  const size = points.filter(([x, y]) => x >= l && x < r && y >= t && y < b).length;
+  for (const i of blob.dots) own[i] = 1;
+  const list = [];
+  for (const piece of new Map(pieces.map((p) => [p.element, p])).values()) for (let q = 0; q < 4; q++) {
+    const { dots, box } = sprite(piece, q, camera);
+    const cx = Math.round((l + r - box[0] - box[2]) / 2), cy = Math.round((t + b - box[1] - box[3]) / 2);
+    for (const x of [cx - 1, cx, cx + 1]) for (const y of [cy - 1, cy, cy + 1]) {
+      let same = 0, covered = 0, all = 0;
+      for (const [dx, dy, v] of dots) {
+        const X = x + dx, Y = y + dy, i = Y * picture.w + X, on = X >= 0 && Y >= 0 && X < picture.w && Y < picture.h;
+        if (on && skip(picture.labels[i])) continue;
+        all++;
+        if (on && own[i]) { covered++; if (picture.labels[i] === v) same++; }
+      }
+      list.push({ piece, q, x, y, score: same / Math.max(all, all + size - covered) });
+    }
+  }
+  return list.sort((a, b) => b.score - a.score || a.q - b.q);
+}
+const name = (p) => `${p.element} (${p.part})`;
+const lead = (list, best) => list.find((o) => o.piece.element !== best.piece.element)?.score.toFixed(3) ?? 'none';
+
+export function buildAssembly(pictures, pieces, views, log = console.log) {
+  let left = [...pieces], built = [], camera = null;
+  const use = (piece, at) => { built.push({ ...piece, at }); left = left.filter((p) => p !== piece); };
+  const bodies = () => built.map((p) => body(p.part, p.at));
+  const colours = () => [0, ...built.map((p) => p.label)];
+
+  pictures.forEach((picture, n) => {
+    const least = picture.w * picture.h * 0.004;
+    const arrows = shapes(picture, (v) => v === RED, least / 8).map((s) => arrow(s, picture.w));
+    if (arrows.length || !built.length) {
+      // Arrows blend into what they cross, so leave out a thin edge around them as well.
+      let red = picture.labels.map((v) => (v === RED ? 1 : 0));
+      for (let by = 0; by < 3; by++) red = red.map((v, i) => (v || red[i - 1] || red[i + 1] || red[i - picture.w] || red[i + picture.w] ? 1 : 0));
+      picture = { ...picture, labels: picture.labels.map((v, i) => (red[i] ? RED : v)) };
+      const blobs = shapes(picture, (v) => v && !skip(v), least);
+      if (blobs.length !== (arrows.length ? 2 : 1)) throw new Error(`Box picture ${n + 1} shows ${blobs.length} separate shapes, which this cannot read yet`);
+      blobs.sort((a, b) => b.dots.length - a.dots.length);
+      if (!camera) camera = views.map((v) => ({ v, score: recognise(picture, blobs[0], left, v)[0].score })).sort((a, b) => b.score - a.score)[0].v;
+      blobs.sort((a, b) => a.box[1] - b.box[1]);
+      const down = arrows[0]?.down, [goal, moving] = !arrows.length ? [blobs[0]] : down ? [blobs[1], blobs[0]] : [blobs[0], blobs[1]];
+      let origin;
+      if (built.length) origin = lay(picture, built, camera, colours(), new Set()).camera;
+      else {
+        const list = recognise(picture, goal, left, camera);
+        origin = list[0];
+        use(list[0].piece, turned(list[0].q));
+        log(`Box ${n + 1}: starts with ${name(list[0].piece)}, turn ${list[0].q}, agreement ${list[0].score.toFixed(3)}, next piece ${lead(list, list[0])}`);
+      }
+      if (!moving) return;
+      const list = recognise(picture, moving, left, camera), best = list[0];
+      // Pulled apart means moved straight up or down, so it can only join where the page's left-to-right place agrees.
+      const wanted = down ? 'on top' : 'underneath', off = (o) => Math.abs(project(o.move, camera)[0] * camera.scale - (best.x - origin.x)) / camera.scale;
+      const spots = joinSpots(bodies(), [body(best.piece.part, turned(best.q))]).filter((o) => o.level === wanted && off(o) < 2.5).map((o) => {
+        const points = [...o.covers, ...o.holds].map(({ at }) => { const y = down ? o.move[1] + shape(best.piece.part).bottom : o.move[1], [px, py] = project([at[0], y, at[1]], camera); return [origin.x + px * camera.scale, origin.y + py * camera.scale]; });
+        const miss = arrows.map((a) => Math.min(...points.map(([x]) => Math.abs(x - a.x))) / camera.scale), far = arrows.map((a) => Math.min(...points.map(([x, y]) => Math.hypot(x - a.x, y - a.tip))) / camera.scale);
+        return { ...o, missed: miss.filter((m) => m > 3).length, far: far.reduce((x, y) => x + y, 0) / far.length };
+      }).sort((x, y) => x.missed - y.missed || x.far - y.far);
+      if (!spots.length || spots[0].missed) throw new Error(`Box picture ${n + 1}: no spot fits the arrows for ${name(best.piece)}`);
+      use(best.piece, turned(best.q, spots[0].move));
+      log(`Box ${n + 1}: ${arrows.length} arrow${arrows.length > 1 ? 's' : ''} ${down ? 'down' : 'up'}, ${name(best.piece)}, turn ${best.q}, ${wanted} at ${spots[0].move.join(',')}, agreement ${best.score.toFixed(3)}, next piece ${lead(list, best)}; ${spots.length} spot${spots.length > 1 ? 's' : ''} fit`);
+      return;
+    }
+    // In place already: what the pieces so far do not explain is new.
+    for (;;) {
+      const view = lay(picture, built, camera, colours(), new Set(left.map((p) => p.label)));
+      const now = draw(built, view.camera, picture.w, picture.h), open = picture.labels.map((v, i) => (v && !skip(v) && v !== DARK && !now[i] ? 1 : 0));
+      // A drawing never fits to the pixel, so slivers along the edges do not count.
+      let core = open;
+      for (let by = 0; by < 3; by++) core = core.map((v, i) => (v && core[i - 1] && core[i + 1] && core[i - picture.w] && core[i + picture.w] ? 1 : 0));
+      const [largest] = shapes({ ...picture, labels: core }, (v) => v, least / 6).sort((a, b) => b.dots.length - a.dots.length);
+      if (!largest) return;
+      if (!left.length) throw new Error(`Box picture ${n + 1} shows more than the pieces listed`);
+      const total = open.reduce((x, y) => x + y, 0), options = [];
+      for (const piece of new Map(left.map((p) => [p.element, p])).values()) for (let q = 0; q < 4; q++) {
+        const { dots } = sprite(piece, q, camera);
+        for (const o of joinSpots(bodies(), [body(piece.part, turned(q))])) {
+          const [mx, my] = project(o.move, camera), ox = Math.round(view.camera.x + mx * camera.scale), oy = Math.round(view.camera.y + my * camera.scale);
+          let hit = 0, bare = 0;
+          for (const [dx, dy, v] of dots) {
+            const X = ox + dx, Y = oy + dy, i = Y * picture.w + X, on = X >= 0 && Y >= 0 && X < picture.w && Y < picture.h;
+            if (!on || !picture.labels[i]) bare++; // the page shows through, so nothing is there
+            else if (open[i] && picture.labels[i] === v) hit++;
+          }
+          options.push({ ...o, piece, q, score: hit / (total + bare) });
+        }
+      }
+      options.sort((a, b) => b.score - a.score || a.q - b.q);
+      if (!options.length) throw new Error(`Box picture ${n + 1}: nothing can join here`);
+      // Only the likely ones are drawn on the model, which also shows what hides what.
+      const drawn = options.filter((o) => o.score > options[0].score - 0.1).slice(0, 8).map((o) => {
+        const labels = draw([...built, { part: o.piece.part, at: turned(o.q, o.move) }], view.camera, picture.w, picture.h), of = [...colours(), o.piece.label];
+        let same = 0, all = 0;
+        labels.forEach((v, i) => { const a = picture.labels[i], b = v === DARK ? DARK : of[v]; if ((!a && !b) || skip(a)) return; all++; if (a === b) same++; });
+        return { ...o, score: same / all };
+      }).sort((a, b) => b.score - a.score || a.q - b.q);
+      const best = drawn[0], where = (o) => `${o.piece.element} turn ${o.q} at ${o.move.join(',')}`;
+      use(best.piece, turned(best.q, best.move));
+      log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, ${best.level} at ${best.move.join(',')}, agreement ${best.score.toFixed(3)}; ${drawn.length} of ${options.length} drawn${drawn[1] ? `, next ${where(drawn[1])} ${drawn[1].score.toFixed(3)}` : ''}`);
+    }
+  });
+  if (left.length) throw new Error(`The box does not show where ${left.map(name).join(', ')} goes`);
+  return built;
+}

@@ -4,42 +4,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
+import { pictures } from './page-pictures.js';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const [, , pdf, crops] = process.argv;
 const SCALE = 4;          // pixels per PDF point for the piece pictures
 const { OPS } = pdfjs;
-const multiply = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
 
 const doc = await pdfjs.getDocument({ url: pdf, verbosity: 0, standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' }).promise;
 fs.mkdirSync(crops, { recursive: true });
 const pages = [];
-
-// Rectangles are [left, top, right, bottom] in PDF points with the origin at the page's top left.
-async function pictures(page, height) {
-  const list = await page.getOperatorList();
-  const images = [], lines = [];
-  let m = [1, 0, 0, 1, 0, 0];
-  const stack = [];
-  list.fnArray.forEach((fn, i) => {
-    const a = list.argsArray[i];
-    if (fn === OPS.save) stack.push(m);
-    else if (fn === OPS.restore) m = stack.pop() ?? m;
-    else if (fn === OPS.transform) m = multiply(m, a);
-    else if (fn === OPS.paintFormXObjectBegin) { stack.push(m); if (a[0]) m = multiply(m, a[0]); }
-    else if (fn === OPS.paintFormXObjectEnd) m = stack.pop() ?? m;
-    else if (fn === OPS.paintImageXObject) {
-      const xs = [m[4], m[4] + m[0] + m[2]], ys = [m[5], m[5] + m[1] + m[3]];
-      images.push([Math.min(...xs), height - Math.max(...ys), Math.max(...xs), height - Math.min(...ys)]);
-    } else if (fn === OPS.constructPath && a[2] && a[0] !== OPS.endPath) {
-      const [x0, y0, x1, y1] = a[2];
-      const r = [x0, height - y1, x1, height - y0];
-      const w = x1 - x0, h = y1 - y0;
-      if ((w < 2 && h > 60) || (h < 2 && w > 60)) lines.push(r);
-    }
-  });
-  return { images, lines };
-}
 
 for (let n = 1; n <= doc.numPages; n++) {
   const page = await doc.getPage(n);
@@ -47,7 +21,7 @@ for (let n = 1; n <= doc.numPages; n++) {
   const texts = (await page.getTextContent()).items.filter((t) => t.str.trim()).map((t) => ({
     s: t.str.trim(), size: t.height, x: t.transform[4], y: height - t.transform[5], w: t.width,
   }));
-  const { images, lines } = await pictures(page, height);
+  const { images, lines } = await pictures(page, height, OPS);
   const unique = new Map(texts.map((t) => [`${t.s}|${t.size.toFixed(0)}|${t.x.toFixed(0)}|${t.y.toFixed(0)}`, t]));
   const all = [...unique.values()];
   const out = { page: n, width, height, lines, big: all.filter((t) => t.size > 20), pieces: [], boxes: [], substeps: 0 };

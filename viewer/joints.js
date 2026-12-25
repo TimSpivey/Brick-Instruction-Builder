@@ -1,0 +1,49 @@
+// Where pieces can join: studs of one piece in the underside of another. Only upright pieces, no drawing needed.
+import { shape, place, draw } from './ldraw-shape.js';
+
+export const near = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 1;
+const known = new Map();
+// The stud-sized squares a part covers, seen from above. Its underside is taken to hold a stud in each.
+function cells(part) {
+  if (known.has(part)) return known.get(part);
+  const { triangles, studs } = shape(part), box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const t of triangles) for (const [x, , z] of t.v) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); }
+  const reach = Math.ceil(Math.max(...box.map(Math.abs))) + 2, size = 2 * reach;
+  const seen = draw([{ part, at: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] }], { around: 0, up: 90, scale: 1, x: reach, y: reach }, size, size);
+  const line = (from, to) => { const n = Math.max(1, Math.round((to - from) / 20)); return Array.from({ length: n }, (_, i) => Math.round((from + to) / 2 + (i - (n - 1) / 2) * 20)); };
+  const list = [];
+  for (const x of line(box[0], box[2])) for (const z of line(box[1], box[3])) {
+    let full = 0;
+    for (let i = -9; i < 9; i++) for (let j = -9; j < 9; j++) if (seen[(reach - z + i) * size + reach + x + j]) full++;
+    if (full > 0.75 * 324 || studs.some((s) => near(s, [x, 0, z]))) list.push([x, 0, z]);
+  }
+  for (const s of studs) if (!list.some((c) => near(c, s))) list.push([s[0], 0, s[2]]);
+  known.set(part, list);
+  return list;
+}
+export function body(part, at) {
+  const { studs, bottom } = shape(part);
+  return { studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => place(at, c)), top: at[1], bottom: at[1] + bottom };
+}
+// Every move that joins the new bodies to the built ones without two pieces filling the same space.
+export function joinSpots(built, fresh) {
+  const list = [], tried = new Set();
+  const joined = (upper, lower, up, low) => Math.abs(upper.bottom + up[1] - lower.top - low[1]) < 1
+    ? lower.studs.filter((s) => upper.cells.some((c) => near([c[0] + up[0], 0, c[2] + up[2]], [s[0] + low[0], 0, s[2] + low[2]]))).map((s) => [s[0] + low[0], s[2] + low[2]]) : [];
+  const still = [0, 0, 0];
+  for (const p of built) for (const f of fresh) for (const level of ['on top', 'underneath']) {
+    const y = level === 'on top' ? p.top - f.bottom : p.bottom - f.top, [fixed, moving] = level === 'on top' ? [p.studs, f.cells] : [p.cells, f.studs];
+    for (const s of fixed) for (const t of moving) {
+      const move = [s[0] - t[0], y, s[2] - t[2]].map((v) => Math.round(v) || 0);
+      if (tried.has(move.join())) continue;
+      tried.add(move.join());
+      const clash = fresh.some((n) => built.some((o) => n.top + move[1] < o.bottom - 1 && n.bottom + move[1] > o.top + 1
+        && n.cells.some((c) => o.cells.some((d) => Math.abs(c[0] + move[0] - d[0]) < 19 && Math.abs(c[2] + move[2] - d[2]) < 19))));
+      if (clash) continue;
+      const covers = built.flatMap((o, i) => fresh.flatMap((n) => joined(n, o, move, still)).map((at) => ({ piece: i + 1, at })));
+      const holds = built.flatMap((o, i) => fresh.flatMap((n) => joined(o, n, still, move)).map((at) => ({ piece: i + 1, at })));
+      list.push({ level, move, y: move[1], covers, holds });
+    }
+  }
+  return list;
+}

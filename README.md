@@ -2,7 +2,7 @@
 
 Builds LDraw models from LEGO instruction booklets, one step at a time, and shows each model next to the printed step so it can be checked.
 
-The first set is **76467**. Steps 1 to 6 of booklet 6619357 are placed.
+The first set is **76467**. Steps 1 to 7 of booklet 6619357 are placed.
 
 LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse this project.
 
@@ -33,7 +33,7 @@ Run these inside `viewer\`:
 
 - `node scan.js <set>` finds the steps and pieces in the booklets. It never touches the corrections made by hand.
 - `node identify.js <set>` links each LEGO ID to an LDraw part.
-- `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece goes and writes the step's model. Add `--dry` to try it without saving.
+- `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving.
 
 ## How a piece is placed
 
@@ -41,9 +41,13 @@ Run these inside `viewer\`:
 2. The new piece starts as it lies in the parts box and is drawn once in each of its four quarter turns.
 3. The booklet draws a red line around a new piece. The turn and stud where the piece's edge lies under that line win.
 
+When the booklet turns the model, the other three quarter turns of the view are tried before measuring it from scratch.
+
+A small assembly shown in its own numbered box (step 7) is built first, following the arrows in the box, and then attached as if it were one piece. It is saved as a submodel inside the step's file.
+
 If that does not fit the page well, every turn and stud is tried instead.
 
-It handles one new piece per step (two in step 1), studs up, joined by studs. Small assemblies built in their own box, such as step 7, come next. So do clips, bars and hinges: `earlier-attempt\src\brick_instruction_builder\catalog\connectivity.py` finds those on LDraw parts and is the piece of the earlier attempt most worth reusing.
+It handles one new piece or one boxed assembly per step (two pieces in step 1), studs up, joined by studs. Clips, bars and hinges come next: `earlier-attempt\src\brick_instruction_builder\catalog\connectivity.py` finds those on LDraw parts and is the piece of the earlier attempt most worth reusing.
 
 ## Credits
 

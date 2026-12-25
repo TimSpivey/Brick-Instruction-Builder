@@ -1,0 +1,84 @@
+// Turns booklet pictures into label maps that can be compared with drawings of LDraw parts.
+import { shape, place, draw, project, DARK } from './ldraw-shape.js';
+
+// The color a piece is printed in: the most common one in its picture, leaving out black lines and background.
+export function printed({ data: d }, back) {
+  const count = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    if (Math.max(d[i], d[i + 1], d[i + 2]) < 70 || Math.hypot(d[i] - back[0], d[i + 1] - back[1], d[i + 2] - back[2]) < 40) continue;
+    const key = [d[i], d[i + 1], d[i + 2]].map((v) => Math.round(v / 8) * 8).join();
+    count.set(key, (count.get(key) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+}
+// Each pixel becomes background, one of the piece colors, dark (stud sides and outlines) or, if asked for, the red line.
+export const RED = 254;
+export const UNSURE = 253; // pure white: the booklet's own arrows, drawn over the model
+export function label(image, back, palette, keep, line = false, all = false) {
+  const { width: w, height: h, data: d } = image, out = new Uint8Array(w * h);
+  const near = (i, c) => Math.hypot(d[i] - c[0], d[i + 1] - c[1], d[i + 2] - c[2]);
+  for (let i = 0; i < w * h; i++) {
+    if (keep && !keep(i % w, Math.floor(i / w))) continue;
+    if (line && Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 249) { out[i] = UNSURE; continue; }
+    if (near(i * 4, back) < 24) continue;
+    if (Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) < 55) { out[i] = DARK; continue; }
+    if (line && d[i * 4] > 140 && d[i * 4 + 1] < 70 && d[i * 4 + 2] < 80) { out[i] = RED; continue; }
+    out[i] = palette.map((c, k) => [near(i * 4, c), k + 1]).sort((a, b) => a[0] - b[0])[0][1];
+  }
+  if (all) return { w, h, labels: out, box: [0, 0, w, h] };
+  // Keep the largest connected shape.
+  const seen = new Int32Array(w * h), sizes = [0];
+  for (let s = 0; s < w * h; s++) {
+    if (!out[s] || seen[s]) continue;
+    const id = sizes.push(0) - 1, stack = [s]; seen[s] = id;
+    while (stack.length) {
+      const i = stack.pop(), x = i % w; sizes[id]++;
+      for (const [j, ok] of [[i - 1, x > 0], [i + 1, x < w - 1], [i - w, i >= w], [i + w, i < w * (h - 1)]]) if (ok && out[j] && !seen[j]) { seen[j] = id; stack.push(j); }
+    }
+  }
+  const main = sizes.indexOf(Math.max(...sizes)), box = [w, h, 0, 0];
+  for (let i = 0; i < w * h; i++) {
+    if (seen[i] !== main) { out[i] = 0; continue; }
+    const x = i % w, y = Math.floor(i / w);
+    box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
+  }
+  // The red line is not always closed: it stops where the new piece meets another one.
+  return { w, h, labels: out, box };
+}
+export const edgeColour = ({ width: w, height: h, data: d }) => {
+  const edge = [...Array(w).keys(), ...Array.from({ length: w }, (_, x) => (h - 1) * w + x)];
+  return [0, 1, 2].map((c) => edge.map((i) => d[i * 4 + c]).sort((a, b) => a - b)[w]);
+};
+// Smaller copy that trims the picture to the shape plus a margin.
+export function shrink({ w, labels, box }, size) {
+  const f = Math.min(1, size / Math.max(box[2] - box[0], box[3] - box[1])), m = 4;
+  const W = Math.ceil((box[2] - box[0]) * f) + 2 * m, H = Math.ceil((box[3] - box[1]) * f) + 2 * m, out = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = Math.floor((x - m + 0.5) / f + box[0]), sy = Math.floor((y - m + 0.5) / f + box[1]);
+    if (sx >= box[0] && sx < box[2] && sy >= box[1] && sy < box[3]) out[y * W + x] = labels[sy * w + sx];
+  }
+  return { w: W, h: H, labels: out, f, from: box.slice(0, 2), box: [m, m, m + (box[2] - box[0]) * f, m + (box[3] - box[1]) * f] };
+}
+
+// Lays the drawing anywhere on the page and keeps the place where most of it finds its own color.
+// Whatever else the page shows may be the new piece, so it does not count against a place.
+export function lay(target, model, camera, colourOf, fresh) {
+  const reach = Math.ceil(Math.max(...model.flatMap((p) => shape(p.part).triangles.flatMap((t) => t.v.map((v) => Math.hypot(...project(place(p.at, v), camera).slice(0, 2))))))* camera.scale) + 2;
+  const size = 2 * reach, labels = draw(model, { ...camera, x: reach, y: reach }, size, size), dots = [];
+  labels.forEach((l, i) => { if (l) dots.push([i % size - reach, Math.floor(i / size) - reach, l === DARK ? DARK : colourOf[l]]); });
+  const at = (x, y, every) => {
+    let same = 0, all = 0;
+    for (let n = 0; n < dots.length; n += every) {
+      const [dx, dy, b] = dots[n], X = x + dx, Y = y + dy, a = X >= 0 && Y >= 0 && X < target.w && Y < target.h ? target.labels[Y * target.w + X] : 0;
+      if (a === RED || a === UNSURE) continue;
+      // The new piece's color over something else may be the new piece hiding it, so that counts half.
+      all++; if (a === b) same++; else if (fresh.has(a)) same += 0.5;
+    }
+    return all ? same / all : 0;
+  };
+  let left = [];
+  for (let y = 0; y < target.h; y += 3) for (let x = 0; x < target.w; x += 3) left.push({ x, y, score: at(x, y, 61) });
+  left = left.sort((p, q) => q.score - p.score).slice(0, 40).map((p) => ({ ...p, score: at(p.x, p.y, 7) })).sort((p, q) => q.score - p.score).slice(0, 6);
+  left = left.flatMap((p) => [-2, -1, 0, 1, 2].flatMap((dy) => [-2, -1, 0, 1, 2].map((dx) => ({ x: p.x + dx, y: p.y + dy, score: at(p.x + dx, p.y + dy, 3) })))).sort((p, q) => q.score - p.score);
+  return { camera: { ...camera, x: left[0].x, y: left[0].y }, score: at(left[0].x, left[0].y, 1) };
+}
