@@ -90,10 +90,6 @@ async function showPage(page) {
   if (!pageView.count) return;
   state.page = clamp(page, 1, pageView.count);
   if (state.step && !activeStep().regions.some((r) => r.page === state.page)) closeStep();
-  $('page').value = state.page;
-  $('page-count').textContent = `of ${pageView.count}`;
-  $('page-prev').disabled = state.page === 1;
-  $('page-next').disabled = state.page === pageView.count;
   saveState();
   showOverlay();
   showStepTools();
@@ -109,7 +105,12 @@ function showStepTools() {
   $('split').classList.toggle('with-step', !!step);
   if (!step) return;
   const pages = step.regions.map((r) => r.page);
-  $('step-pages').textContent = `Step ${step.step} on page${pages.length > 1 ? 's' : ''} ${pages.join(', ')}`;
+  // A step over several pages gets a button for each of them.
+  $('step-pages').replaceChildren(`Step ${step.step} on page${pages.length > 1 ? 's' : ''} `, ...(pages.length < 2 ? pages : pages.map((page) => {
+    const button = Object.assign(document.createElement('button'), { textContent: page, onclick: () => showPage(page) });
+    button.setAttribute('aria-pressed', page === state.page);
+    return button;
+  })));
   $('page-add').hidden = pages.at(-1) >= pageView.count;
   $('page-remove').hidden = pages.length < 2;
   $('rect-reset').hidden = !step.corrected;
@@ -305,9 +306,6 @@ poll();
 
 // ---- Controls ----
 $('booklet').onchange = (e) => openBooklet(e.target.value);
-$('page').onchange = (e) => showPage(e.target.valueAsNumber);
-$('page-prev').onclick = () => showPage(state.page - 1);
-$('page-next').onclick = () => showPage(state.page + 1);
 $('zoom-in').onclick = () => pageView.zoomBy(1.25);
 $('zoom-out').onclick = () => pageView.zoomBy(0.8);
 $('zoom-fit').onclick = () => pageView.fit();
@@ -320,7 +318,7 @@ $('view-reset').onclick = () => modelView.resetView();
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, #divider')) return;
   const action = {
-    ArrowLeft: () => showPage(state.page - 1), ArrowRight: () => showPage(state.page + 1),
+    ArrowLeft: () => moveStep(-1), ArrowRight: () => moveStep(1),
     ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : checks.stop() || closeStep()),
   }[e.key];
   if (action) { e.preventDefault(); action(); }

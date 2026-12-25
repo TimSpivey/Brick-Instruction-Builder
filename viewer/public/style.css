@@ -31,6 +31,8 @@ button:disabled { opacity: .4; cursor: default; }
 #overlay .item:hover, #overlay .item:focus-visible { fill: rgb(30 90 168 / .14); stroke: #1e5aa8; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
 #step-pages { margin-right: auto; }
+#step-pages button { margin-left: 4px; }
+#step-pages button[aria-pressed=true] { background: #1e5aa8; border-color: #1e5aa8; color: #fff; }
 h1, h2 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; min-height: 32px; display: flex; align-items: center; }
 #model-stage { overflow: hidden; background: #fff; }
 #model-stage canvas { position: absolute; inset: 0; touch-action: none; }
