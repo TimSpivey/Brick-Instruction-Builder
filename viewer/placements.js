@@ -35,11 +35,11 @@ function combine(a, b) {
   return out;
 }
 
-// Lists the pieces of a model file in file order, as placement lines.
-export async function readPlacements(full) {
+// Lists the pieces of a model file in file order, as placement lines. "given" is its text, if it is not saved yet.
+export async function readPlacements(full, given = null) {
   const sections = new Map();
   const load = async (file, name) => {
-    const text = await fsp.readFile(file, 'utf8');
+    const text = file === full && given !== null ? given : await fsp.readFile(file, 'utf8');
     const found = splitSections(text, name);
     if (found.length && !sections.has(name)) sections.set(name, found[0].lines);
     for (const s of found) if (!sections.has(s.name)) sections.set(s.name, s.lines);

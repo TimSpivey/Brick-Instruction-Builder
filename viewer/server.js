@@ -8,7 +8,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { exportLdraw } from './export-ldraw.js';
+import { exportStep, exportSteps } from './export-ldraw.js';
 import { compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -368,14 +368,10 @@ async function handle(req, res) {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';
     return sendJson(res, /^\w+$/.test(set) && /^[\w-]+\.pdf$/i.test(booklet) ? await readChecks(set, booklet) : {});
   }
-  if (pathname === '/api/export') { // one LDraw file: the model as it stands at "step", or with "all" the steps up to it
+  if (pathname === '/api/export') { // LDraw files: the model as it stands at "step", or with "all" every build in the steps up to it
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = url.searchParams.get('step') ?? '', all = url.searchParams.has('all');
     if (!/^\w+$/.test(set) || !/^[\w-]+\.pdf$/i.test(booklet) || !/^[1-9]\d*$/.test(step)) throw bad('Unknown step');
-    const { text, left } = await exportLdraw(set, booklet, Number(step), !all);
-    const name = `${set}-${booklet.replace(/\.pdf$/i, '')}-${all ? `steps-1-to-${step}` : `step-${step}`}.ldr`;
-    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
-    if (left) res.setHeader('X-Left-Out', left);
-    return send(res, 200, 'text/plain; charset=utf-8', text);
+    return sendJson(res, all ? await exportSteps(set, booklet, Number(step)) : [await exportStep(set, booklet, Number(step))]);
   }
   if (pathname === '/api/parts-list') {
     const set = url.searchParams.get('set') ?? '';

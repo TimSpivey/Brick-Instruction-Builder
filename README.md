@@ -52,7 +52,7 @@ Open a step in the viewer. Both buttons save an LDraw file (`.ldr`) to your down
 - **Export All Steps** has every step up to the open one, with a `0 STEP` line between them, so it opens as building steps. Small assemblies are submodels with their own steps.
 - **Export This Step** has the model as shown, without the `0 STEP` lines of the steps before it.
 
-A separate model that is not joined to the open one yet is not in the file; the viewer then says how many pieces are left out.
+The booklet sometimes starts a separate build and joins it later. **Export All Steps** saves one file for each build until they are joined, named by its steps. From then on the joined build is a submodel with its own steps.
 
 Every export is read back and compared with the step's model before it is saved.
 

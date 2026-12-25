@@ -215,12 +215,16 @@ async function exportSteps(button, all) {
   try {
     const response = await fetch(`/api/export?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}&step=${state.step}${all ? '&all' : ''}`);
     if (!response.ok) throw new Error(await response.text());
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(await response.blob());
-    link.download = response.headers.get('Content-Disposition').match(/filename="(.+)"/)[1];
-    link.click();
-    $('model-message').textContent = response.headers.get('X-Left-Out') ?? '';
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    const made = await response.json();
+    for (const file of made) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([file.text], { type: 'text/plain' }));
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      await new Promise((done) => setTimeout(done, 300)); // some browsers drop downloads that start together
+    }
+    if (made.length > 1) $('model-message').textContent = `${made.length} separate builds so far, so ${made.length} files: ${made.map((f) => `${f.name} (${f.pieces} pieces)`).join(', ')}. If your browser asks, allow it to download several files.`;
   } catch (e) { $('model-message').textContent = `The export did not work: ${e.message}`; }
   button.disabled = false;
 }
