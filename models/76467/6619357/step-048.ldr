@@ -1,0 +1,262 @@
+0 FILE step-048.ldr
+0 Step 48 of 6619357.pdf
+0 Name: step-048.ldr
+0 // Placed by place-step.js: agreement 0.702, next best 0.496
+0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera
+0 !PRINTED 29 122.54 35.02 0.80259 186.43 115.25 0.000231
+1 2 0 0 0 1 0 0 0 1 0 0 0 1 18980.dat
+0 STEP
+1 72 -10 -8 30 -1 0 0 0 1 0 0 0 -1 68568.dat
+0 STEP
+1 72 10 -8 30 0 0 1 0 1 0 -1 0 0 68568.dat
+0 STEP
+1 2 0 0 40 1 0 0 0 1 0 0 0 1 3795.dat
+0 STEP
+1 2 0 -8 60 0 0 1 0 1 0 -1 0 0 3795.dat
+0 STEP
+1 2 0 0 120 1 0 0 0 1 0 0 0 1 3036.dat
+0 STEP
+1 72 50 -8 70 0 0 1 0 1 0 -1 0 0 2420.dat
+0 STEP
+1 16 -70 -8 60 1 0 0 0 1 0 0 0 1 step-007-assembly.ldr
+0 STEP
+1 71 -20 -32 20 1 0 0 0 1 0 0 0 1 3001.dat
+0 STEP
+1 28 -50 -40 10 1 0 0 0 1 0 0 0 1 30357.dat
+0 STEP
+1 72 50 -32 50 1 0 0 0 1 0 0 0 1 59900.dat
+0 STEP
+1 72 10 -32 50 1 0 0 0 1 0 0 0 1 59900.dat
+0 STEP
+1 71 30 -32 30 1 0 0 0 1 0 0 0 1 85080.dat
+0 STEP
+1 28 10 -40 50 0 0 1 0 1 0 -1 0 0 30357.dat
+0 STEP
+1 71 -20 -64 40 1 0 0 0 1 0 0 0 1 3001.dat
+0 STEP
+1 71 30 -64 50 1 0 0 0 1 0 0 0 1 85080.dat
+0 STEP
+1 72 50 -56 70 0 0 -1 0 1 0 1 0 0 60481.dat
+0 STEP
+1 71 50 -8 120 0 0 1 0 1 0 -1 0 0 3710.dat
+0 STEP
+1 28 10 -8 130 1 0 0 0 1 0 0 0 1 98138.dat
+0 STEP
+1 30 -70 -8 90 0 0 1 0 1 0 -1 0 0 24866.dat
+0 STEP
+1 16 -70 -48 120 0 0 -1 0 1 0 1 0 0 step-016-assembly.ldr
+0 STEP
+1 71 50 -32 140 0 0 1 0 1 0 -1 0 0 30136.dat
+0 STEP
+1 71 50 -32 100 0 0 1 0 1 0 -1 0 0 30136.dat
+0 STEP
+1 71 0 -8 260 0 0 1 0 1 0 -1 0 0 2445.dat
+0 STEP
+1 1 40 -8 180 0 0 1 0 1 0 -1 0 0 33909.dat
+0 STEP
+1 288 70 0 170 0 0 -1 0 1 0 1 0 0 54200.dat
+0 STEP
+1 71 50 -32 180 0 0 1 0 1 0 -1 0 0 30136.dat
+0 STEP
+1 2 -40 0 280 0 0 1 0 1 0 -1 0 0 3030.dat
+0 STEP
+1 30 -70 -8 150 0 0 1 0 1 0 -1 0 0 24866.dat
+0 STEP
+1 72 -70 0 180 0 0 1 0 1 0 -1 0 0 85984.dat
+0 STEP
+1 2 40 0 340 0 0 -1 0 1 0 1 0 0 30565.dat
+0 STEP
+1 72 40 0 240 0 0 -1 0 1 0 1 0 0 6180.dat
+0 STEP
+1 1 40 -8 300 0 0 1 0 1 0 -1 0 0 33909.dat
+0 STEP
+1 72 70 -8 300 0 0 1 0 1 0 -1 0 0 35480.dat
+0 STEP
+1 16 -70 -48 220 0 0 -1 0 1 0 1 0 0 step-024-assembly.ldr
+0 STEP
+1 70 -70 -8 290 -1 0 0 0 1 0 0 0 -1 32828.dat
+0 STEP
+1 72 -70 0 260 0 0 1 0 1 0 -1 0 0 85984.dat
+0 STEP
+1 71 50 -56 120 0 0 1 0 1 0 -1 0 0 30136.dat
+0 STEP
+1 71 50 -56 160 0 0 1 0 1 0 -1 0 0 30136.dat
+0 STEP
+1 70 50 -56 90 0 0 -1 0 1 0 1 0 0 87087.dat
+0 STEP
+1 71 -10 -64 120 0 0 1 0 1 0 -1 0 0 50303.dat
+0 STEP
+1 71 -60 -64 80 0 0 -1 0 1 0 1 0 0 24299.dat
+0 STEP
+1 16 50 -40 190 1 0 0 0 1 0 0 0 1 step-028-assembly.ldr
+0 STEP
+1 16 70 -48 190 1 0 0 0 1 0 0 0 1 step-029-assembly.ldr
+0 STEP
+1 16 -70 -56 220 0 0 1 0 1 0 -1 0 0 step-030-assembly.ldr
+0 STEP
+1 16 60 -56 190 1 0 0 0 1 0 0 0 1 step-030-assembly-2.ldr
+0 STEP
+1 72 -30 -8 220 0 0 1 0 1 0 -1 0 0 35480.dat
+0 STEP
+1 16 -10 -32 220 1 0 0 0 1 0 0 0 1 step-032-assembly.ldr
+0 STEP
+1 16 10 -32 220 0 0 -1 0 1 0 1 0 0 step-033-assembly.ldr
+0 STEP
+1 47 43.5416 -47.2758 220 0.6018 -0.7986 0 0.7986 0.6018 0 0 0 1 62930.dat
+0 STEP
+1 16 0 -24 260 1 0 0 0 1 0 0 0 1 step-035-assembly.ldr
+0 STEP
+1 16 0 -56 290 -1 0 0 0 1 0 0 0 -1 step-036-assembly.ldr
+0 STEP
+1 16 -70 -48 330 -1 0 0 0 1 0 0 0 -1 step-037-assembly.ldr
+0 STEP
+1 72 -70 -48 350 -1 0 0 0 1 0 0 0 -1 60481.dat
+0 STEP
+1 2 -70 -56 340 0 0 1 0 1 0 -1 0 0 35480.dat
+0 STEP
+1 16 -40 0 390 1 0 0 0 1 0 0 0 1 step-040-assembly.ldr
+0 STEP
+1 16 -40 -8 350 1 0 0 0 1 0 0 0 1 step-041-assembly.ldr
+0 STEP
+1 28 0 -56 350 -1 0 0 0 1 0 0 0 -1 3678b.dat
+0 STEP
+1 71 50 -24 340 0 0 1 0 1 0 -1 0 0 30136.dat
+0 STEP
+1 72 50 -56 310 0 0 -1 0 1 0 1 0 0 60481.dat
+0 STEP
+1 72 30 -24 350 1 0 0 0 1 0 0 0 1 59900.dat
+0 STEP
+1 71 40 -48 350 1 0 0 0 1 0 0 0 1 30136.dat
+0 STEP
+1 72 50 -48 330 1 0 0 0 1 0 0 0 1 59900.dat
+0 STEP
+1 72 50 -56 350 -1 0 0 0 1 0 0 0 -1 2420.dat
+0 STEP
+1 71 50 -64 320 0 0 1 0 1 0 -1 0 0 3710.dat
+0 STEP
+1 71 -40 -64 320 1 0 0 0 1 0 0 0 1 64799.dat
+0 STEP
+1 72 20 -64 320 0 0 1 0 1 0 -1 0 0 65509.dat
+0 STEP
+1 72 -70 -72 200 0 0 1 0 1 0 -1 0 0 60479.dat
+0 STEP
+1 28 -70 -72 70 1 0 0 0 1 0 0 0 1 98138.dat
+0 STEP
+1 72 -70 -72 340 0 0 1 0 1 0 -1 0 0 35480.dat
+0 STEP
+1 71 -40 -18 388 1 0 0 0 0 1 0 -1 0 30363.dat
+0 STEP
+1 72 -40 -18 388 1 0 0 0 0 1 0 -1 0 85984.dat
+0 STEP
+0 FILE step-007-assembly.ldr
+0 Assembly from step 7 of 6619357.pdf
+0 Name: step-007-assembly.ldr
+1 2 0 0 0 0 0 1 0 1 0 -1 0 0 43723.dat
+0 STEP
+1 72 0 -48 10 0 0 1 0 1 0 -1 0 0 60481.dat
+0 STEP
+1 71 20 -24 0 0 0 1 0 1 0 -1 0 0 30136.dat
+0 STEP
+1 72 20 -48 10 1 0 0 0 1 0 0 0 1 59900.dat
+0 STEP
+1 2 -20 8 10 0 0 1 0 1 0 -1 0 0 24866.dat
+0 STEP
+0 FILE step-016-assembly.ldr
+0 Assembly from step 16 of 6619357.pdf
+0 Name: step-016-assembly.ldr
+1 28 0 0 0 -1 0 0 0 1 0 0 0 -1 3678b.dat
+0 STEP
+1 2 0 -8 0 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+1 2 0 48 20 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+0 FILE step-024-assembly.ldr
+0 Assembly from step 24 of 6619357.pdf
+0 Name: step-024-assembly.ldr
+1 28 0 0 0 -1 0 0 0 1 0 0 0 -1 3678b.dat
+0 STEP
+1 2 0 48 20 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+0 FILE step-028-assembly.ldr
+0 Assembly from step 28 of 6619357.pdf
+0 Name: step-028-assembly.ldr
+1 2 0 0 0 0 0 1 0 1 0 -1 0 0 24866.dat
+0 STEP
+1 2 0 -8 0 0 0 1 0 1 0 -1 0 0 24866.dat
+0 STEP
+0 FILE step-029-assembly.ldr
+0 Assembly from step 29 of 6619357.pdf
+0 Name: step-029-assembly.ldr
+1 72 0 0 0 0 0 -1 0 1 0 1 0 0 60481.dat
+0 STEP
+1 2 20 48 0 0 0 1 0 1 0 -1 0 0 24866.dat
+0 STEP
+0 FILE step-030-assembly.ldr
+0 Assembly from step 30 of 6619357.pdf
+0 Name: step-030-assembly.ldr
+1 2 0 0 0 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+1 72 0 -8 0 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+0 FILE step-030-assembly-2.ldr
+0 Assembly from step 30 of 6619357.pdf
+0 Name: step-030-assembly-2.ldr
+1 2 0 0 0 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+1 72 0 -8 0 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+0 FILE step-032-assembly.ldr
+0 Assembly from step 32 of 6619357.pdf
+0 Name: step-032-assembly.ldr
+1 2 0 0 0 0 0 1 0 1 0 -1 0 0 3039.dat
+0 STEP
+1 72 0 0 0 0 0 1 0 1 0 -1 0 0 85984.dat
+0 STEP
+0 FILE step-033-assembly.ldr
+0 Assembly from step 33 of 6619357.pdf
+0 Name: step-033-assembly.ldr
+1 1 0 0 0 1 0 0 0 1 0 0 0 1 3937.dat
+0 STEP
+1 0 0 3.9818 -7.9864 1 0 0 0 0.6018 -0.7986 0 0.7986 0.6018 6134.dat
+0 STEP
+0 FILE step-035-assembly.ldr
+0 Assembly from step 35 of 6619357.pdf
+0 Name: step-035-assembly.ldr
+1 71 0 0 0 1 0 0 0 1 0 0 0 1 3068b.dat
+0 STEP
+1 0 0 8 0 1 0 0 0 1 0 0 0 1 4032a.dat
+0 STEP
+0 FILE step-036-assembly.ldr
+0 Assembly from step 36 of 6619357.pdf
+0 Name: step-036-assembly.ldr
+1 71 0 0 0 1 0 0 0 1 0 0 0 1 16577.dat
+0 STEP
+1 2 -70 -8 0 0 0 -1 0 1 0 1 0 0 24866.dat
+0 STEP
+0 FILE step-037-assembly.ldr
+0 Assembly from step 37 of 6619357.pdf
+0 Name: step-037-assembly.ldr
+1 72 0 0 0 0 0 -1 0 1 0 1 0 0 60481.dat
+0 STEP
+1 2 20 48 0 0 0 -1 0 1 0 1 0 0 24866.dat
+0 STEP
+0 FILE step-040-assembly.ldr
+0 Assembly from step 40 of 6619357.pdf
+0 Name: step-040-assembly.ldr
+1 2 0 0 0 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+1 71 0 -8 -10 1 0 0 0 1 0 0 0 1 3068b.dat
+0 STEP
+0 FILE step-041-assembly.ldr
+0 Assembly from step 41 of 6619357.pdf
+0 Name: step-041-assembly.ldr
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+1 71 0 -24 0 1 0 0 0 1 0 0 0 1 30136.dat
+0 STEP
+1 72 0 -32 0 1 0 0 0 1 0 0 0 1 35480.dat
+0 STEP
+1 72 0 -40 0 -1 0 0 0 1 0 0 0 -1 44728.dat
+0 STEP
+1 72 0 -48 0 -1 0 0 0 1 0 0 0 -1 99207.dat
+0 STEP

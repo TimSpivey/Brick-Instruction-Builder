@@ -1,13 +1,14 @@
 // Some steps show a new piece lifted off the model, with red arrows to the studs it goes on (step 27).
-// Such a piece stands apart on the page, so it is recognised by its shape there. It was moved straight up or down,
-// so it can only join where the page's left-to-right place agrees, and its arrows end where it joins.
+// Such a piece stands apart on the page, so it is recognised by its shape there. It was moved straight away from its
+// studs, mostly up, but sideways from studs on the side (step 48). So it can only join along that line, where its arrows end.
 import { shape, place, layer, project, DARK } from './ldraw-shape.js';
 import { RED, UNSURE } from './page-labels.js';
-import { body, joinSpots } from './joints.js';
+import { joinSpotsOn } from './joints.js';
 import { moved } from './place-units.js';
 
 // Takes separate shapes with a red line around them off the page. Changes `page`, and returns what it took off.
-export function takeLifted(page, least) {
+// `ways`: the directions on the page in which studs point.
+export function takeLifted(page, least, ways) {
   const { w, h, labels } = page, seen = new Uint8Array(w * h), list = [];
   for (let s = 0; s < w * h; s++) {
     if (seen[s] || !labels[s] || labels[s] === RED || labels[s] === UNSURE) continue;
@@ -31,21 +32,34 @@ export function takeLifted(page, least) {
     for (const i of dots) own[i] = labels[i];
     blobs.push({ dots, own, box, before: arrows });
   }
-  for (const { dots, box } of blobs) {
+  for (const { dots, box, own } of blobs) {
     for (const i of dots) labels[i] = 0;
     // Its red line goes as well, and the arrows as far as they are over bare page.
     for (let y = Math.max(0, box[1] - 10); y < Math.min(h, box[3] + 10); y++) for (let x = Math.max(0, box[0] - 10); x < Math.min(w, box[2] + 10); x++) if (labels[y * w + x] === RED) labels[y * w + x] = 0;
-    for (let x = box[0]; x < box[2]; x++) for (const [from, by] of [[box[3], 1], [box[1] - 1, -1]]) for (let y = from; y >= 0 && y < h && (!labels[y * w + x] || labels[y * w + x] === RED); y += by) labels[y * w + x] = 0;
+    const arrows = ways.map(([ux, uy]) => {
+      const hit = new Set();
+      for (let n = 0; n < dots.length; n += 7) for (const by of [1, -1]) {
+        const x0 = dots[n] % w, y0 = Math.floor(dots[n] / w);
+        for (let t = 1; ; t++) {
+          const x = Math.round(x0 + ux * by * t), y = Math.round(y0 + uy * by * t), i = y * w + x;
+          if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || (labels[i] && labels[i] !== RED)) break;
+          for (const k of [i, i - 1, i + 1, i - w, i + w]) if (labels[k] === RED) hit.add(k);
+        }
+      }
+      return hit;
+    }).sort((a, b) => b.size - a.size)[0];
+    for (const i of arrows) labels[i] = 0;
   }
   return blobs;
 }
 
 // Which unit the shape shows, in which turn, and where that unit's origin lands on the page.
-export function recogniseLifted(blob, page, camera, units) {
+// `frames`: the frames of the model, for pieces that go on studs that do not point up.
+export function recogniseLifted(blob, page, camera, units, frames) {
   const list = [], [l, t, r, b] = blob.box;
   units.forEach((unit, u) => {
-    for (let q = 0; q < 4; q++) {
-      const pieces = moved(unit, q, [0, 0, 0]), view = { ...camera, flat: 0 };
+    for (const frame of [undefined, ...frames.map((f) => f.at)]) for (let q = 0; q < 4; q++) {
+      const pieces = moved(unit, q, [0, 0, 0], frame && [0, 0, 0, ...frame.slice(3)]), view = { ...camera, flat: 0 };
       const reach = Math.ceil(Math.max(...pieces.flatMap((p) => shape(p.part).triangles.flatMap((s) => s.v.map((v) => Math.hypot(...place(p.at, v)))))) * camera.scale) + 4, size = 2 * reach;
       const { labels } = layer(pieces, { ...view, x: reach, y: reach }, size, size), dots = [], box = [size, size, 0, 0];
       labels.forEach((v, i) => { if (!v) return; const x = i % size, y = Math.floor(i / size); dots.push([x, y, v === DARK ? DARK : pieces[v - 1].label]); box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1); });
@@ -54,7 +68,7 @@ export function recogniseLifted(blob, page, camera, units) {
       for (let dx = cx - 4; dx <= cx + 4; dx++) for (let dy = cy - 4; dy <= cy + 4; dy++) {
         let on = 0, same = 0;
         for (const [x, y, v] of dots) { const a = blob.own[(y + dy) * page.w + x + dx]; if (a) { on++; if (a === v) same++; } }
-        list.push({ unit: u, q, x: dx + reach, y: dy + reach, score: (on + same) / 2 / (dots.length + blob.dots.length - on) });
+        list.push({ unit: u, q, frame, x: dx + reach, y: dy + reach, score: (on + same) / 2 / (dots.length + blob.dots.length - on) });
       }
     }
   });
@@ -63,20 +77,28 @@ export function recogniseLifted(blob, page, camera, units) {
 
 // Where the lifted unit joins the model: straight below or above where it is drawn, at the end of its arrows.
 export function seat(blob, seen, page, camera, model, unit) {
-  const { w, h } = page, red = (x, y) => [-2, -1, 0, 1, 2].some((d) => blob.before[y * w + x + d] === RED);
-  const land = (p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; };
-  const bodies = model.map((p) => body(p.part, p.at)), fresh = moved(unit, seen.q, [0, 0, 0]).map((p) => body(p.part, p.at));
-  return joinSpots(bodies, fresh).map((o) => {
-    const [x, y] = land(o.move), down = y > seen.y, points = [...o.covers, ...o.holds], level = o.level === 'on top' ? o.move[1] + Math.max(...fresh.map((f) => f.bottom)) : o.move[1];
+  const { w, h } = page, land = (p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; };
+  const world = (o, p) => (o.frame ? place(o.frame, p) : p), low = Math.max(...unit.map((p) => p.at[1] + shape(p.part).bottom));
+  return joinSpotsOn(model, moved(unit, seen.q, [0, 0, 0])).filter((o) => String(o.frame) === String(seen.frame)).map((o) => {
+    // Which way the studs point on the page, just here.
+    const [x, y] = land(world(o, o.move)), tip = land(world(o, o.move.map((v, k) => (k === 1 ? v - 20 : v)))), size = Math.hypot(tip[0] - x, tip[1] - y), u = [(tip[0] - x) / size, (tip[1] - y) / size], across = Math.abs(u[0]) > 0.7;
+    const red = (px, py) => [-2, -1, 0, 1, 2].some((d) => blob.before[(py + (across ? d : 0)) * w + px + (across ? 0 : d)] === RED);
+    const dx = x - seen.x, dy = y - seen.y, along = dx * u[0] + dy * u[1];
+    const points = [...o.covers, ...o.holds], level = o.level === 'on top' ? o.move[1] + low : o.move[1];
     // Follow the red line from the piece towards each stud. It should end there.
     const miss = points.map(({ at }) => {
-      const [X, Y] = land([at[0], level, at[1]]).map(Math.round);
-      let end = null;
-      for (let v = down ? blob.box[1] : blob.box[3] - 1, gap = 0; v >= 0 && v < h; v += down ? 1 : -1) {
-        if (red(X, v)) { end = v; gap = 0; } else if (end !== null && ++gap > 4 && !blob.own[v * w + X] && (down ? v > blob.box[3] : v < blob.box[1])) break;
+      const [X, Y] = land(world(o, [at[0], level, at[1]])), sign = Math.sign(along) || 1;
+      const from = ((blob.box[0] + blob.box[2]) / 2 - X) * u[0] + ((blob.box[1] + blob.box[3]) / 2 - Y) * u[1];
+      const reach = (Math.abs(u[0]) * (blob.box[2] - blob.box[0]) + Math.abs(u[1]) * (blob.box[3] - blob.box[1])) / 2;
+      let end = null, left = false;
+      for (let t = from, gap = 0; ; t += sign) {
+        const px = Math.round(X + u[0] * t), py = Math.round(Y + u[1] * t);
+        if (px < 3 || py < 3 || px >= w - 3 || py >= h - 3) break;
+        if (blob.own[py * w + px]) { end = null; left = true; continue; }
+        if (red(px, py)) { end = t; gap = 0; } else if (left && end !== null && ++gap > 4 && Math.abs(t - from) > reach) break;
       }
-      return end === null ? h : Math.abs(end - Y);
+      return end === null ? h : Math.abs(end);
     });
-    return { ...o, q: seen.q, aside: Math.abs(x - seen.x) / camera.scale, miss: miss.reduce((a, b) => a + b, 0) / miss.length / camera.scale };
-  }).filter((o) => o.aside < 4 && (o.level === 'on top') === (land(o.move)[1] > seen.y)).sort((a, b) => a.miss - b.miss);
+    return { ...o, q: seen.q, along, aside: Math.abs(dx * u[1] - dy * u[0]) / camera.scale, miss: miss.reduce((a, b) => a + b, 0) / miss.length / camera.scale };
+  }).filter((o) => o.aside < 4 && (o.level === 'on top') === (o.along < 0)).sort((a, b) => a.miss - b.miss);
 }

@@ -17,7 +17,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { shape, place, combine, turned, draw, fit, project, middle, work, DARK } from './ldraw-shape.js';
 import { printed, label, edgeColour, shrink, lay, RED, UNSURE } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
-import { body, joinSpots, near } from './joints.js';
+import { body, joinSpots, framesOf, useHalves } from './joints.js';
 import { buildAssembly } from './assembly.js';
 import { placeUnits, moved, landing } from './place-units.js';
 import { hingeOf, isTop, swing } from './hinges.js';
@@ -194,7 +194,7 @@ if (check) {
   built.forEach((p, i) => { if (flags.includes('--all') || i >= built.length - pieces.length) turnsOf(camera, built, i); });
   process.exit(0);
 }
-const blobs = step > 1 ? takeLifted(whole, 60 * SCALE * SCALE) : []; // new pieces drawn apart from the model
+const blobs = step > 1 ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])]) : []; // new pieces drawn apart from the model
 // About two pixels per point, however large the model gets.
 const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = whole.labels.includes(RED);
 if (step > 1 && !line) throw new Error('No red line around a new piece in this picture');
@@ -288,6 +288,13 @@ let tries = 0;
 function followLine(camera) {
   let { list, tried } = placeUnits({ target: large, camera, built, units, line: Math.round(1.4 * SCALE * large.f) });
   tries = tried;
+  if (!list.length || list[0].score < GOOD || list[0].follows < 0.75) {
+    // Perhaps a piece stands between two studs, on a jumper.
+    useHalves(true);
+    const again = placeUnits({ target: large, camera, built, units, line: Math.round(1.4 * SCALE * large.f) });
+    tries += again.tried;
+    if (again.list.length && again.list[0].score > (list[0]?.score ?? 0) + 0.05) { list = again.list; console.log('Half a stud over, on a jumper, fits better'); } else useHalves(false);
+  }
   // The booklet's camera looks at the middle of the model with the new pieces. When they move that, look again from there.
   const aim = list.length ? middle(list[0].model) : camera.aim;
   if (Math.hypot(...aim.map((v, k) => v - camera.aim[k])) > 15) {
@@ -392,10 +399,14 @@ if (!view || view.score < GOOD - (line ? 0.1 : 0)) { if (view) console.log(`Quic
 console.log(`Already built, alone: ${angles(view)}`);
 if (line) view.camera = settled(view.camera, built);
 const lifted = blobs.map((blob) => {
-  const list = recogniseLifted(blob, whole, toWhole(view.camera), units), best = list[0], unit = units[best.unit];
-  const other = list.find((o) => o.q !== best.q || units[o.unit][0].element !== unit[0].element);
+  const list = recogniseLifted(blob, whole, toWhole(view.camera), units, framesOf(built)).filter((o, i, all) => all.findIndex((p) => p.unit === o.unit && p.q === o.q && p.frame === o.frame) === i), best = list[0], unit = units[best?.unit]; // the best spot of each turn
+  const alike = (q) => unit.length === 1 && !turnsOnTheSpot(unit[0]).some((t) => t.q === (q - best.q + 4) % 4);
+  // A half turn of a symmetric piece gives the same drawing, which is no other answer.
+  const other = list.find((o) => units[o.unit][0].element !== unit[0].element || o.frame !== best.frame || (o.q !== best.q && !(alike(o.q) && best.score - o.score < 0.01))) ?? { score: 0 };
+  if (!best) throw new Error('A lifted piece looks like none of the new pieces');
   console.log(`Lifted off the model: ${unit.map((p) => p.element).join('+')}, turn ${best.q}, agreement ${best.score.toFixed(3)}, next ${other.score.toFixed(3)}`);
-  if (best.score < GOOD || best.score - other.score < CLEAR) throw new Error('Cannot tell which piece is lifted off the model');
+  // A small shape seldom agrees well, so a clear lead counts too. Its arrows must fit as well.
+  if (best.score < 0.5 || best.score - other.score < (best.score < GOOD ? 0.08 : CLEAR)) throw new Error('Cannot tell which piece is lifted off the model');
   units.splice(best.unit, 1);
   return { blob, seen: best, unit };
 });
@@ -412,7 +423,7 @@ console.log(`New: ${units.length} to place, ${tried} spots compared with the pag
 const name = (u) => (units[u].length > 1 ? 'assembly' : `${units[u][0].element} (${units[u][0].part})`);
 options.slice(0, 3).forEach((o, i) => {
   console.log(`  ${i + 1}. ${angles(o)}${o.follows == null ? '' : ` (colors ${o.colours.toFixed(3)}, red line ${o.follows.toFixed(3)}, rank ${o.rank.toFixed(3)})`}`);
-  for (const p of o.placed) console.log(`     ${name(p.unit)}: turn ${p.q} ${p.level} at ${p.move.join(',')}${p.frame ? ' of the tilted piece' : ''}, over ${p.covers.length} studs, under ${p.holds.length}`);
+  for (const p of o.placed) console.log(`     ${name(p.unit)}: turn ${p.q} ${p.level} at ${p.move.join(',')}${p.frame ? ' in a frame of its own' : ''}, over ${p.covers.length} studs, under ${p.holds.length}`);
 });
 const placed = { drawings: work.drawings, time: performance.now() };
 best = { ...best, camera: settled(best.camera, best.model) };
@@ -445,7 +456,7 @@ for (const { blob, seen, unit } of lifted) {
   list.slice(0, 3).forEach((o) => console.log(`  ${unit[0].element} (${unit[0].part}): turn ${o.q} ${o.level} at ${o.move.join(',')}, over ${o.covers.length} studs, under ${o.holds.length}: arrows end ${o.miss.toFixed(1)} units off, ${o.aside.toFixed(1)} aside`));
   if (!first || first.miss > 8 || second && second.miss - first.miss < 4) throw new Error('Cannot tell where the arrows of the lifted piece point');
   best.placed.push({ ...first, unit });
-  best.model = [...best.model, ...moved(unit, first.q, first.move)];
+  best.model = [...best.model, ...moved(unit, first.q, first.move, first.frame)];
 }
 const finished = performance.now();
 // Answers that look the same from this side cannot be told apart by how much of the page they get right.

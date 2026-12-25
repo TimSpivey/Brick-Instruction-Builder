@@ -32,13 +32,14 @@ export function turned(quarters, move = [0, 0, 0]) {
 
 export function shape(part) {
   if (shapes.has(part)) return shapes.get(part);
-  const triangles = [], studs = [], lines = [];
+  const triangles = [], studs = [], lines = [], allStuds = []; // studs point up, allStuds any way
   const walk = (name, m, inStud) => {
     for (const line of read(name)) {
       const t = line.trim().split(/\s+/);
       if (t[0] === '1') {
         const child = t.slice(14).join(' ').replaceAll('\\', '/').toLowerCase(), next = combine(m, t.slice(2, 14).map(Number));
         const stud = /^stud(2|p\d+|a|2a|6a?|9|10|13|15|17a?|26|el)?\.dat$/.test(child);
+        if (stud && !inStud) allStuds.push({ at: next.slice(0, 3), down: [next[4], next[7], next[10]], hollow: /^stud(2a?|6a?|9|10|15|17a?)\.dat$/.test(child) });
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points
       } else if (t[0] === '2' || t[0] === '5') {
@@ -58,7 +59,7 @@ export function shape(part) {
   walk(part.toLowerCase() + '.dat', [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], false);
   let bottom = -Infinity;
   for (const t of triangles) for (const v of t.v) bottom = Math.max(bottom, v[1]);
-  const result = { triangles, studs, bottom, lines };
+  const result = { triangles, studs, bottom, lines, allStuds };
   shapes.set(part, result);
   return result;
 }

@@ -27,48 +27,88 @@ function cells(part) {
       low = Math.max(low, below[under]);
     }
     const stud = studs.find((s) => near(s, [x, 0, z]));
+    // A stud that reaches in from beside, as on a jumper, is not the top of this square.
+    const beside = studs.find((s) => Math.hypot(s[0] - x, s[2] - z) < 19 && Math.abs(high - s[1] + 4) < 1);
+    if (beside) high = beside[1];
     if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? bottom : Math.round(low), z, stud ? stud[1] : Math.round(high)]);
   }
   for (const s of studs) if (!list.some((c) => near(c, s))) list.push([s[0], bottom, s[2], s[1]]);
   known.set(part, list);
   return list;
 }
+// Jumpers: a hollow stud also takes the pin or tube between the squares of the piece above. Rare, so only tried when asked for.
+let halves = false;
+export const useHalves = (on) => { halves = on; };
+const between = new Map();
+function pins(part) {
+  if (!between.has(part)) {
+    const list = cells(part), has = (x, y, z) => list.some((c) => Math.abs(c[1] - y) < 1 && near(c, [x, 0, z])), out = [];
+    for (const [x, y, z] of list) {
+      const right = has(x + 20, y, z), down = has(x, y, z + 20);
+      if (right && down && has(x + 20, y, z + 20)) out.push([x + 10, y, z + 10]);
+      if (right && !has(x, y, z - 20) && !down && !has(x + 20, y, z - 20) && !has(x + 20, y, z + 20)) out.push([x + 10, y, z]);
+      if (down && !has(x - 20, y, z) && !right && !has(x - 20, y, z + 20) && !has(x + 20, y, z + 20)) out.push([x, y, z + 10]);
+    }
+    between.set(part, out);
+  }
+  return between.get(part);
+}
 export function body(part, at) {
   const { studs, bottom } = shape(part);
   // Tilted pieces, as on a hinge, neither join nor get in the way here.
   if (at[7] < 0.999) return { studs: [], cells: [], top: at[1], bottom: at[1] };
-  return { studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3]]), top: at[1], bottom: at[1] + bottom };
+  const half = halves && { hollow: shape(part).allStuds.filter((s) => s.hollow && s.down[1] > 0.99).map((s) => place(at, s.at)), pins: pins(part).map((c) => place(at, c)) };
+  return { ...half, studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3]]), top: at[1], bottom: at[1] + bottom };
 }
-// The same for a model with tilted pieces: whatever goes on a tilted piece is placed in that piece's own frame,
-// where it stands upright again, and so tilts along with it.
-export function joinSpotsOn(model, unit) {
-  const fresh = unit.map((p) => body(p.part, p.at)), list = joinSpots(model.map((p) => body(p.part, p.at)), fresh), done = [];
-  for (const { at: frame } of model.filter((p) => p.at[7] < 0.999)) {
-    const back = inverse(frame), own = model.map((p) => combine(back, p.at)), square = (at) => at[7] > 0.999;
-    if (done.some((d) => square(combine(back, d)))) continue;
-    done.push(frame);
-    const straight = (at) => at.map((v, k) => (k < 3 ? v : Math.round(v)));
-    list.push(...joinSpots(own.map((at, i) => (square(at) ? body(model[i].part, straight(at)) : { studs: [], cells: [], top: at[1], bottom: at[1] })), fresh).map((o) => ({ ...o, frame })));
+// Studs can point sideways, or any way on a tilted piece. Each such direction gets a frame of its own in which it is up,
+// so whatever goes on those studs is placed there as usual. Frames come in the order of the pieces that need them.
+const spin = (m, [x, y, z]) => [m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z, m[9] * x + m[10] * y + m[11] * z];
+const known2 = new WeakMap(), square = (at) => at[7] > 0.999;
+export function framesOf(model) {
+  if (known2.has(model)) return known2.get(model);
+  const frames = [];
+  for (const { part, at } of model) for (const s of shape(part).allStuds) {
+    const down = spin(at, s.down);
+    if (down[1] > 0.999 || frames.some((f) => down[0] * f.at[4] + down[1] * f.at[7] + down[2] * f.at[10] > 0.999)) continue;
+    const side = [[1, 0, 0], [0, 0, 1], [0, 1, 0]].map((v) => spin(at, v)).find((v) => Math.abs(v[0] * down[0] + v[1] * down[1] + v[2] * down[2]) < 0.01);
+    if (!side) continue;
+    const third = [side[1] * down[2] - side[2] * down[1], side[2] * down[0] - side[0] * down[2], side[0] * down[1] - side[1] * down[0]];
+    frames.push({ at: [...place(at, s.at), ...[0, 1, 2].flatMap((k) => [side[k], down[k], third[k]])] });
   }
-  return list;
+  for (const f of frames) {
+    const back = inverse(f.at);
+    f.bodies = model.map((p) => {
+      const at = combine(back, p.at), straight = at.map((v, k) => (k < 3 ? v : Math.round(v)));
+      const studs = shape(p.part).allStuds.filter((s) => spin(at, s.down)[1] > 0.999).map((s) => place(at, s.at));
+      return square(at) ? { ...body(p.part, straight), studs } : { studs, cells: [], top: at[1], bottom: at[1] };
+    });
+  }
+  known2.set(model, frames);
+  return frames;
+}
+export function joinSpotsOn(model, unit) {
+  const fresh = unit.map((p) => body(p.part, p.at));
+  return [...joinSpots(model.map((p) => body(p.part, p.at)), fresh),
+    ...framesOf(model).flatMap((f) => joinSpots(f.bodies, fresh, 100).map((o) => ({ ...o, frame: f.at })))];
 }
 // Every move that joins the new bodies to the built ones without two pieces filling the same space.
-export function joinSpots(built, fresh) {
+// Moves are whole units, or as fine as `per` says.
+export function joinSpots(built, fresh, per = 1) {
   const list = [], tried = new Set();
   const joined = (upper, lower, up, low) => lower.studs.filter((s) => upper.cells.some((c) => Math.abs(c[1] + up[1] - s[1] - low[1]) < 1
     && near([c[0] + up[0], 0, c[2] + up[2]], [s[0] + low[0], 0, s[2] + low[2]]))).map((s) => [s[0] + low[0], s[2] + low[2]]);
+  const pinned = (upper, lower, up, low) => (upper.pins && lower.hollow ? joined({ cells: upper.pins }, { studs: lower.hollow }, up, low) : []);
   const still = [0, 0, 0];
-  for (const p of built) for (const f of fresh) for (const level of ['on top', 'underneath']) {
-    const [fixed, moving] = level === 'on top' ? [p.studs, f.cells] : [p.cells, f.studs];
+  for (const p of built) for (const f of fresh) for (const [level, fixed, moving] of [['on top', p.studs, f.cells], ['underneath', p.cells, f.studs], ...(halves ? [['on top', p.hollow ?? [], f.pins ?? []], ['underneath', p.pins ?? [], f.hollow ?? []]] : [])]) {
     for (const s of fixed) for (const t of moving) {
-      const move = s.slice(0, 3).map((v, k) => v - t[k]).map((v) => Math.round(v) || 0);
+      const move = s.slice(0, 3).map((v, k) => v - t[k]).map((v) => Math.round(v * per) / per || 0);
       if (tried.has(move.join())) continue;
       tried.add(move.join());
       const clash = fresh.some((n) => built.some((o) => n.cells.some((c) => o.cells.some((d) => c[3] + move[1] < d[1] - 1 && c[1] + move[1] > d[3] + 1
         && Math.abs(c[0] + move[0] - d[0]) < 19 && Math.abs(c[2] + move[2] - d[2]) < 19))));
       if (clash) continue;
-      const covers = built.flatMap((o, i) => fresh.flatMap((n) => joined(n, o, move, still)).map((at) => ({ piece: i + 1, at })));
-      const holds = built.flatMap((o, i) => fresh.flatMap((n) => joined(o, n, still, move)).map((at) => ({ piece: i + 1, at })));
+      const covers = built.flatMap((o, i) => fresh.flatMap((n) => [...joined(n, o, move, still), ...pinned(n, o, move, still)]).map((at) => ({ piece: i + 1, at })));
+      const holds = built.flatMap((o, i) => fresh.flatMap((n) => [...joined(o, n, still, move), ...pinned(o, n, still, move)]).map((at) => ({ piece: i + 1, at })));
       list.push({ level, move, y: move[1], covers, holds });
     }
   }
