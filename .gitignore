@@ -8,6 +8,9 @@
 /ldraw-unpacking/
 /data/rebrickable/
 
+# Written by the export; the models hold the same
+/exports/
+
 node_modules/
 *.tmp
 *.log

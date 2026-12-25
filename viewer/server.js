@@ -8,6 +8,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { exportLdraw } from './export-ldraw.js';
 import { compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -347,6 +348,14 @@ async function handle(req, res) {
   if (pathname === '/api/checks') {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';
     return sendJson(res, /^\w+$/.test(set) && /^[\w-]+\.pdf$/i.test(booklet) ? await readChecks(set, booklet) : {});
+  }
+  if (pathname === '/api/export') { // one LDraw file: every step, or the model as it stands at "step"
+    const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = url.searchParams.get('step');
+    if (!/^\w+$/.test(set) || !/^[\w-]+\.pdf$/i.test(booklet) || !/^[1-9]\d*$/.test(step ?? '1')) throw bad('Unknown step');
+    const { text, last } = await exportLdraw(set, booklet, step === null ? null : Number(step));
+    const name = `${set}-${booklet.replace(/\.pdf$/i, '')}-${step === null ? `all-steps-to-${last}` : `step-${last}`}.mpd`;
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    return send(res, 200, 'text/plain; charset=utf-8', text);
   }
   if (pathname === '/api/piece') {
     const part = url.searchParams.get('part'), colour = Number(url.searchParams.get('colour'));

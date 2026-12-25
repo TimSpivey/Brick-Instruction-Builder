@@ -35,6 +35,7 @@ Run these inside `viewer\`:
 - `node scan.js <set>` finds the steps and pieces in the booklets. It never touches the corrections made by hand.
 - `node identify.js <set>` links each LEGO ID to an LDraw part.
 - `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving.
+- `node export-ldraw.js <set> <booklet.pdf> [step]` writes the LDraw file described under Export to `exports\<set>\`.
 - `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
 
 ## Checking a step
@@ -42,6 +43,15 @@ Run these inside `viewer\`:
 Open a step in the viewer and press **Checked** if every piece is placed correctly, or **Wrong piece** and then click the piece that is off. **Step list** shows which steps are worth checking: those with small pieces, three or more pieces at once, or a turned model.
 
 The file keeps the placements themselves, so rewriting or reordering a model does not matter. If a piece of a checked step moves, the step asks to be looked at again.
+
+## Export
+
+Open a step in the viewer. Both buttons save an LDraw file (`.mpd`) to your downloads, for BrickLink Studio and other LDraw programs.
+
+- **Export All Steps** has every step placed so far, each ended by a `0 STEP` line, so it opens as building steps. Small assemblies are submodels with their own steps.
+- **Export This Step** has the model as shown, without the `0 STEP` lines of the steps before it.
+
+Every export is read back and compared with the step's model before it is saved.
 
 ## How a piece is placed
 

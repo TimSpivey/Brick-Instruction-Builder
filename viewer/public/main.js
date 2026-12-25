@@ -190,7 +190,7 @@ async function showModel() {
   $('model-title').textContent = `Step ${state.step}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
-  $('view-reset').hidden = !file;
+  $('view-reset').hidden = $('export-step').hidden = !file;
   if (!again) { $('compare-tools').hidden = true; $('print-mix').value = 0; }
   if (!file) {
     modelView.clear();
@@ -206,6 +206,25 @@ async function showModel() {
     if (m.length) $('model-message').textContent = `${m.length} part file${m.length > 1 ? 's' : ''} not found: ${m.slice(0, 8).join(', ')}${m.length > 8 ? '…' : ''}`;
   } catch (e) { console.error(e); if (shown === key) $('model-message').textContent = `The model could not be loaded: ${e.message}`; }
 }
+
+// ---- Export for BrickLink Studio and other LDraw programs ----
+async function exportSteps(step) {
+  const button = $(step ? 'export-step' : 'export-all');
+  button.disabled = true;
+  $('model-message').textContent = '';
+  try {
+    const response = await fetch(`/api/export?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}${step ? `&step=${step}` : ''}`);
+    if (!response.ok) throw new Error(await response.text());
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = response.headers.get('Content-Disposition').match(/filename="(.+)"/)[1];
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  } catch (e) { $('model-message').textContent = `The export did not work: ${e.message}`; }
+  button.disabled = false;
+}
+$('export-step').onclick = () => exportSteps(state.step);
+$('export-all').onclick = () => exportSteps(null);
 
 // ---- Comparing the model with the printed step ----
 let printRect = null; // the part of the page that lies over the model, in points
