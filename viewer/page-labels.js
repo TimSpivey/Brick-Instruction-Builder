@@ -21,6 +21,8 @@ export function label(image, back, palette, keep, line = false, all = false) {
     if (keep && !keep(i % w, Math.floor(i / w))) continue;
     if (line && Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 249) { out[i] = UNSURE; continue; }
     if (near(i * 4, back) < 24) continue;
+    // The yellow ring around a close-up, drawn over the model.
+    if (line && d[i * 4] > 230 && d[i * 4 + 1] > 180 && d[i * 4 + 2] < 60 && palette.every((c) => near(i * 4, c) > 40)) { out[i] = UNSURE; continue; }
     if (Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) < 55) { out[i] = DARK; continue; }
     if (line && d[i * 4] > 140 && d[i * 4 + 1] < 70 && d[i * 4 + 2] < 80) { out[i] = RED; continue; }
     out[i] = palette.map((c, k) => [near(i * 4, c), k + 1]).sort((a, b) => a[0] - b[0])[0][1];

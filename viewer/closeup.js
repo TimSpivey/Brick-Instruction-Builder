@@ -11,10 +11,10 @@ const corners = (part, at) => [...new Set(shape(part).triangles.flatMap((t) => t
 
 // Quarter turns that keep a piece on the same squares, leaving out those that make no difference to its shape.
 export function turnsOnTheSpot({ part, at }) {
-  const { cells } = body(part, at), mid = (k) => (Math.min(...cells.map((c) => c[k])) + Math.max(...cells.map((c) => c[k]))) / 2, x = mid(0), z = mid(2);
+  const own = turned(0), { cells } = body(part, own), mid = (k) => (Math.min(...cells.map((c) => c[k])) + Math.max(...cells.map((c) => c[k]))) / 2, x = mid(0), z = mid(2);
   const list = [{ q: 0, at }], seen = new Set([corners(part, at)]);
   for (let q = 1; q < 4; q++) {
-    const spun = combine(combine([x, 0, z, 1, 0, 0, 0, 1, 0, 0, 0, 1], turned(q)), combine([-x, 0, -z, 1, 0, 0, 0, 1, 0, 0, 0, 1], at)), b = body(part, spun);
+    const about = combine(combine([x, 0, z, 1, 0, 0, 0, 1, 0, 0, 0, 1], turned(q)), [-x, 0, -z, 1, 0, 0, 0, 1, 0, 0, 0, 1]), b = body(part, about), spun = combine(at, about); // about the piece's own upright, so it may stand tilted
     if (spots(b.cells) !== spots(cells)) continue;
     const key = corners(part, spun);
     if (!seen.has(key)) { seen.add(key); list.push({ q, at: spun }); }

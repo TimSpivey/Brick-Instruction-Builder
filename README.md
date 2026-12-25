@@ -2,7 +2,7 @@
 
 Builds LDraw models from LEGO instruction booklets, one step at a time, and shows each model next to the printed step so it can be checked.
 
-The first set is **76467**. Steps 1 to 32 of booklet 6619357 are placed.
+The first set is **76467**. Steps 1 to 40 of booklet 6619357 are placed.
 
 LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse this project.
 
@@ -57,7 +57,9 @@ A small assembly shown in its own box is built first, following the arrows in th
 
 An answer that does not match well enough, or has a rival that fits about as well, is not written. `--accept` writes it anyway, and `--check` repeats the close look for a step that is already placed.
 
-Pieces must stand studs up and join by studs. Clips, bars and hinges come next: `earlier-attempt\src\brick_instruction_builder\catalog\connectivity.py` finds those on LDraw parts and is the piece of the earlier attempt most worth reusing.
+A hinge is attached by its base, and its other half is then swung to the angle that fits the step picture best. Whatever is put on that half later tilts with it.
+
+Other pieces must stand studs up and join by studs. Clips and bars come next: `earlier-attempt\src\brick_instruction_builder\catalog\connectivity.py` finds those on LDraw parts and is the piece of the earlier attempt most worth reusing.
 
 ## Credits
 

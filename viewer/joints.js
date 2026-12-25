@@ -1,5 +1,5 @@
 // Where pieces can join: studs of one piece in the underside of another. Only upright pieces, no drawing needed.
-import { shape, place, draw } from './ldraw-shape.js';
+import { shape, place, draw, combine, inverse } from './ldraw-shape.js';
 
 export const near = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 1;
 const known = new Map();
@@ -28,7 +28,22 @@ function cells(part) {
 }
 export function body(part, at) {
   const { studs, bottom } = shape(part);
+  // Tilted pieces, as on a hinge, neither join nor get in the way here.
+  if (at[7] < 0.999) return { studs: [], cells: [], top: at[1], bottom: at[1] };
   return { studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => place(at, c)), top: at[1], bottom: at[1] + bottom };
+}
+// The same for a model with tilted pieces: whatever goes on a tilted piece is placed in that piece's own frame,
+// where it stands upright again, and so tilts along with it.
+export function joinSpotsOn(model, unit) {
+  const fresh = unit.map((p) => body(p.part, p.at)), list = joinSpots(model.map((p) => body(p.part, p.at)), fresh), done = [];
+  for (const { at: frame } of model.filter((p) => p.at[7] < 0.999)) {
+    const back = inverse(frame), own = model.map((p) => combine(back, p.at)), square = (at) => at[7] > 0.999;
+    if (done.some((d) => square(combine(back, d)))) continue;
+    done.push(frame);
+    const straight = (at) => at.map((v, k) => (k < 3 ? v : Math.round(v)));
+    list.push(...joinSpots(own.map((at, i) => (square(at) ? body(model[i].part, straight(at)) : { studs: [], cells: [], top: at[1], bottom: at[1] })), fresh).map((o) => ({ ...o, frame })));
+  }
+  return list;
 }
 // Every move that joins the new bodies to the built ones without two pieces filling the same space.
 export function joinSpots(built, fresh) {

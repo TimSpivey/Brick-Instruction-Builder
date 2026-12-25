@@ -22,6 +22,8 @@ export function combine(a, b) {
   const columns = [0, 1, 2].map((c) => [0, 1, 2].map((r) => a[3 + r * 3] * b[3 + c] + a[4 + r * 3] * b[6 + c] + a[5 + r * 3] * b[9 + c]));
   return [...place(a, b.slice(0, 3)), ...[0, 1, 2].flatMap((r) => columns.map((c) => c[r]))];
 }
+// Undoes a placement (turns and moves only).
+export const inverse = (m) => { const r = [m[3], m[6], m[9], m[4], m[7], m[10], m[5], m[8], m[11]]; return [...place([0, 0, 0, ...r], m.slice(0, 3)).map((v) => -v), ...r]; };
 // Quarter turns about the stud direction, then a move.
 export function turned(quarters, move = [0, 0, 0]) {
   const c = [1, 0, -1, 0][quarters & 3], s = [0, 1, 0, -1][quarters & 3];
@@ -36,7 +38,7 @@ export function shape(part) {
       const t = line.trim().split(/\s+/);
       if (t[0] === '1') {
         const child = t.slice(14).join(' ').replaceAll('\\', '/').toLowerCase(), next = combine(m, t.slice(2, 14).map(Number));
-        const stud = /^stud(2|p\d+|a|2a)?\.dat$/.test(child);
+        const stud = /^stud(2|p\d+|a|2a|6a?|9|10|13|15|17a?|26|el)?\.dat$/.test(child);
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || stud);
       } else if (t[0] === '2' || t[0] === '5') {

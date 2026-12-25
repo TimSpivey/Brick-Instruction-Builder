@@ -19,7 +19,8 @@ import { printed, label, edgeColour, shrink, lay, RED, UNSURE } from './page-lab
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, near } from './joints.js';
 import { buildAssembly } from './assembly.js';
-import { placeUnits, moved } from './place-units.js';
+import { placeUnits, moved, landing } from './place-units.js';
+import { hingeOf, isTop, swing } from './hinges.js';
 import { takeLifted, recogniseLifted, seat } from './lifted.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 
@@ -296,6 +297,26 @@ function followLine(camera) {
   }
   return list.map((o) => ({ ...o, camera }));
 }
+// A hinge is tried in every position it can swing to: first roughly, then by single degrees.
+function followHinge(camera, u) {
+  const unit = units[u], area = Math.round(1.4 * SCALE * large.f), seen = [];
+  const look = (flip, degrees) => {
+    if (Math.abs(degrees) > 105 || seen.some((s) => s.flip === flip && s.degrees === degrees)) return;
+    const bent = units.map((v, i) => (i === u ? swing(unit, flip, degrees) : v)), { list, tried } = placeUnits({ target: large, camera, built, units: bent, line: area });
+    tries += tried;
+    if (list.length) seen.push({ flip, degrees, bent, best: { ...list[0], camera }, rank: list[0].rank });
+  };
+  for (const flip of [false, true]) for (let d = -90; d <= 90; d += 15) look(flip, d);
+  const order = () => seen.sort((a, b) => b.rank - a.rank);
+  for (const by of [5, 2, 1]) for (const s of order().slice(0, by === 5 ? 3 : 1)) for (const k of by === 5 ? [-2, -1, 1, 2] : [-1, 1, -2, 2]) look(s.flip, s.degrees + k * by);
+  const [first] = order(), at = (s) => s.best.placed.map((p) => [p.q, ...p.move].join()).join(';');
+  // Which way it faces and where it stands must be clear. A few degrees more or less are not another answer.
+  const other = seen.find((s) => Math.abs(s.degrees - first.degrees) > 12 || at(s) !== at(first) || s.flip !== first.flip);
+  console.log(`Hinge swung ${first.degrees} degrees${first.flip ? ', top the other way round' : ''}: rank ${first.rank.toFixed(3)}; next answer ${other.degrees} degrees${other.flip ? ', other way round' : ''}, ${other.rank.toFixed(3)}`);
+  console.log(`  around it: ${seen.filter((s) => s.flip === first.flip && Math.abs(s.degrees - first.degrees) < 9).sort((a, b) => a.degrees - b.degrees).map((s) => `${s.degrees}: ${s.rank.toFixed(3)}`).join(', ')}`);
+  units = first.bent;
+  return [first.best, { ...other.best, bent: other.bent }];
+}
 // The largest patch of marked pixels and its box. Hairlines are removed, then gaps as wide as a printed line closed.
 const grow = (m, w, by) => { for (let n = 0; n < by; n++) m = m.map((v, i) => (v || m[i - 1] || m[i + 1] || m[i - w] || m[i + w] ? 1 : 0)); return m; };
 const thin = (m, w, by) => { for (let n = 0; n < by; n++) m = m.map((v, i) => (v && m[i - 1] && m[i + 1] && m[i - w] && m[i + w] ? 1 : 0)); return m; };
@@ -379,7 +400,7 @@ const lifted = blobs.map((blob) => {
   return { blob, seen: best, unit };
 });
 const viewed = { drawings: work.drawings, time: performance.now() };
-let options = slow && !line ? [] : line ? followLine(view.camera) : quickPlace(view.camera);
+let options = slow && !line ? [] : line ? (units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
 if (!line && (!options.length || options[0].score < GOOD)) {
   if (!slow) { console.log(`Quick placing does not fit the page (${options[0]?.score.toFixed(3) ?? 'nothing joins'}), so looking from every side`); }
   slow = true; options = thoroughPlace(view.camera);
@@ -391,7 +412,7 @@ console.log(`New: ${units.length} to place, ${tried} spots compared with the pag
 const name = (u) => (units[u].length > 1 ? 'assembly' : `${units[u][0].element} (${units[u][0].part})`);
 options.slice(0, 3).forEach((o, i) => {
   console.log(`  ${i + 1}. ${angles(o)}${o.follows == null ? '' : ` (colors ${o.colours.toFixed(3)}, red line ${o.follows.toFixed(3)}, rank ${o.rank.toFixed(3)})`}`);
-  for (const p of o.placed) console.log(`     ${name(p.unit)}: turn ${p.q} ${p.level} at ${p.move.join(',')}, over ${p.covers.length} studs, under ${p.holds.length}`);
+  for (const p of o.placed) console.log(`     ${name(p.unit)}: turn ${p.q} ${p.level} at ${p.move.join(',')}${p.frame ? ' of the tilted piece' : ''}, over ${p.covers.length} studs, under ${p.holds.length}`);
 });
 const placed = { drawings: work.drawings, time: performance.now() };
 best = { ...best, camera: settled(best.camera, best.model) };
@@ -403,7 +424,9 @@ if (line) {
   let index = built.length;
   for (const o of best.placed) {
     o.unit = o.unit.map((p) => {
-      const i = index++, [first, second] = turnsOf(camera, best.model, i);
+      const i = index++;
+      if (isTop(p.part)) return p; // held by its hinge
+      const [first, second] = turnsOf(camera, best.model, i);
       if (!first.q || first.score - second.score < 0.01) return p;
       best.model[i] = { ...best.model[i], at: first.at };
       return { ...p, at: turnsOnTheSpot(p).find((t) => t.q === first.q).at };
@@ -459,16 +482,16 @@ if (!dry) {
   // An assembly is a model of its own, and takes one line in the step. "0 STEP" after each piece keeps the order they were placed in.
   let assemblies = 0;
   const added = best.placed.flatMap((o) => {
-    const unit = o.unit, at = turned(o.q, o.move);
-    if (unit.length === 1) return moved(unit, o.q, o.move);
+    const unit = o.unit, at = landing(o.q, o.move, o.frame);
+    if (unit.length === 1) return moved(unit, o.q, o.move, o.frame);
     const from = { name: `step-${String(step).padStart(3, '0')}-assembly${assemblies++ ? `-${assemblies}` : ''}.ldr`, at };
-    return moved(unit, o.q, o.move).map((p, i) => ({ ...p, assembly: { ...from, own: unit[i].at } }));
+    return moved(unit, o.q, o.move, o.frame).map((p, i) => ({ ...p, assembly: { ...from, own: unit[i].at } }));
   });
   const all = [...built, ...added];
   const inner = Map.groupBy(all.filter((p) => p.assembly), (p) => p.assembly.name), used = new Set(), rows = [];
   for (const p of all) {
     if (!p.assembly) rows.push(row(p, p.at), '0 STEP');
-    else if (!used.has(p.assembly.name)) { used.add(p.assembly.name); rows.push(`1 16 ${p.assembly.at.join(' ')} ${p.assembly.name}`, '0 STEP'); }
+    else if (!used.has(p.assembly.name)) { used.add(p.assembly.name); rows.push(`1 16 ${p.assembly.at.map((v) => Math.round(v * 1e4) / 1e4 || 0).join(' ')} ${p.assembly.name}`, '0 STEP'); }
   }
   fs.writeFileSync(file, [...(inner.size ? [`0 FILE ${path.basename(file)}`] : []), `0 Step ${step} of ${booklet}`, `0 Name: ${path.basename(file)}`,
     `0 // Placed by place-step.js: agreement ${best.score.toFixed(3)}, ${rival ? `next best ${rival.score.toFixed(3)}` : 'the only spot that fits'}`,

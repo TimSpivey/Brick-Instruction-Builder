@@ -4,6 +4,7 @@
 import { shape, place, combine, turned, draw, project, DARK } from './ldraw-shape.js';
 import { lay, RED, UNSURE } from './page-labels.js';
 import { body, joinSpots } from './joints.js';
+import { hingeOf, swung } from './hinges.js';
 
 const skip = (v) => v === RED || v === UNSURE;
 // The box around a shape, leaving out thin bits such as the pale edge an arrow leaves behind.
@@ -53,7 +54,7 @@ function shapes({ w, h, labels }, wanted, least) {
 // An arrow's head holds most of its ink, so it points to the end nearest its middle of mass, even with the tip hidden.
 function arrow({ dots, box }, w) {
   const down = dots.reduce((sum, i) => sum + Math.floor(i / w) + 0.5, 0) / dots.length > (box[1] + box[3]) / 2;
-  return { x: (box[0] + box[2]) / 2, tip: down ? box[3] : box[1], down };
+  return { x: (box[0] + box[2]) / 2, tip: down ? box[3] : box[1], down, box, size: dots.length };
 }
 // Which piece, turned how, a separate shape shows.
 function recognise(picture, blob, pieces, camera) {
@@ -97,9 +98,22 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
       const blobs = shapes(picture, (v) => v && !skip(v), least).sort((a, b) => b.dots.length - a.dots.length), wanted = arrows.length ? 2 : 1;
       // Text such as "2x" is mostly black.
       while (blobs.length > wanted && blobs.at(-1).dots.filter((i) => picture.labels[i] === DARK).length > 0.5 * blobs.at(-1).dots.length) blobs.pop();
+      // The halves of a hinge fit together in one way only. How far it is swung shows in the step's own picture.
+      const hinge = !built.length && arrows.length ? hingeOf(left) : null;
+      if (hinge) {
+        const found = views.flatMap((v) => blobs.map((b) => recognise(picture, b, [hinge.base], v)[0])).sort((a, b) => b.score - a.score)[0];
+        log(`Box ${n + 1}: a hinge, ${name(hinge.top)} in ${name(hinge.base)}, base agreement ${found.score.toFixed(3)}`);
+        if (found.score < 0.4) throw new Error(`Box picture ${n + 1}: the base of the hinge is not there`);
+        use(hinge.base, turned(0));
+        use(hinge.top, swung(turned(0), hinge.axis, false, 0));
+        return;
+      }
       if (blobs.length !== wanted) throw new Error(`Box picture ${n + 1} shows ${blobs.length} separate shapes, which this cannot read yet`);
       if (!camera) camera = views.map((v) => ({ v, score: recognise(picture, blobs[0], left, v)[0].score })).sort((a, b) => b.score - a.score)[0].v;
       blobs.sort((a, b) => a.box[1] - b.box[1]);
+      // An arrow partly hidden by a piece can seem to point the other way, so the most visible one counts.
+      arrows.sort((a, b) => b.size - a.size);
+      for (const a of arrows) if (a.down !== arrows[0].down) { a.down = arrows[0].down; a.tip = a.down ? a.box[3] : a.box[1]; }
       const down = arrows[0]?.down, [goal, moving] = !arrows.length ? [blobs[0]] : down ? [blobs[1], blobs[0]] : [blobs[0], blobs[1]];
       let origin;
       if (built.length) origin = lay(picture, built, camera, colours(), new Set()).camera;
