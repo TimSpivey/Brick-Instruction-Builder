@@ -68,7 +68,11 @@ export function placeUnits({ target, camera, built, units, line }) {
   base.labels = base.labels.map((v) => (v && v !== DARK ? built[v - 1].label : v));
   let states = [{ ...base, known: new Float32Array(dots.length), red: 0, gain: 0, placed: [], model: built, left: units.map((_, i) => i), rank: 0 }];
   let tried = 0;
-  const studKey = (p) => { const b = body(p.part, p.at); return `${p.label}|${p.at[7] < 0.999 ? p.at.map((v) => v.toFixed(2)) : ''}|${b.top}|${b.bottom}|${b.studs.concat(b.cells).map((s) => s.map(Math.round).join()).sort().join(' ')}`; };
+  const studKey = (p) => {
+    if (p.at[7] > 0.999) { const b = body(p.part, p.at); return `${p.label}|${b.top}|${b.bottom}|${b.studs.concat(b.cells).map((s) => s.map(Math.round).join()).sort().join(' ')}`; }
+    const b = body(p.part, turned(0)); // tilted or on its side
+    return `${p.label}|${b.bottom}|${b.studs.concat(b.cells).map((s) => place(p.at, s).map((v) => Math.round(v * 2) || 0).join()).sort().join(' ')}`;
+  };
   for (let round = 0; round < units.length; round++) {
     const next = [];
     for (const state of states) {

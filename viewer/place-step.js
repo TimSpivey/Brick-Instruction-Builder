@@ -244,10 +244,20 @@ function quickView() {
     const [around, up, perUnit, flat] = before, scale = perUnit * SCALE * large.f;
     let best = lay(large, built, { around, up, scale, flat, aim }, colourOf, freshLabels);
     if (best.score >= SURE) return best;
+    // Colors say less about clear and black pieces. When the model's lines lie on the printed ones, the view is right all the same.
+    const onLines = (b) => { if (!line || b.score < 0.45) return false; const { off, share } = settle(whole, toWhole(b.camera), built); return share > 0.72 && off < 0.3 * SCALE; };
+    if (onLines(best)) return best;
     // Between steps the model is sometimes turned. So far always by a multiple of 22.5 degrees, so those come first.
     const straight = best.score, look = (by) => { const s = lay(large, built, { around: around + by, up, scale, flat, aim }, colourOf, freshLabels); if (s.score > best.score) best = s; };
     for (const by of [180, 90, 270]) look(by);
-    if (best.score < SURE) for (let by = 22.5; by < 360; by += 22.5) if (by % 90) look(by);
+    if (best.score < SURE && !(best.score > straight && onLines(best))) {
+      // The turns seen so far come first. The search ends as soon as one of them puts the lines on the lines.
+      for (const by of [67.5, 292.5, 22.5, 337.5, 45, 315, 112.5, 247.5, 135, 225, 157.5, 202.5]) {
+        const was = best;
+        look(by);
+        if (best !== was && best.score > straight + 0.05 && onLines(best)) break;
+      }
+    }
     if (best.score < GOOD) for (const by of [6, 3, 1.5]) for (const d of [-by, by]) look(best.camera.around - around + d);
     if (best.score > straight) console.log(`The model was turned: ${apart(best.camera.around, around)} degrees fits ${best.score.toFixed(3)}, not turned ${straight.toFixed(3)}`);
     best.camera.around = ((best.camera.around + 540) % 360) - 180;
@@ -417,6 +427,23 @@ if (!line && (!options.length || options[0].score < GOOD)) {
   slow = true; options = thoroughPlace(view.camera);
 }
 if (!options.length) throw new Error('Nothing can join here');
+// Answers that cover the same ground, such as two tiles side by side one way or the other, differ only in the lines between their faces.
+let byLines = null;
+if (line && options[1]?.rank > options[0].rank - 0.05) {
+  // Only the pieces that two answers do not share are looked at.
+  const fresh = (o) => o.model.map((p, i) => ({ key: `${p.element} ${p.at.map((v) => v.toFixed(1))}`, i })).slice(built.length);
+  const look = (o, other) => {
+    const shared = new Set(fresh(other).map((f) => f.key)), seen = fresh(o).filter((f) => !shared.has(f.key)).map(({ i }) => closeup(whole, toWhole(o.camera), o.model, i, true).find((t) => !t.q));
+    return seen.reduce((a, t) => a + t.score * t.area, 0) / Math.max(1, seen.reduce((a, t) => a + t.area, 0));
+  };
+  const near = options.filter((o) => o.rank > options[0].rank - 0.05), lead = (a, b) => look(a, b) - look(b, a);
+  let first = near[0];
+  for (const o of near.slice(1)) if (lead(o, first) > 0) first = o;
+  const leads = near.filter((o) => o !== first).map((o) => ({ o, by: lead(first, o) })).sort((a, b) => a.by - b.by);
+  byLines = leads[0].by;
+  console.log(`Close answers by their lines: ${first === options[0] ? 'the first' : 'another one'} wins by ${byLines.toFixed(3)}`);
+  if (byLines > 0.02) options = [first, leads[0].o, ...options.filter((o) => o !== first && o !== leads[0].o)];
+}
 let best = options[0];
 const tried = line ? tries : slow ? [0, 1, 2, 3].flatMap(spots).length : options.length;
 console.log(`New: ${units.length} to place, ${tried} spots compared with the page`);
@@ -464,7 +491,7 @@ const rival = options[1];
 let closeCall = false;
 if (rival) {
   const by = rival.rank === undefined ? options[0].score - rival.score : options[0].rank - rival.rank, duel = options[0].duel;
-  closeCall = by < CLEAR && !(duel?.differ > 100 && duel.mine - duel.theirs > 0.3);
+  closeCall = by < CLEAR && !(byLines > 0.02) && !(duel?.differ > 100 && duel.mine - duel.theirs > 0.3);
   console.log(`Next best is behind by ${by.toFixed(3)}${duel ? `; where they differ (${duel.differ} pixels), the best is right in ${(duel.mine * 100).toFixed()}% and the next in ${(duel.theirs * 100).toFixed()}%` : ''}${closeCall ? '  TOO CLOSE TO CALL' : ''}`);
 }
 console.log(`Cost: view ${viewed.drawings} drawings, ${Math.round(viewed.time - started)} ms; new piece ${placed.drawings - viewed.drawings} drawings, ${Math.round(placed.time - viewed.time)} ms; measuring the view ${work.drawings - placed.drawings} drawings, ${Math.round(finished - placed.time)} ms`);

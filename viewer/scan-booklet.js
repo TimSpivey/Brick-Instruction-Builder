@@ -26,6 +26,11 @@ for (let n = 1; n <= doc.numPages; n++) {
   const all = [...unique.values()];
   const out = { page: n, width, height, lines, big: all.filter((t) => t.size > 20), pieces: [], boxes: [], substeps: 0 };
 
+  // A picture can be cut into slices side by side, where the page lays another one over it.
+  for (let i = 0; i < images.length; i++) for (const o of images) {
+    const r = images[i];
+    if (o !== r && Math.abs(o[1] - r[1]) < 0.3 && Math.abs(o[3] - r[3]) < 0.3 && Math.abs(o[0] - r[2]) < 0.9 && r[2] - r[0] > 3) images[i] = [r[0], r[1], o[2], r[3]];
+  }
   // The picture that sits right above a "2x" label, starting at the same left edge.
   const above = (t) => images
     .filter((r) => r[2] - r[0] > 3 && r[3] - r[1] > 3 && Math.abs(r[0] - t.x) < 6 && r[3] <= t.y - t.size * 0.55 && r[3] > t.y - t.size - 12)
