@@ -11,7 +11,7 @@ export function createModelView(stage, onView) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#ffffff');
   scene.add(new THREE.HemisphereLight('#ffffff', '#b8bcc4', 2.2));
-  // No perspective, like the printed instructions, so sizes compare directly.
+  // Like the printed instructions: only a slight perspective, added in render().
   const camera = new THREE.OrthographicCamera();
   const sun = new THREE.DirectionalLight('#ffffff', 1.8);
   sun.position.set(-0.4, 1, 0.6);
@@ -24,20 +24,30 @@ export function createModelView(stage, onView) {
   renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
   let model = null, radius = 100, turn = 0;
-  let printed = null; // how the booklet draws this model: { page, around, up, scale, x, y }
+  let printed = null; // how the booklet draws this model: { page, around, up, scale, x, y, flat }
   const centre = new THREE.Vector3();
 
   const direction = (around, up) => {
     const a = THREE.MathUtils.degToRad(around), e = THREE.MathUtils.degToRad(up);
     return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
   };
+  // The booklet's camera looks at the middle of the model from 1 / flat away, so what is nearer is drawn a little larger (see project() in ldraw-shape.js).
+  const flatten = new THREE.Matrix4(), origin = new THREE.Vector3(), aim = new THREE.Vector3();
+  function perspective() {
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    const flat = printed?.flat ?? 0, { x, y, z } = origin.copy(aim).applyMatrix4(camera.matrixWorldInverse), w = 1 + flat * z;
+    flatten.set(1, 0, -x * flat, x * (w - 1), 0, 1, -y * flat, y * (w - 1), 0, 0, 1 - z * flat, z * (w - 1), 0, 0, -flat, w);
+    camera.projectionMatrix.multiply(flatten);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
   function render() {
+    perspective();
     renderer.render(scene, camera);
     if (!onView) return;
     const facing = model && printed && camera.position.clone().sub(controls.target).normalize().angleTo(direction(printed.around, printed.up)) < 0.002;
     if (!facing) return onView(null);
-    camera.updateMatrixWorld();
-    const origin = new THREE.Vector3().project(camera); // LDraw's origin is also the scene's
+    origin.set(0, 0, 0).project(camera); // LDraw's origin is also the scene's
     const pixels = stage.clientHeight * camera.zoom / (camera.top - camera.bottom) / printed.scale; // stage pixels per page point
     const left = (origin.x + 1) / 2 * stage.clientWidth, top = (1 - origin.y) / 2 * stage.clientHeight;
     onView({ pixels, at: (x, y) => [left + (x - printed.x) * pixels, top + (y - printed.y) * pixels] });
@@ -153,8 +163,8 @@ export function createModelView(stage, onView) {
       model = next;
       tints = [];
       findParts(answer.pieces ?? []);
-      const p = answer.text.match(/^0 !PRINTED((?: -?[\d.]+){6})\s*$/m)?.[1].trim().split(' ').map(Number);
-      printed = p ? { page: p[0], around: p[1], up: p[2], scale: p[3], x: p[4], y: p[5] } : null;
+      const p = answer.text.match(/^0 !PRINTED((?: -?[\d.]+){6,7})\s*$/m)?.[1].trim().split(' ').map(Number);
+      printed = p ? { page: p[0], around: p[1], up: p[2], scale: p[3], x: p[4], y: p[5], flat: p[6] ?? 0 } : null;
       // LDrawLoader loses the "draw both sides" flag of parts without certified
       // winding, which leaves holes in them, so draw both sides of everything.
       model.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.side = THREE.DoubleSide; });
@@ -162,6 +172,7 @@ export function createModelView(stage, onView) {
       scene.add(model);
       const box = new THREE.Box3().setFromObject(model);
       if (!box.isEmpty()) {
+        box.getCenter(aim);
         const sphere = box.getBoundingSphere(new THREE.Sphere());
         centre.copy(sphere.center);
         radius = Math.max(sphere.radius, 1);

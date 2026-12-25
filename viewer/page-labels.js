@@ -9,7 +9,7 @@ export function printed({ data: d }, back) {
     const key = [d[i], d[i + 1], d[i + 2]].map((v) => Math.round(v / 8) * 8).join();
     count.set(key, (count.get(key) ?? 0) + 1);
   }
-  return [...count].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0].split(',').map(Number) ?? null; // null: nothing but black
 }
 // Each pixel becomes background, one of the piece colors, dark (stud sides and outlines) or, if asked for, the red line.
 export const RED = 254;

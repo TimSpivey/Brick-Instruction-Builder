@@ -2,7 +2,7 @@
 
 Builds LDraw models from LEGO instruction booklets, one step at a time, and shows each model next to the printed step so it can be checked.
 
-The first set is **76467**. Steps 1 to 7 of booklet 6619357 are placed.
+The first set is **76467**. Steps 1 to 26 of booklet 6619357 are placed.
 
 LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse this project.
 
@@ -45,17 +45,17 @@ The file keeps the placements themselves, so rewriting or reordering a model doe
 
 ## How a piece is placed
 
-1. The model so far is laid over the printed step, at the angle and size of the step before.
-2. The new piece starts as it lies in the parts box and is drawn once in each of its four quarter turns.
-3. The booklet draws a red line around a new piece. The turn and stud where the piece's edge lies under that line win.
+1. The model so far is laid over the printed step, at the angle and size of the step before. If that does not fit, the model was turned, so far always by a multiple of 22.5 degrees.
+2. The view is settled by laying the model's lines over the printed lines, to about a sixth of a point. The booklet's camera looks at the middle of the model from about 200 studs away, so there is a slight perspective.
+3. Each new piece is drawn once in each of its four quarter turns. Trying a stud only means sliding that drawing over the page. It counts what becomes right and wrong, including studs that should be hidden under the model, and how much of the booklet's red line runs along the piece's edge.
+4. Several loose pieces in one step are placed in whatever order they join, keeping the five best ways after each piece.
+5. A close look at every new piece compares its lines with the page in each turn that fills the same squares. This tells which way a small slope faces, which hardly changes the page as a whole.
 
-When the booklet turns the model, the other three quarter turns of the view are tried before measuring it from scratch.
+A small assembly shown in its own box is built first, following the arrows in the box, and then attached as if it were one piece. It is saved as a submodel inside the step's file.
 
-A small assembly shown in its own numbered box (step 7) is built first, following the arrows in the box, and then attached as if it were one piece. It is saved as a submodel inside the step's file.
+An answer that does not match well enough, or has a rival that fits about as well, is not written. `--accept` writes it anyway, and `--check` repeats the close look for a step that is already placed.
 
-If that does not fit the page well, every turn and stud is tried instead.
-
-It handles one new piece or one boxed assembly per step (two pieces in step 1), studs up, joined by studs. Clips, bars and hinges come next: `earlier-attempt\src\brick_instruction_builder\catalog\connectivity.py` finds those on LDraw parts and is the piece of the earlier attempt most worth reusing.
+Pieces must stand studs up and join by studs. Clips, bars and hinges come next: `earlier-attempt\src\brick_instruction_builder\catalog\connectivity.py` finds those on LDraw parts and is the piece of the earlier attempt most worth reusing.
 
 ## Credits
 

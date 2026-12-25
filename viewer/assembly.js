@@ -50,11 +50,9 @@ function shapes({ w, h, labels }, wanted, least) {
   }
   return list;
 }
-// From its widest row, an arrow narrows slowly towards its tip and suddenly towards its tail.
+// An arrow's head holds most of its ink, so it points to the end nearest its middle of mass, even with the tip hidden.
 function arrow({ dots, box }, w) {
-  const rows = new Map();
-  for (const i of dots) rows.set(Math.floor(i / w), (rows.get(Math.floor(i / w)) ?? 0) + 1);
-  const [y, width] = [...rows].sort((a, b) => b[1] - a[1])[0], by = Math.max(3, Math.round(width / 4)), down = (rows.get(y + by) ?? 0) > (rows.get(y - by) ?? 0);
+  const down = dots.reduce((sum, i) => sum + Math.floor(i / w) + 0.5, 0) / dots.length > (box[1] + box[3]) / 2;
   return { x: (box[0] + box[2]) / 2, tip: down ? box[3] : box[1], down };
 }
 // Which piece, turned how, a separate shape shows.
@@ -162,6 +160,5 @@ export function buildAssembly(pictures, pieces, views, log = console.log) {
       log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, ${best.level} at ${best.move.join(',')}, agreement ${best.score.toFixed(3)}; ${drawn.length} of ${options.length} drawn${drawn[1] ? `, next ${where(drawn[1])} ${drawn[1].score.toFixed(3)}` : ''}`);
     }
   });
-  if (left.length) throw new Error(`The box does not show where ${left.map(name).join(', ')} goes`);
-  return built;
+  return { built, left }; // more pieces than the box shows can be loose, or the same assembly again
 }

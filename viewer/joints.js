@@ -7,7 +7,8 @@ const known = new Map();
 function cells(part) {
   if (known.has(part)) return known.get(part);
   const { triangles, studs } = shape(part), box = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const t of triangles) for (const [x, , z] of t.v) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); }
+  // A stud on the side does not count.
+  for (const t of triangles) if (!t.stud) for (const [x, , z] of t.v) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z); }
   const reach = Math.ceil(Math.max(...box.map(Math.abs))) + 2, size = 2 * reach;
   const seen = draw([{ part, at: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] }], { around: 0, up: 90, scale: 1, x: reach, y: reach }, size, size);
   const line = (from, to) => { const n = Math.max(1, Math.round((to - from) / 20)); return Array.from({ length: n }, (_, i) => Math.round((from + to) / 2 + (i - (n - 1) / 2) * 20)); };

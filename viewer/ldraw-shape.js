@@ -30,39 +30,54 @@ export function turned(quarters, move = [0, 0, 0]) {
 
 export function shape(part) {
   if (shapes.has(part)) return shapes.get(part);
-  const triangles = [], studs = [];
+  const triangles = [], studs = [], lines = [];
   const walk = (name, m, inStud) => {
     for (const line of read(name)) {
       const t = line.trim().split(/\s+/);
       if (t[0] === '1') {
         const child = t.slice(14).join(' ').replaceAll('\\', '/').toLowerCase(), next = combine(m, t.slice(2, 14).map(Number));
         const stud = /^stud(2|p\d+|a|2a)?\.dat$/.test(child);
-        if (stud) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
+        if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || stud);
+      } else if (t[0] === '2' || t[0] === '5') {
+        // Type 5 lines only show where the surface turns away from the viewer; two more points tell when.
+        const v = Array.from({ length: t[0] === '2' ? 2 : 4 }, (_, i) => place(m, t.slice(2 + i * 3, 5 + i * 3).map(Number)));
+        lines.push({ ends: v.slice(0, 2), sides: v.slice(2) });
       } else if (t[0] === '3' || t[0] === '4') {
         const n = Number(t[0]), v = Array.from({ length: n }, (_, i) => place(m, t.slice(2 + i * 3, 5 + i * 3).map(Number)));
         const [a, b, c] = v, p = b.map((q, i) => q - a[i]), q = c.map((r, i) => r - a[i]);
         const normal = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
         const side = inStud && Math.abs(normal[1]) < 0.5 * Math.hypot(...normal);
-        triangles.push({ v: [a, b, c], side });
-        if (n === 4) triangles.push({ v: [a, c, v[3]], side });
+        triangles.push({ v: [a, b, c], side, stud: inStud });
+        if (n === 4) triangles.push({ v: [a, c, v[3]], side, stud: inStud });
       }
     }
   };
   walk(part.toLowerCase() + '.dat', [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], false);
   let bottom = -Infinity;
   for (const t of triangles) for (const v of t.v) bottom = Math.max(bottom, v[1]);
-  const result = { triangles, studs, bottom };
+  const result = { triangles, studs, bottom, lines };
   shapes.set(part, result);
   return result;
 }
 
 // around and up are the camera's degrees; the viewer's starting view is around -35, up 35.
-export function project([x, y, z], { around, up }) {
-  const a = around * Math.PI / 180, e = up * Math.PI / 180;
-  const X = x, Y = -y, Z = -z; // LDraw's Y axis points down
-  const back = X * Math.sin(a) + Z * Math.cos(a);
-  return [X * Math.cos(a) - Z * Math.sin(a), back * Math.sin(e) - Y * Math.cos(e), back * Math.cos(e) + Y * Math.sin(e)];
+// The camera looks straight at `aim`, from a distance of 1 / flat. flat = 0 draws without perspective.
+// What is as far away as `aim` keeps its size, what is nearer is drawn larger. LDraw's origin always lands on the camera's x, y.
+export function project([x, y, z], { around, up, flat = 0, aim }) {
+  const a = around * Math.PI / 180, e = up * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e);
+  // LDraw's Y axis points down
+  const see = (x, y, z) => { const back = x * sa - z * ca; return [x * ca + z * sa, back * se + y * ce, back * ce - y * se]; };
+  const p = see(x, y, z);
+  if (!flat || !aim) return p;
+  const m = see(...aim), size = 1 / (1 - flat * (p[2] - m[2])), still = 1 / (1 + flat * m[2]);
+  return [(p[0] - m[0]) * size + m[0] * still, (p[1] - m[1]) * size + m[1] * still, p[2]];
+}
+// The middle of the box around the pieces: what the booklet's camera looks at.
+export function middle(pieces) {
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  for (const { part, at } of pieces) for (const t of shape(part).triangles) for (const v of t.v) place(at, v).forEach((c, k) => { if (c < low[k]) low[k] = c; if (c > high[k]) high[k] = c; });
+  return low.map((v, k) => (v + high[k]) / 2);
 }
 
 const corners = (pieces, camera) => pieces.flatMap(({ part, at }, i) => shape(part).triangles.map((t) => ({ v: t.v.map((p) => project(place(at, p), camera)), label: t.side ? DARK : i + 1 })));
@@ -78,7 +93,9 @@ export function fit(pieces, camera, box) {
 // Draws pieces ({part, at}). camera: around and up in degrees, scale in pixels per LDraw unit,
 // and x, y = where LDraw's origin lands in the w x h picture.
 export const work = { drawings: 0 }; // counts what placing a piece costs
-export function draw(pieces, camera, w, h) {
+export const draw = (pieces, camera, w, h) => layer(pieces, camera, w, h).labels;
+// The same, with how near each pixel is, so that drawings can be laid over each other.
+export function layer(pieces, camera, w, h) {
   work.drawings++;
   const { scale, x: ox, y: oy } = camera;
   const labels = new Uint8Array(w * h), depth = new Float32Array(w * h).fill(-Infinity);
@@ -96,5 +113,26 @@ export function draw(pieces, camera, w, h) {
       if (z > depth[i] + 1e-3) { depth[i] = z; labels[i] = label; }
     }
   }
-  return labels;
+  return { labels, depth };
+}
+
+// The printed outlines of the pieces: 1 where a line shows, given how near each pixel of the drawing is.
+export function outlines(pieces, camera, w, h, depth) {
+  const out = new Uint8Array(w * h), { scale, x: ox, y: oy } = camera;
+  for (const { part, at } of pieces) for (const { ends, sides } of shape(part).lines) {
+    const [a, b, c, d] = [...ends, ...sides].map((v) => { const p = project(place(at, v), camera); return [p[0] * scale + ox, p[1] * scale + oy, p[2]]; });
+    if (c) {
+      const side = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+      if (side(c) * side(d) <= 0) continue;
+    }
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.5));
+    for (let i = 0; i <= n; i++) {
+      const x = Math.floor(a[0] + (b[0] - a[0]) * i / n), y = Math.floor(a[1] + (b[1] - a[1]) * i / n), z = a[2] + (b[2] - a[2]) * i / n;
+      if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+      // A line lies on the edge of its surface, so the pixel beside it may be the one that carries the surface.
+      const at = y * w + x, nearest = Math.min(depth[at], depth[at - 1], depth[at + 1], depth[at - w], depth[at + w]);
+      if (z > nearest - 1) out[at] = 1;
+    }
+  }
+  return out;
 }

@@ -2,6 +2,7 @@
 // The booklet draws both from the same angle, with step pictures a fixed amount larger.
 import path from 'node:path';
 import { loadImage, createCanvas } from '@napi-rs/canvas';
+import { printed } from './page-labels.js';
 
 const GRID = 40;
 
@@ -34,6 +35,7 @@ async function describe(file) {
     while (queue.length) { sizes[id]++; spread(queue.pop(), join); }
   }
   const main = sizes.indexOf(Math.max(...sizes));
+  const ink = printed({ data }, flat);
   let l = w, t = h, r = 0, b = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (sizes.length > 1 && shape[y * w + x] !== main) { back[y * w + x] = 1; continue; }
@@ -51,7 +53,7 @@ async function describe(file) {
     grid[cell * 4 + 3] += 1;
   }
   for (let i = 0; i < count.length; i++) for (let c = 0; c < 4; c++) grid[i * 4 + c] /= count[i];
-  return { w: r - l, h: b - t, grid };
+  return { w: r - l, h: b - t, grid, ink };
 }
 
 const difference = (a, b) => {
@@ -78,8 +80,14 @@ export async function matchPieces(callouts, inventory, folder) {
     .sort((a, b) => a.score - b.score).slice(0, Math.ceil(wanted.length / 2)).map((x) => x.ratio).sort((a, b) => a - b);
   const scale = ratios[Math.floor(ratios.length / 2)];
   const matches = wanted.map((d) => {
-    const [best, next] = rank(d, scale);
-    return { element: best.p.element, score: best.score, next: next.p.element, margin: next.score - best.score };
+    let [best, next, ...rest] = rank(d, scale);
+    // The same shape in two similar colors looks nearly alike cell by cell. If the main color is off, take a close one where it is right.
+    const off = ({ p }) => (d.ink && p.d.ink ? Math.hypot(...d.ink.map((v, i) => v - p.d.ink[i])) : 0);
+    if (off(best) > 45) {
+      const better = [next, ...rest].find((o) => o.score < best.score + 0.04 && o.p.d.ink && off(o) < 12);
+      if (better) { next = best; best = better; }
+    }
+    return { element: best.p.element, score: best.score, next: next.p.element, margin: Math.abs(next.score - best.score) };
   });
   return { scale, matches };
 }
