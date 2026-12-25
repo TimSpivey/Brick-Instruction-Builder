@@ -8,7 +8,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LIBRARY = path.join(ROOT, 'ldraw');
+const LIBRARY = path.join(ROOT, 'ldraw'), UNOFFICIAL = path.join(ROOT, 'ldraw-unofficial');
 
 // Parts filed under another number in LDraw, each checked against the booklet picture.
 const OTHER_NUMBER = {
@@ -19,7 +19,7 @@ const OTHER_NUMBER = {
 
 const table = (name) => zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data', 'rebrickable', name + '.csv.gz'))).toString().trim().split(/\r?\n/).slice(1);
 const simple = (name) => name.toLowerCase().replaceAll('gray', 'grey').replace(/[^a-z]/g, '');
-const exists = (part) => /^[\w-]+$/.test(part) && fs.existsSync(path.join(LIBRARY, 'parts', part + '.dat'));
+const exists = (part, library = LIBRARY) => /^[\w-]+$/.test(part) && fs.existsSync(path.join(library, 'parts', part + '.dat'));
 
 // Rebrickable and LDraw share most color numbers, so a number counts only when the names agree.
 function colourTable() {
@@ -48,6 +48,7 @@ function findPart(number, design) {
   if (design && exists(design)) return { part: design, why: 'Matched on the mold number only' };
   const letter = [...'abcdef'].find((l) => exists(number + l));
   if (letter) return { part: number + letter, why: 'LDraw splits this mold into lettered versions' };
+  if (exists(number, UNOFFICIAL)) return { part: number, unofficial: true };
   return null;
 }
 
@@ -64,6 +65,7 @@ export function identify(inventory) {
     const found = findPart(row.number, row.design), colour = colours.get(row.colour);
     const notes = [found?.why, colour?.sure ? null : `LDraw has no exact match for the color ${colour?.name ?? row.colour}`].filter(Boolean);
     parts[element] = { number: row.number, part: found?.part ?? null, colour: colour?.code ?? null, exact: !!found && !notes.length, why: notes.join('. ') };
+    if (found?.unofficial) Object.assign(parts[element], { unofficial: true, why: ['Unofficial LDraw part, so BrickLink Studio may not have it', ...notes].join('. ') });
   }
   return parts;
 }

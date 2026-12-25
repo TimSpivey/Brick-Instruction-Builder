@@ -16,6 +16,7 @@ const ROOT = path.resolve(HERE, '..');
 const BOOKLETS = path.join(ROOT, 'booklets');
 const MODELS = path.join(ROOT, 'models');
 const LIBRARY = path.join(ROOT, 'ldraw');
+const UNOFFICIAL = path.join(ROOT, 'ldraw-unofficial'); // only for parts the official library does not have
 const DATA = path.join(ROOT, 'data');
 const PORT = Number(process.env.PORT) || 5178;
 
@@ -53,8 +54,8 @@ async function listFiles(base, extensions) {
 const libraryCache = new Map();
 async function readLibraryFile(name) {
   if (libraryCache.has(name)) return libraryCache.get(name);
-  for (const folder of ['parts', 'p', 'models']) {
-    const full = inside(path.join(LIBRARY, folder), name);
+  for (const folder of [...['parts', 'p', 'models'].map((f) => path.join(LIBRARY, f)), ...['parts', 'p'].map((f) => path.join(UNOFFICIAL, f))]) {
+    const full = inside(folder, name);
     if (!full) return null;
     try {
       const text = await fsp.readFile(full, 'utf8');
@@ -123,8 +124,7 @@ function changeJson(file, change) {
   return job;
 }
 
-const partFile = (part) => path.join(LIBRARY, 'parts', part + '.dat');
-const isPart = (part) => /^[\w-]+$/.test(part ?? '') && fs.existsSync(partFile(part));
+const isPart = (part) => /^[\w-]+$/.test(part ?? '') && [LIBRARY, UNOFFICIAL].some((l) => fs.existsSync(path.join(l, 'parts', part + '.dat')));
 
 async function readSet(set) {
   const folder = path.join(DATA, set);
@@ -281,9 +281,9 @@ async function saveCheck(folder, { set, booklet, step, action, seen, piece, note
 async function readParts(set) {
   const all = await readSet(set), marks = await readJson(path.join(DATA, set, 'part-checks.json'), {});
   return Promise.all((all?.inventory ?? []).map(async ({ element, quantity, picture }) => {
-    const { number, part = null, colour = null, exact = false, why = '', checked = false } = all.parts[element] ?? {};
+    const { number, part = null, colour = null, exact = false, why = '', checked = false, unofficial = false } = all.parts[element] ?? {};
     const name = part ? await pieceName(`${colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${part}.dat`) : '';
-    return { element, quantity, picture, number, part, colour, exact, why, corrected: checked, name, mark: marks[element] ?? null };
+    return { element, quantity, picture, number, part, colour, exact, why, unofficial, corrected: checked, name, mark: marks[element] ?? null };
   }));
 }
 async function savePartCheck(folder, { set, element, state, note, part, colour }) {

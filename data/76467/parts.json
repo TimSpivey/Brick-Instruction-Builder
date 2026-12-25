@@ -1408,10 +1408,11 @@
  },
  "6266075": {
   "number": "23187",
-  "part": null,
+  "part": "23187",
   "colour": 70,
-  "exact": false,
-  "why": ""
+  "exact": true,
+  "why": "Unofficial LDraw part, so BrickLink Studio may not have it",
+  "unofficial": true
  },
  "6266209": {
   "number": "50340",
@@ -1478,10 +1479,11 @@
  },
  "6281919": {
   "number": "59276",
-  "part": null,
+  "part": "59276",
   "colour": 0,
-  "exact": false,
-  "why": ""
+  "exact": true,
+  "why": "Unofficial LDraw part, so BrickLink Studio may not have it",
+  "unofficial": true
  },
  "6284070": {
   "number": "98138",
@@ -2045,10 +2047,11 @@
  },
  "6522056": {
   "number": "7102",
-  "part": null,
+  "part": "7102",
   "colour": 70,
-  "exact": false,
-  "why": ""
+  "exact": true,
+  "why": "Unofficial LDraw part, so BrickLink Studio may not have it",
+  "unofficial": true
  },
  "6523921": {
   "number": "7133",

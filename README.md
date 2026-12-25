@@ -10,7 +10,7 @@ LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endo
 
 You need Windows and [Node.js](https://nodejs.org/) 22 or newer.
 
-1. On a new computer, run `get-downloads.cmd` once. It fetches the booklets, the LDraw parts library and the Rebrickable tables (about 310 MB), then scans the booklets.
+1. On a new computer, run `get-downloads.cmd` once. It fetches the booklets, the LDraw parts library and the Rebrickable tables (about 380 MB), then scans the booklets.
 2. Run `start-viewer.cmd`. The viewer opens at http://localhost:5178.
 
 ## What is where
@@ -26,6 +26,7 @@ You need Windows and [Node.js](https://nodejs.org/) 22 or newer.
 | `data\<set>\pieces\` | Piece pictures cut out of the booklets | No, LEGO's artwork |
 | `booklets\<set>\` | LEGO's PDFs | No, LEGO's copyright |
 | `ldraw\`, `data\rebrickable\` | Parts library and tables | No, large downloads |
+| `ldraw-unofficial\` | LDraw parts still waiting for review, used only when the library lacks a part | No, large download |
 | `earlier-attempt\` | The first version of this project, in Python, kept for reference | Yes |
 
 ## Scripts

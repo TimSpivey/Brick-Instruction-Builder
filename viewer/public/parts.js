@@ -82,7 +82,7 @@ function show(row) {
   const { p, node } = row, q = (s) => node.querySelector(s), state = stateOf(p), [label, look] = STATES[state];
   q('b').textContent = p.name.replace(/^[=~_]+/, '') || 'No LDraw part';
   q('.ids').textContent = `${p.quantity}x, LEGO ID ${p.element}${p.part ? `, LDraw ${p.part}` : ''}`;
-  q('.why').textContent = p.corrected || p.exact ? '' : p.why || (p.part ? '' : 'Click the box to enter an LDraw number.');
+  q('.why').textContent = p.corrected || (p.exact && !p.unofficial) ? '' : p.why || (p.part ? '' : 'Click the box to enter an LDraw number.');
   q('.state').className = 'state ' + look;
   q('.state').textContent = label;
   q('.ok').disabled = !p.part;

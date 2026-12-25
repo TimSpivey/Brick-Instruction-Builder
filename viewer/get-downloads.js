@@ -1,5 +1,6 @@
 // Fetches everything that is too big, or not ours, to keep in the repository, then scans the booklets:
 //   ldraw\             the LDraw parts library (about 140 MB to download, 600 MB unpacked)
+//   ldraw-unofficial\  LDraw parts still waiting for review (about 70 MB), used only when the library lacks a part
 //   data\rebrickable\  Rebrickable's tables that link LEGO IDs to part numbers and colors
 //   booklets\<set>\    the LEGO instruction PDFs
 // Files that are already there are kept. Usage: node get-downloads.js [set]     (76467 if left out)
@@ -30,6 +31,19 @@ async function download(url, target) {
   await fsp.rename(target + '.part', target);
 }
 
+// Windows' own tar reads zip files. Other tar programs on the PATH may not.
+const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'bsdtar';
+
+async function unofficial() {
+  const folder = path.join(ROOT, 'ldraw-unofficial'), zip = folder + '.zip';
+  if (fs.existsSync(folder)) return;
+  await download('https://library.ldraw.org/library/unofficial/ldrawunf.zip', zip);
+  await fsp.mkdir(folder);
+  try { await promisify(execFile)(TAR, ['-xf', zip, '-C', folder]); }
+  catch (e) { await fsp.rm(folder, { recursive: true }); throw e; }
+  await fsp.rm(zip);
+}
+
 async function library() {
   const folder = path.join(ROOT, 'ldraw');
   if (fs.existsSync(path.join(folder, 'LDConfig.ldr'))) return;
@@ -38,9 +52,7 @@ async function library() {
   await download('https://library.ldraw.org/library/updates/complete.zip', zip);
   console.log('Unpacking the parts library, this takes a few minutes');
   await fsp.mkdir(unpacked, { recursive: true });
-  // Windows' own tar reads zip files. Other tar programs on the PATH may not.
-  const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'bsdtar';
-  await promisify(execFile)(tar, ['-xf', zip, '-C', unpacked]);
+  await promisify(execFile)(TAR, ['-xf', zip, '-C', unpacked]);
   await fsp.rename(path.join(unpacked, 'ldraw'), folder);
   await fsp.rm(unpacked, { recursive: true });
   await fsp.rm(zip);
@@ -48,6 +60,7 @@ async function library() {
 
 const results = await Promise.allSettled([
   library(),
+  unofficial(),
   ...['elements', 'colors'].map((name) => download(`https://cdn.rebrickable.com/media/downloads/${name}.csv.gz`, path.join(ROOT, 'data', 'rebrickable', `${name}.csv.gz`))),
   ...BOOKLETS[set].map((name) => download(`https://www.lego.com/cdn/product-assets/product.bi.core.pdf/${name}.pdf`, path.join(ROOT, 'booklets', set, `${name}.pdf`))),
 ]);

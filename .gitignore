@@ -4,6 +4,8 @@
 
 # Large downloads: get-downloads.cmd fetches them again
 /ldraw/
+/ldraw-unofficial/
+/ldraw-unofficial.zip*
 /ldraw-download.zip*
 /ldraw-unpacking/
 /data/rebrickable/
