@@ -33,7 +33,7 @@ export function turned(quarters, move = [0, 0, 0]) {
 
 export function shape(part) {
   if (shapes.has(part)) return shapes.get(part);
-  const triangles = [], studs = [], lines = [], allStuds = [], axes = [], shaft = /Technic Axle\b/i.test(read(part.toLowerCase() + '.dat')[0] ?? ''); // studs point up, allStuds any way
+  const triangles = [], studs = [], lines = [], allStuds = [], axes = [], bars = [], shaft = /Technic Axle\b/i.test(read(part.toLowerCase() + '.dat')[0] ?? ''); // studs point up, allStuds any way
   const walk = (name, m, inStud) => {
     for (const line of read(name)) {
       const t = line.trim().split(/\s+/);
@@ -42,6 +42,8 @@ export function shape(part) {
         const stud = /^stud(2|p\d+|a|2a|6a?|9|10|13|15|17a?|26|el)?\.dat$/.test(child);
         if (stud && !inStud) allStuds.push({ at: next.slice(0, 3), down: [next[4], next[7], next[10]], hollow: /^stud(2a?|6a?|9|10|15|17a?)\.dat$/.test(child) });
         // Holes an axle fits in have shapes of their own, or are a plain round opening of its size, 12 across.
+        // A bar as thick as a minifigure's hand holds, 8 thick: it goes into hollow studs and clips.
+        if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long >= 8 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01) bars.push({ ends: [next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])], long }); }
         if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft }); }
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points
@@ -62,7 +64,7 @@ export function shape(part) {
   walk(part.toLowerCase() + '.dat', [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], false);
   let bottom = -Infinity;
   for (const t of triangles) for (const v of t.v) bottom = Math.max(bottom, v[1]);
-  const result = { triangles, studs, bottom, lines, allStuds, axes };
+  const result = { triangles, studs, bottom, lines, allStuds, axes, bars };
   shapes.set(part, result);
   return result;
 }

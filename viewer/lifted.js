@@ -116,7 +116,7 @@ export function seat(blob, seen, page, camera, model, unit, arrows = Infinity) {
   return joinSpotsOn(model, moved(unit, seen.q, [0, 0, 0])).filter((o) => String(o.frame) === String(seen.frame)).map((o) => {
     // Which way the studs point on the page, just here.
     const [x, y] = land(world(o, o.move)), tip = land(world(o, o.move.map((v, k) => (k === 1 ? v - 20 : v)))), size = Math.hypot(tip[0] - x, tip[1] - y), u = [(tip[0] - x) / size, (tip[1] - y) / size], across = Math.abs(u[0]) > 0.7;
-    const red = (px, py) => [-2, -1, 0, 1, 2].some((d) => blob.before[(py + (across ? d : 0)) * w + px + (across ? 0 : d)] === RED);
+    const red = (px, py) => [-2, -1, 0, 1, 2].map((d) => blob.before[(py + (across ? d : 0)) * w + px + (across ? 0 : d)]).some((v) => v === RED || (page.redPiece && v === page.redPiece)); // a wide arrowhead can pass for a red piece
     const dx = x - seen.x, dy = y - seen.y, along = dx * u[0] + dy * u[1];
     const points = [...o.covers, ...o.holds], level = o.level === 'on top' ? o.move[1] + low : o.move[1];
     // Follow the red line from the piece towards each stud. It should end there.

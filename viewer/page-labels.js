@@ -52,20 +52,33 @@ export function label(image, back, palette, keep, line = false, all = false, bes
 // Changes `labels`: patches that are both get the piece's own label.
 export function redPieces({ w, h, labels }, piece, wide, least) {
   let m = labels.map((v) => (v === RED ? 1 : 0));
+  const span = (dots) => { let l = w, r = 0, t = h, b = 0; for (const i of dots) { const x = i % w, y = Math.floor(i / w); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return [l, r, t, b]; };
   const all = m, step = (m, f) => m.map((v, i) => f(v, m[i - 1], m[i + 1], m[i - w], m[i + w]));
   for (let n = 0; n < wide; n++) m = step(m, (v, a, b, c, d) => (v && a && b && c && d ? 1 : 0));
   for (let n = 0; n <= wide; n++) m = step(m, (v, a, b, c, d) => (v || a || b || c || d ? 1 : 0)).map((v, i) => (v && all[i] ? 1 : 0));
-  const seen = new Uint8Array(w * h), rest = [];
+  const seen = new Uint8Array(w * h), rest = [], big = [];
   for (let s = 0; s < w * h; s++) {
     if (!m[s] || seen[s]) continue;
     const dots = [s]; seen[s] = 1;
     for (let n = 0; n < dots.length; n++) for (const j of [dots[n] - 1, dots[n] + 1, dots[n] - w, dots[n] + w]) if (m[j] && !seen[j]) { seen[j] = 1; dots.push(j); }
-    if (dots.length > least) for (const i of dots) labels[i] = piece;
+    if (dots.length > least) { for (const i of dots) labels[i] = piece; big.push(span(dots)); }
     else rest.push(dots);
   }
   // A narrow face of the same piece lies all along it, where an arrow only touches it with its tip.
   const near = (i) => { for (let y = -8; y <= 8; y += 2) for (let x = -8; x <= 8; x += 2) if (labels[i + y * w + x] === piece) return true; return false; };
-  for (const dots of rest) if (dots.filter(near).length > 0.4 * dots.length) for (const i of dots) labels[i] = piece;
+  // The side of a round piece is as wide as its top.
+  const side = (dots) => { const [l, r, t] = span(dots); return big.some((o) => Math.abs(o[0] - l) < 8 && Math.abs(o[1] - r) < 8 && t > o[2] && t < o[3] + 8); };
+  for (const dots of rest) if (side(dots) || dots.filter(near).length > 0.4 * dots.length) for (const i of dots) labels[i] = piece;
+}
+// Clear pieces show the page or odd shades through them. What lines enclose, and is no color of the step's pieces, is clear.
+export function fillClear({ w, h, labels }, clear, known) {
+  const out = new Uint8Array(w * h), todo = [];
+  // Between two arrows and what they join lies the page, not a clear piece.
+  let open = labels.map((v) => (v === RED ? 1 : 0));
+  for (let n = 0; n < 3; n++) open = open.map((v, i) => (v || open[i - 1] || open[i + 1] || open[i - w] || open[i + w] ? 1 : 0));
+  for (let i = 0; i < w * h; i++) { const x = i % w; if ((x === 0 || x === w - 1 || i < w || i >= w * (h - 1)) && !labels[i]) { out[i] = 1; todo.push(i); } }
+  while (todo.length) { const i = todo.pop(), x = i % w; for (const j of [x && i - 1, x < w - 1 && i + 1, i - w, i + w]) if (j > 0 && j < w * h && !out[j] && (!labels[j] || open[j])) { out[j] = 1; todo.push(j); } }
+  for (let i = 0; i < w * h; i++) if (!out[i] && labels[i] !== DARK && labels[i] !== RED && !known.has(labels[i])) labels[i] = clear;
 }
 export const isRed = (c) => c[0] > 140 && c[1] < 70 && c[2] < 80;
 export const edgeColour = ({ width: w, height: h, data: d }) => {
