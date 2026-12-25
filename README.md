@@ -53,6 +53,10 @@ Open a step in the viewer. Both buttons save an LDraw file (`.ldr`) to your down
 
 Every export is read back and compared with the step's model before it is saved.
 
+## Checking the parts list
+
+**Parts list** in the viewer shows every entry of the booklet's parts list beside the LDraw part it was matched to, doubtful ones first. Mark each as **Looks right** or **Looks wrong**, or click the 3D part to turn it and correct it. Marks are saved in `data\<set>\part-checks.json`, corrections in `pieces.json`.
+
 ## How a piece is placed
 
 1. The model so far is laid over the printed step, at the angle and size of the step before. If that does not fit, the model was turned, so far always by a multiple of 22.5 degrees.

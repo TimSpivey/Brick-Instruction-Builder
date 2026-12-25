@@ -1,0 +1,19 @@
+body { display: flex; flex-direction: column; background: #fff; }
+a.button { color: inherit; text-decoration: none; }
+#count { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+#rows { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
+#rows li { display: grid; grid-template-columns: 170px 170px minmax(180px, 1fr) minmax(240px, 340px); gap: 12px 20px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+#rows figure { margin: 0; height: 130px; display: grid; place-items: center; }
+#rows figure img { width: 150px; height: 120px; object-fit: contain; }
+.turn { width: 100%; height: 100%; padding: 0; display: grid; place-items: center; white-space: normal; color: var(--muted); }
+.about { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.ids, .why, .saved { color: var(--muted); }
+.why:empty, .saved:empty { display: none; }
+.marks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.marks .state { margin-right: 100%; }
+.marks .note, .marks .saved { flex: 1 0 100%; }
+.ok[aria-pressed=true] { background: #17602c; border-color: #17602c; color: #fff; }
+.wrong[aria-pressed=true]:is(button) { background: #a01c14; border-color: #a01c14; color: #fff; }
+#studio { position: fixed; left: -2000px; top: 0; width: 320px; height: 320px; }
+#studio canvas { position: absolute; inset: 0; }
+@media (max-width: 800px) { #rows li { grid-template-columns: 1fr 1fr; } .about, .marks { grid-column: 1 / -1; } }

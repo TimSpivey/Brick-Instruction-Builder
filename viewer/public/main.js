@@ -56,6 +56,7 @@ const copy = (regions) => regions.map((r) => ({ page: r.page, rect: [...r.rect] 
 async function openBooklet(path, page = 1, step = null) {
   closeStep();
   state.booklet = path;
+  $('parts-link').href = '/parts.html?set=' + encodeURIComponent(setName());
   steps = [];
   checks.forget();
   $('booklet').value = path;

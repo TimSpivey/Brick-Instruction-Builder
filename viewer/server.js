@@ -1,7 +1,7 @@
 // Local server for the instruction + LDraw viewer. No dependencies beyond Node.
 // Reads ../booklets/<set>/*.pdf, ../models/<set>/<booklet>/step-NNN.ldr, the parts library in
 // ../ldraw and the results of scan.js and identify.js in ../data/<set>.
-// Writes only what is corrected or checked in the viewer: ../data/<set>/step-rectangles.json, pieces.json and checks.json.
+// Writes only what is corrected or checked in the viewer: ../data/<set>/step-rectangles.json, pieces.json, checks.json and part-checks.json.
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -276,7 +276,26 @@ async function saveCheck(folder, { set, booklet, step, action, seen, piece, note
     if (!saved.checked && !saved.wrong) delete all[`${booklet}/${step}`];
   });
 }
-const SAVE = { '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+// The parts list with the LDraw part of each entry and what Tim marked. A mark holds the part it was about,
+// so it no longer counts once the part or color is changed. ../data/<set>/part-checks.json: { element: { state, note, part, colour, at } }
+async function readParts(set) {
+  const all = await readSet(set), marks = await readJson(path.join(DATA, set, 'part-checks.json'), {});
+  return Promise.all((all?.inventory ?? []).map(async ({ element, quantity, picture }) => {
+    const { number, part = null, colour = null, exact = false, why = '', checked = false } = all.parts[element] ?? {};
+    const name = part ? await pieceName(`${colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${part}.dat`) : '';
+    return { element, quantity, picture, number, part, colour, exact, why, corrected: checked, name, mark: marks[element] ?? null };
+  }));
+}
+async function savePartCheck(folder, { set, element, state, note, part, colour }) {
+  const entry = (await readParts(set)).find((p) => p.element === element);
+  if (!entry) throw bad('Unknown LEGO ID');
+  if (part !== entry.part || colour !== entry.colour) throw bad('the part has just changed. Reload the page first');
+  if (![null, 'ok', 'wrong'].includes(state) || typeof note !== 'string' || note.length > 500) throw bad('Bad mark');
+  await changeJson(path.join(folder, 'part-checks.json'), (all) => {
+    if (state) all[element] = { state, note, part, colour, at: new Date().toISOString() }; else delete all[element];
+  });
+}
+const SAVE = { '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
@@ -356,6 +375,10 @@ async function handle(req, res) {
     const name = `${set}-${booklet.replace(/\.pdf$/i, '')}-${step === null ? `all-steps-to-${last}` : `step-${last}`}.ldr`;
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
     return send(res, 200, 'text/plain; charset=utf-8', text);
+  }
+  if (pathname === '/api/parts-list') {
+    const set = url.searchParams.get('set') ?? '';
+    return sendJson(res, /^\w+$/.test(set) ? await readParts(set) : []);
   }
   if (pathname === '/api/piece') {
     const part = url.searchParams.get('part'), colour = Number(url.searchParams.get('colour'));

@@ -53,6 +53,7 @@ export function openPiece(piece, area, book) {
     root.setAttribute('aria-label', $('h2').textContent);
     $('.piece-note').textContent = piece.sure ? '' : 'The LEGO ID is a guess. Check it against the picture.';
     form.element.value = piece.element ?? '';
+    form.element.readOnly = !!book.fixedElement;
     form.part.value = part?.part ?? '';
     form.colour.value = String(part?.colour ?? '');
     const empty = $('.piece-empty');

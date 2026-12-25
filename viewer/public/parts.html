@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parts list</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/parts.css">
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+<script type="module" src="/parts.js"></script>
+</head>
+<body>
+<header>
+  <a class="button" href="/">Back to the steps</a>
+  <h1 id="title">Parts list</h1>
+  <label>Show <select id="filter">
+    <option value="all">All pieces, doubtful ones first</option>
+    <option value="doubt">Only doubtful ones</option>
+    <option value="open">Only ones not looked at yet</option>
+    <option value="wrong">Only ones that look wrong</option>
+  </select></label>
+</header>
+<p id="count" role="status"></p>
+<p class="message" id="message" role="status"></p>
+<ol id="rows"></ol>
+<div id="studio" aria-hidden="true"></div>
+<template id="row">
+  <li>
+    <figure><img class="print" alt="Picture in the booklet" loading="lazy"></figure>
+    <figure><button class="turn" title="Open in 3D, or correct the part"><img class="part" alt="LDraw part, open in 3D" hidden><span></span></button></figure>
+    <div class="about"><b></b><span class="ids"></span><span class="why"></span></div>
+    <div class="marks">
+      <span class="state"></span>
+      <button class="ok">Looks right</button><button class="wrong">Looks wrong</button>
+      <input class="note" maxlength="500" autocomplete="off" aria-label="What looks wrong" placeholder="What looks wrong? (optional)" hidden>
+      <span class="saved" role="status"></span>
+    </div>
+  </li>
+</template>
+</body>
+</html>
