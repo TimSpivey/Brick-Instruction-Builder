@@ -22,6 +22,7 @@ import { buildAssembly } from './assembly.js';
 import { placeUnits, moved, landing } from './place-units.js';
 import { hingeOf, isTop, swing } from './hinges.js';
 import { takeLifted, recogniseLifted, seat } from './lifted.js';
+import { axes, axleFrames, onAxle, slides } from './axles.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,22 +46,22 @@ if (!found) throw new Error('Unknown step');
 const [region] = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${step}`]?.regions ?? found.regions;
 const inRegion = ([l, t, r, b]) => (l + r) / 2 > region.rect[0] && (l + r) / 2 < region.rect[2] && (t + b) / 2 > region.rect[1] && (t + b) / 2 < region.rect[3];
 const callouts = scan.pieces.filter((p) => p.page === region.page && inRegion(p.rect));
-const pieces = callouts.flatMap((c) => {
+let pieces = callouts.flatMap((c) => {
   const element = fixed.elements?.[c.picture] ?? c.element;
   if (!parts[element]) throw new Error(`No LDraw part for ${element}`);
   return Array(c.quantity).fill({ element, picture: c.picture, part: parts[element].part, colour: parts[element].colour });
 });
-if (step === 1 ? pieces.length !== 2 : !pieces.length) throw new Error(`Step ${step} has ${pieces.length} new pieces, which this cannot handle yet`);
+if (step === 1 && pieces.length !== 2) throw new Error(`Step ${step} has ${pieces.length} new pieces, which this cannot handle yet`);
 
 // ---- What is already built: the step before, or the first piece ----
 const stepFile = (n) => path.join(ROOT, 'models', set, path.basename(booklet, '.pdf'), `step-${String(n).padStart(3, '0')}.ldr`);
 // Pieces in a model, with those of its assemblies counted one by one.
 const countPieces = (file) => { const [first, ...rest] = fs.readFileSync(file, 'utf8').split(/^(?=0 FILE )/m), count = (t) => [...t.matchAll(/^1 .* (\S+)$/gm)].reduce((n, [, f]) => n + (f.endsWith('.dat') ? 1 : count(rest.find((r) => r.startsWith(`0 FILE ${f}`)))), 0); return count(first); };
 const fresh = pieces.at(-1);
-let apart0 = []; // steps whose models wait to be joined later, while something else is built apart from them
+let joins = null; // the pieces of a finished model that this step joins to the one that waits
+let threaded = false, apart0 = []; // steps whose models wait to be joined later, while something else is built apart from them
 let built = [{ ...pieces[0], at: turned(0) }], before = null, printedAt = null;
-if (step > 1) {
-  const file = stepFile(check ? step : step - 1);
+const load = (file) => {
   if (!fs.existsSync(file)) throw new Error(`${path.basename(file)} does not exist yet`);
   const text = fs.readFileSync(file, 'utf8');
   // The file can hold small assemblies as models of their own. Their pieces are placed like all others, but remember where they came from.
@@ -82,6 +83,14 @@ if (step > 1) {
     if (!p.element) throw new Error(`${p.part} in color ${p.colour} is not in the parts list`);
     p.picture = `${p.element}.png`;
   }
+};
+if (step > 1) load(stepFile(check ? step : step - 1));
+if (step > 1 && !check && !pieces.length) {
+  if (!apart0.length) throw new Error(`Step ${step} has no new pieces, and no model waits to be joined`);
+  joins = built.map(({ assembly, ...p }) => p);
+  console.log(`No new pieces: the model of step ${step - 1} joins the one of step ${apart0.at(-1)}`);
+  load(stepFile(apart0.at(-1)));
+  pieces = joins;
 }
 
 // Share of pixels that agree, 1 = identical. A piece's label is its color.
@@ -138,7 +147,7 @@ const [L, T, R, B] = region.rect.map((v) => Math.round(v * SCALE));
 const pixels = canvas.getContext('2d').getImageData(L, T, R - L, B - T);
 
 // New pieces are placed as units: a loose piece on its own, or a boxed assembly of several that moves as one.
-let units = (step === 1 ? [fresh] : pieces).map((p) => [{ ...p, at: turned(0) }]), rect = null, boxes = [];
+let units = joins ? [joins] : (step === 1 ? [fresh] : pieces).map((p) => [{ ...p, at: turned(0) }]), rect = null, boxes = [];
 if (step > 1) {
   const height = page.getViewport({ scale: 1 }).height, holds = (a, b) => b !== a && b[0] > a[0] - 1 && b[1] > a[1] - 1 && b[2] < a[2] + 1 && b[3] < a[3] + 1;
   const big = (await findPictures(page, height, pdfjs.OPS)).images.filter((r) => inRegion(r) && (r[2] - r[0]) * (r[3] - r[1]) > 900);
@@ -151,6 +160,8 @@ if (step > 1) {
   // The step's own picture can have bits of an arrow inside it, but those are small.
   const inBox = (a, b) => b[0] > a[0] + 4 && b[1] > a[1] + 4 && b[2] < a[2] - 4 && b[3] < a[3] - 4;
   const fill = (r) => others.filter((o) => inBox(r, o)).filter((o, _, list) => !list.some((b) => holds(b, o))).reduce((sum, o) => sum + size(o), 0) / size(r);
+  // A frame with "1:1" shows a piece at its real size, for measuring. It is no assembly.
+  for (const t of (await page.getTextContent()).items) if (/^\d+:\d+$/.test(t.str.trim())) others.splice(0, others.length, ...others.filter((r, _, all) => { const f = all.find((o) => over(o, [t.transform[4] + 3, height - t.transform[5] - 3]) && size(o) < 0.1 * height * page.view[2]); return !f || (r !== f && !holds(f, r)); }));
   const box = others.filter((r) => fill(r) > 0.25).sort((a, b) => size(b) - size(a))[0];
   if (box && !check) {
     boxes.push(box);
@@ -190,10 +201,24 @@ if (step > 1) {
   const floor = Math.max(...callouts.map((c) => c.rect[3]));
   rect = others.filter((r) => r[3] > floor + 10).sort((a, b) => size(b) - size(a))[0];
   // Far smaller than what is already built: this step starts something of its own, which joins the rest later.
-  if (!check && rect && pieces.length > 1 && !box && built.length > 3) {
+  if (!check && !joins && rect && pieces.length > 1 && !box && built.length > 3) {
     const seen = built.flatMap((p) => shape(p.part).triangles.filter((_, i) => i % 5 === 0).map((t) => project(place(p.at, t.v[0]), { around: before[0], up: before[1] })));
     const wide = (Math.max(...seen.map((s) => s[0])) - Math.min(...seen.map((s) => s[0]))) * before[2];
-    if (rect[2] - rect[0] < 0.6 * wide) {
+    // Or nothing in the picture has a color of what is built.
+    const [l, t, rr, bb] = rect.map((v) => Math.round(v * SCALE)), image = canvas.getContext('2d').getImageData(l, t, rr - l, bb - t), now = label(image, edgeColour(image), palette, null, true, true);
+    const ours = new Set(pieces.map((p) => paletteOf.get(p.colour))), theirs = new Set(built.map((p) => paletteOf.get(p.colour)).filter((v) => !ours.has(v)));
+    let old = 0, all = 0; // blurred edges can look like any color, so only even patches count
+    now.labels.forEach((v, i) => { if (v && v !== DARK && v !== RED && v !== UNSURE && [2, -2, 2 * now.w, -2 * now.w].every((d) => now.labels[i + d] === v)) { all++; if (theirs.has(v)) old++; } });
+    const shaft = pieces.find((p) => axes(p.part).some((a) => a.shaft));
+    if (shaft && old < 0.1 * all) {
+      apart0.push(step - 1);
+      console.log(`A model of its own starts here with ${shaft.element} (${shaft.part}), an axle; step ${step - 1} waits`);
+      threaded = true;
+      // Both lie with their axle line upright; the page tells which way that points.
+      const upright = (p) => { const [x, y, z] = axes(p.part)[0].dir; return Math.abs(x) > 0.9 ? [0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1] : Math.abs(z) > 0.9 ? [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0] : turned(0); };
+      built = [{ ...shaft, at: upright(shaft) }];
+      units = pieces.filter((p) => p !== shaft).map((p) => [{ ...p, at: upright(p) }]);
+    } else if (rect[2] - rect[0] < 0.6 * wide) {
       apart0.push(step - 1);
       const area = (p) => { const v = shape(p.part).triangles.flatMap((t) => t.v); return [0, 2].reduce((n, k) => n * (Math.max(...v.map((c) => c[k])) - Math.min(...v.map((c) => c[k]))), 1); };
       const base = [...pieces].sort((a, b) => area(b) - area(a))[0];
@@ -227,7 +252,47 @@ if (check) {
   built.forEach((p, i) => { if (flags.includes('--all') || i >= built.length - pieces.length) turnsOf(camera, built, i); });
   process.exit(0);
 }
-const blobs = step > 1 ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])]) : []; // new pieces drawn apart from the model
+// Two pieces drawn apart, with an arrow that runs through one along the other.
+function startOnAxle() {
+  const { w, h, labels } = whole, seen = new Uint8Array(w * h), found = [], before0 = new Uint8Array(labels);
+  for (let s = 0; s < w * h; s++) {
+    if (seen[s] || !labels[s] || labels[s] === RED || labels[s] === UNSURE) continue;
+    const dots = [s], box = [w, h, 0, 0]; seen[s] = 1;
+    for (let n = 0; n < dots.length; n++) {
+      const i = dots[n], x = i % w, y = Math.floor(i / w);
+      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
+      for (const j of [i - 1, i + 1, i - w, i + w]) if (labels[j] && !seen[j] && labels[j] !== RED && labels[j] !== UNSURE) { seen[j] = 1; dots.push(j); }
+    }
+    if (dots.length > 60 * SCALE * SCALE) found.push({ dots, box, own: Uint8Array.from(labels, () => 0), before: before0 });
+  }
+  if (found.length !== 1 + units.length) throw new Error(`${found.length} shapes on the page for ${1 + units.length} pieces on an axle`);
+  for (const b of found) for (const i of b.dots) b.own[i] = labels[i];
+  const camera = { around: before[0], up: before[1], scale: before[2] * SCALE, flat: 0 }, frames = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]].map(([x, y, z]) => ({ at: [0, 0, 0, y ? 1 : 0, x, z, 0, y, x || z ? 1 : 0, 0, z, 0] })).map(({ at }) => {
+    const down = [at[4], at[7], at[10]], side = down[1] ? [1, 0, 0] : [0, 1, 0], third = [side[1] * down[2] - side[2] * down[1], side[2] * down[0] - side[0] * down[2], side[0] * down[1] - side[1] * down[0]];
+    return { at: [0, 0, 0, ...[0, 1, 2].flatMap((k) => [side[k], down[k], third[k]])] };
+  });
+  const ways = found.map((b) => ({ b, list: recogniseLifted(b, whole, camera, [[built[0]]], frames).filter((o) => o.frame) })).sort((a, b) => (b.list[0]?.score ?? 0) - (a.list[0]?.score ?? 0)), [{ b, list }] = ways, best = byEnds(b, list, [built[0]]);
+  console.log(`The axle: agreement ${best.score.toFixed(3)}, pointing ${[best.frame[4], best.frame[7], best.frame[10]].map((v) => v || 0).join(',')}; other way ${list.find((o) => String(o.frame) !== String(best.frame))?.score.toFixed(3)}`);
+  if (best.score < 0.5) throw new Error('Cannot find the axle on the page');
+  built[0].at = moved([built[0]], best.q, [0, 0, 0], best.frame)[0].at;
+  axleView = { ...camera, x: best.x, y: best.y };
+  for (const o of found) if (o !== b) for (const i of o.dots) whole.labels[i] = 0;
+  return found.filter((o) => o !== b);
+}
+let axleView = null;
+// A gear or an axle looks almost the same from either end; the lines on it tell which end shows.
+function byEnds(blob, list, unit) {
+  const ends = [...Map.groupBy(list.filter((o) => o.frame), (o) => String(o.frame.slice(3))).values()].map((l) => l[0]).filter((o) => o.score > list[0].score - 0.08);
+  for (const o of ends) {
+    const model = moved(unit, o.q, [0, 0, 0], [0, 0, 0, ...o.frame.slice(3)]);
+    o.lines = closeup({ ...whole, labels: blob.before }, { around: before[0], up: before[1], scale: before[2] * SCALE, flat: 0, x: o.x, y: o.y }, model, 0, true).find((t) => !t.q).edges;
+  }
+  ends.sort((a, b) => b.lines - a.lines);
+  console.log(`  By the lines on ${unit[0].element}: ${ends.map((o) => `${[o.frame[4], o.frame[7], o.frame[10]].map((v) => v || 0).join(',')} ${o.lines.toFixed(3)}`).join('; ')}`);
+  if (ends.length > 1 && ends[0].lines - ends[1].lines < 0.02) throw new Error(`Cannot tell which end of ${unit[0].element} shows`);
+  return ends[0];
+}
+const blobs = threaded ? startOnAxle() : step > 1 ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])]) : []; // new pieces drawn apart from the model
 // About two pixels per point, however large the model gets.
 const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = whole.labels.includes(RED);
 if (step > 1 && !line) throw new Error('No red line around a new piece in this picture');
@@ -314,6 +379,8 @@ const toLarge = (c) => ({ ...c, scale: c.scale * large.f, x: (c.x - whole.box[0]
 function settled(camera, model, aim = middle(model)) {
   const { camera: c, off, share } = settle(whole, toWhole({ ...camera, aim }), model);
   console.log(`Lines laid over the page: around ${c.around.toFixed(2)}, up ${c.up.toFixed(2)}, ${(off / SCALE).toFixed(2)} points off on average, ${(share * 100).toFixed()}% found`);
+  // A few small pieces have too few lines to measure by, and the fit can run off. A step is never drawn a few degrees beside the usual angles.
+  if (model.length < 5 && before && (apart(c.around, camera.around) > 2 || Math.abs(c.up - camera.up) > 2)) { console.log('  That is too far off, so the view stays as it was'); return camera; }
   return toLarge(c);
 }
 
@@ -437,19 +504,21 @@ function thoroughView() {
 const thoroughPlace = (camera) => [0, 1, 2, 3].flatMap(spots).map((o) => judge({ ...o, placed: [{ ...o, unit: 0 }] }, camera)).sort((x, y) => y.score - x.score).slice(0, 8)
   .map((o) => judge(o, tune(large, o.model, camera, { around: 1, up: 1, scale: 0.01, x: 1, y: 1 }, false).camera)).sort((x, y) => y.score - x.score);
 
-let slow = flags.includes('--thorough'), view = slow ? null : quickView();
-if (!view || view.score < GOOD - (line ? 0.1 : 0)) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
+let slow = flags.includes('--thorough'), view = threaded ? { camera: { ...toLarge(axleView), aim: middle(built) }, score: compare(large, built, toLarge(axleView), true) } : slow ? null : quickView();
+if (!threaded && (!view || view.score < GOOD - (line ? 0.1 : 0))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
 console.log(`Already built, alone: ${angles(view)}`);
-if (line) view.camera = settled(view.camera, built);
+if (line && !threaded) view.camera = settled(view.camera, built); // an axle alone has too few lines to measure by
 const lifted = blobs.map((blob) => {
-  const list = recogniseLifted(blob, whole, toWhole(view.camera), units, framesOf(built)).filter((o, i, all) => all.findIndex((p) => p.unit === o.unit && p.q === o.q && p.frame === o.frame) === i), best = list[0], unit = units[best?.unit]; // the best spot of each turn
+  const list = recogniseLifted(blob, whole, toWhole(view.camera), units, [...framesOf(built), ...(units.some(onAxle) ? axleFrames(built) : [])]).filter((o, i, all) => all.findIndex((p) => p.unit === o.unit && p.q === o.q && p.frame === o.frame) === i)
+    .filter((o) => !o.frame || threaded || !onAxle(units[o.unit]) || !onAxle(built) || slides(built, moved(units[o.unit], o.q, [0, 0, 0], [0, 0, 0, ...o.frame.slice(3)]), { ...toWhole(view.camera), flat: 0 }, o).some((s) => s.aside < 4)), best = threaded ? byEnds(blob, list, units[0]) : list[0], unit = units[best?.unit]; // the best spot of each turn
   const alike = (q) => unit.length === 1 && !turnsOnTheSpot(unit[0]).some((t) => t.q === (q - best.q + 4) % 4);
   // A half turn of a symmetric piece gives the same drawing, which is no other answer.
-  const other = list.find((o) => units[o.unit][0].element !== unit[0].element || o.frame !== best.frame || (o.q !== best.q && !(alike(o.q) && best.score - o.score < 0.01))) ?? { score: 0 };
+  const other = list.find((o) => units[o.unit][0].element !== unit[0].element || o.frame !== best.frame || (o.q !== best.q && !(alike(o.q) && best.score - o.score < 0.01) && !threaded && !(best.frame && onAxle(unit) && best.score - o.score < 0.01))) ?? // round about an axle, so its turn does not matter
+    { score: 0 };
   if (!best) throw new Error('A lifted piece looks like none of the new pieces');
   console.log(`Lifted off the model: ${unit.map((p) => p.element).join('+')}, turn ${best.q}, agreement ${best.score.toFixed(3)}, next ${other.score.toFixed(3)}`);
   // A small shape seldom agrees well, so a clear lead counts too. Its arrows must fit as well.
-  if (best.score < 0.5 || best.score - other.score < (best.score < GOOD ? 0.08 : CLEAR)) throw new Error('Cannot tell which piece is lifted off the model');
+  if (best.score < (threaded ? 0.4 : 0.5) || !threaded && best.score - other.score < (best.score < GOOD ? 0.08 : CLEAR)) throw new Error('Cannot tell which piece is lifted off the model');
   units.splice(best.unit, 1);
   return { blob, seen: best, unit };
 });
@@ -486,7 +555,7 @@ options.slice(0, 3).forEach((o, i) => {
   for (const p of o.placed) console.log(`     ${name(p.unit)}: turn ${p.q} ${p.level} at ${p.move.join(',')}${p.frame ? ' in a frame of its own' : ''}, over ${p.covers.length} studs, under ${p.holds.length}`);
 });
 const placed = { drawings: work.drawings, time: performance.now() };
-best = { ...best, camera: settled(best.camera, best.model) };
+if (!threaded) best = { ...best, camera: settled(best.camera, best.model) };
 for (const o of best.placed) o.unit = units[o.unit];
 // Then a close look at each new piece on its own: one that is turned on the spot hardly changes the page as a whole.
 if (line) {
@@ -507,11 +576,20 @@ if (line) {
 // This page also shows how the step before ended up, which confirms it, above all for a piece that was drawn lifted off.
 if (line && step > 2) {
   const earlier = fs.existsSync(stepFile(step - 2)) ? countPieces(stepFile(step - 2)) : built.length;
-  const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150);
+  const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150 && s.p.colour !== 0); // black pieces are printed with white lines, which says little
   if (seen.length) console.log(`The step before, seen on this page: ${seen.map((s) => `${s.p.element} ${s.score.toFixed(2)}${s.score < 0.4 ? ' LOOKS WRONG' : ''}`).join(', ')}`);
 }
 // Pieces drawn apart from the model go on last, where their arrows point.
 for (const { blob, seen, unit } of lifted) {
+  const whereSeen = toWhole(best.camera), pulled = moved(unit, seen.q, [0, 0, 0], seen.frame && [0, 0, 0, ...seen.frame.slice(3)]);
+  const slid = onAxle(unit) ? slides(best.model, pulled, { ...whereSeen, flat: 0 }, seen).filter((o) => o.aside < 4)[0] : null;
+  if (slid) {
+    console.log(`  ${unit.map((p) => `${p.element} (${p.part})`).join(' + ')}: turn ${seen.q}, slid ${slid.far.toFixed(0)} units along the axle until it touches, to ${slid.move.join(',')}, ${slid.aside.toFixed(1)} aside`);
+    const at = seen.frame ? { move: [0, 0, 0], frame: [...slid.move, ...seen.frame.slice(3)] } : { move: slid.move };
+    best.placed.push({ q: seen.q, ...at, covers: [], holds: [], unit, slid: seen.score });
+    best.model = [...best.model, ...moved(unit, seen.q, at.move, at.frame)];
+    continue;
+  }
   const list = seat(blob, seen, whole, toWhole(best.camera), best.model, unit), [first, second] = list;
   list.slice(0, 3).forEach((o) => console.log(`  ${unit[0].element} (${unit[0].part}): turn ${o.q} ${o.level} at ${o.move.join(',')}, over ${o.covers.length} studs, under ${o.holds.length}: arrows end ${o.miss.toFixed(1)} units off, ${o.aside.toFixed(1)} aside`));
   if (!first || first.miss > 8 || second && second.miss - first.miss < 4) throw new Error('Cannot tell where the arrows of the lifted piece point');
@@ -541,7 +619,8 @@ if (pictures) {
 }
 // A wrong piece throws off every step after it, so a doubtful one is not written down.
 // With every new piece drawn lifted off, its arrows gave the place, and there is no red line around it to go by.
-const doubt = line && !units.length ? (best.colours < 0.6 ? 'does not match the page well enough' : null) : line && (best.score < GOOD ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
+// What slid along an axle was recognised by itself, and stood in line with that axle.
+const doubt = threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < 0.5 ? 'does not match the page well enough' : null) : line && (best.score < GOOD ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
 if (doubt && !dry && !flags.includes('--accept')) process.exit(2);
 if (!dry) {

@@ -1,0 +1,23 @@
+0 FILE step-070.ldr
+0 Step 70 of 6619357.pdf
+0 Name: step-070.ldr
+0 // Placed by place-step.js: agreement 0.280, the only spot that fits
+0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera
+0 !PRINTED 42 -56.80 35.98 0.79870 369.48 183.90 0.000253
+0 // !APART steps whose models are not shown here, and are joined later
+0 !APART 63 67
+1 70 0 0 0 0 0 1 0 -1 0 1 0 0 24316.dat
+0 STEP
+1 19 0 0 21 1 0 0 0 1 0 0 0 1 6589.dat
+0 STEP
+1 71 0 -10 8 1 0 0 0 1 0 0 0 1 3700.dat
+0 STEP
+1 16 0 0 -26 1 0 0 0 0 -1 0 1 0 step-070-assembly.ldr
+0 STEP
+0 FILE step-070-assembly.ldr
+0 Assembly from step 70 of 6619357.pdf
+0 Name: step-070-assembly.ldr
+1 0 0 0 0 1 0 0 0 1 0 0 0 1 92947.dat
+0 STEP
+1 0 0 -8 0 1 0 0 0 1 0 0 0 1 14769.dat
+0 STEP

@@ -23,8 +23,9 @@ export function layoutSteps(pages) {
       }
       continue;
     }
-    for (const step of numbers) {
-      const box = page.boxes.filter((b) => Math.abs(b[0] - step.x) < 6 && b[3] <= step.top + 4).sort((a, b) => b[3] - a[3])[0];
+    for (const step of [...numbers].sort((a, b) => b.top - a.top)) {
+      // Not a box that another step's number stands under: this step has no parts of its own then.
+      const box = page.boxes.filter((b) => Math.abs(b[0] - step.x) < 6 && b[3] <= step.top + 4 && !numbers.some((o) => o !== step && Math.abs(o.x - step.x) < 30 && o.top < step.top && o.top >= b[3] - 4)).sort((a, b) => b[3] - a[3])[0];
       if (box) step.top = box[1];
     }
     const columns = [];
@@ -42,6 +43,11 @@ export function layoutSteps(pages) {
     columns.at(-1).right = page.width;
     for (const column of columns) {
       column.steps.sort((a, b) => a.top - b.top);
+      // A line across the column parts two steps where the lower one has no parts box.
+      for (const [i, step] of column.steps.entries()) {
+        const line = i && page.lines.find((l) => l[3] - l[1] < 3 && l[2] - l[0] > 0.6 * (column.right - column.left) && l[1] > column.steps[i - 1].top + 30 && l[1] < step.top);
+        if (line) step.top = line[1] + 6;
+      }
       column.steps.forEach((step, i) => {
         const bottom = column.steps[i + 1] ? column.steps[i + 1].top - 6 : page.height - FOOTER;
         step.rect = [column.left, i ? step.top - 6 : 0, column.right, bottom];

@@ -17,8 +17,9 @@ export function takeLifted(page, least, ways) {
     if (dots.length > least) list.push(dots);
   }
   list.sort((a, b) => b.length - a.length);
-  const blobs = [];
-  for (const dots of list.slice(1)) {
+  const blobs = [], stays = [], taken = new Uint8Array(w * h);
+  for (let dots of list) {
+    if (taken[dots[0]]) continue;
     const box = [w, h, 0, 0];
     let edge = 0, red = 0, bare = 0;
     for (const i of dots) {
@@ -26,12 +27,24 @@ export function takeLifted(page, least, ways) {
       box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
       for (const [d, one] of [[-3, -1], [3, 1], [-3 * w, -w], [3 * w, w]]) if (!labels[i + one] || labels[i + one] === RED) { edge++; if (labels[i + one] === RED || labels[i + d] === RED) red++; if (!labels[i + 4 * d]) bare++; }
     }
+    // A black piece is printed with white lines, which look like gaps in it. Then the closed red line tells what belongs to it.
+    if (bare < 0.7 * edge && red > 0.4 * edge) {
+      const ring = within(page, dots, 0.1 * w * h);
+      if (ring) {
+        dots = ring.dots; bare = red = edge; ring.box.forEach((v, k) => { box[k] = v; });
+        for (const i of dots) taken[i] = 1;
+      }
+    }
+    // The model itself is what has no red line all around it.
+    if (bare < 0.7 * edge || red < 0.5 * edge) stays.push(dots.length);
     if (bare < 0.7 * edge) continue; // part of the model, cut off by the red line
     if (red < 0.5 * edge) continue; // not a new piece: a page number, or the figure that walks along the page
     const own = new Uint8Array(w * h), arrows = new Uint8Array(labels);
     for (const i of dots) own[i] = labels[i];
     blobs.push({ dots, own, box, before: arrows });
   }
+  // Mostly the model is the largest shape. Only a new piece can be larger than a model that is still small (step 69).
+  if (blobs[0]?.dots === list[0] && !(Math.max(0, ...stays) > 0.25 * list[0].length)) blobs.shift();
   for (const { dots, box, own } of blobs) {
     for (const i of dots) labels[i] = 0;
     // Its red line goes as well, and the arrows as far as they are over bare page.
@@ -51,6 +64,26 @@ export function takeLifted(page, least, ways) {
     for (const i of arrows) labels[i] = 0;
   }
   return blobs;
+}
+
+// All that lies within the red line around `dots`, if that line is closed and has bare page beyond it.
+function within({ w, h, labels }, dots, most) {
+  const seen = new Uint8Array(w * h), all = [], box = [w, h, 0, 0];
+  let beyond = 0, bare = 0;
+  all.push(dots[0]); seen[dots[0]] = 1;
+  for (let n = 0; n < all.length; n++) {
+    if (all.length > most) return null;
+    const i = all[n], x = i % w, y = Math.floor(i / w);
+    if (x < 9 || y < 9 || x >= w - 9 || y >= h - 9) return null;
+    box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
+    for (const d of [1, -1, w, -w]) {
+      if (labels[i + d] !== RED) { if (!seen[i + d]) { seen[i + d] = 1; all.push(i + d); } continue; }
+      let t = 1;
+      while (t < 14 && labels[i + t * d] === RED) t++;
+      beyond++; if (!labels[i + (t + 2) * d]) bare++;
+    }
+  }
+  return bare > 0.7 * beyond ? { dots: all.filter((i) => labels[i] && labels[i] !== UNSURE), box } : null;
 }
 
 // Which unit the shape shows, in which turn, and where that unit's origin lands on the page.
@@ -79,7 +112,7 @@ export function recogniseLifted(blob, page, camera, units, frames) {
 // Not every stud needs an arrow: `arrows` says how many there are, if known.
 export function seat(blob, seen, page, camera, model, unit, arrows = Infinity) {
   const { w, h } = page, land = (p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; };
-  const world = (o, p) => (o.frame ? place(o.frame, p) : p), low = Math.max(...unit.map((p) => p.at[1] + shape(p.part).bottom));
+  const world = (o, p) => (o.frame ? place(o.frame, p) : p), standing = unit.filter((p) => p.at[7] > 0.999), low = Math.max(...(standing.length ? standing : unit).map((p) => p.at[1] + shape(p.part).bottom)); // a wheel on its side can hang lower, but joins nothing
   return joinSpotsOn(model, moved(unit, seen.q, [0, 0, 0])).filter((o) => String(o.frame) === String(seen.frame)).map((o) => {
     // Which way the studs point on the page, just here.
     const [x, y] = land(world(o, o.move)), tip = land(world(o, o.move.map((v, k) => (k === 1 ? v - 20 : v)))), size = Math.hypot(tip[0] - x, tip[1] - y), u = [(tip[0] - x) / size, (tip[1] - y) / size], across = Math.abs(u[0]) > 0.7;
