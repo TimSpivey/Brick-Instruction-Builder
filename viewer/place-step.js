@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { shape, place, combine, turned, draw, fit, project, middle, work, DARK } from './ldraw-shape.js';
+import { shape, place, combine, turned, draw, layer, fit, project, middle, work, DARK } from './ldraw-shape.js';
 import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, isRed } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, framesOf, useHalves } from './joints.js';
@@ -580,6 +580,21 @@ if (line) {
       const i = index++;
       if (isTop(p.part)) return p; // held by its hinge
       const [first, second] = turnsOf(camera, best.model, i);
+      // On a single stud a piece turns freely, so it may be drawn at any angle, such as the leaves of step 79.
+      const { cells } = body(p.part, turned(0));
+      if (o.unit.length === 1 && cells.length === 1 && turnsOnTheSpot(p).length === 4 && first.score < 0.8) {
+        const [cx, , cz] = cells[0], spun = (deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [cx - c * cx - s * cz, 0, cz + s * cx - c * cz, c, 0, s, 0, 1, 0, -s, 0, c]; };
+        const from = best.model[i].at, look = (deg) => ({ deg, score: closeup(whole, camera, best.model.map((m, k) => (k === i ? { ...m, at: combine(from, spun(deg)) } : m)), i, true).find((t) => !t.q).score });
+        let list = Array.from({ length: 24 }, (_, k) => look(k * 15)).sort((a, b) => b.score - a.score);
+        const next = list.find((l) => Math.abs(((l.deg - list[0].deg + 540) % 360) - 180) > 30);
+        list = [list[0], ...[-7.5, 7.5].map((d) => look((list[0].deg + d + 360) % 360))].sort((a, b) => b.score - a.score);
+        console.log(`    on one stud it turns freely: ${list[0].deg} degrees on fits ${list[0].score.toFixed(3)}, another way ${next.score.toFixed(3)}`);
+        if (list[0].score > first.score + 0.03 && list[0].score > next.score + 0.03) {
+          best.model[i] = { ...best.model[i], at: combine(from, spun(list[0].deg)) };
+          best.freely = true;
+          return { ...p, at: combine(p.at, spun(list[0].deg)) };
+        }
+      }
       if (!first.q || first.score - second.score < 0.01) return p;
       best.model[i] = { ...best.model[i], at: first.at };
       return { ...p, at: turnsOnTheSpot(p).find((t) => t.q === first.q).at };
@@ -587,10 +602,28 @@ if (line) {
   }
 }
 // This page also shows how the step before ended up, which confirms it, above all for a piece that was drawn lifted off.
+// If one of its pieces is not there, the step before is wrong, and nothing is built on it.
+let wrongBefore = null;
 if (line && step > 2) {
-  const earlier = fs.existsSync(stepFile(step - 2)) ? countPieces(stepFile(step - 2)) : built.length;
+  // Where a finished model was joined, the model that waited is what was there before.
+  const waits = (n) => (fs.existsSync(stepFile(n)) ? fs.readFileSync(stepFile(n), 'utf8').match(/^0 !APART (.*)$/m)?.[1].trim().split(' ').map(Number) ?? [] : []);
+  const was = waits(step - 2).length > waits(step - 1).length ? waits(step - 2).at(-1) : step - 2, started = waits(step - 1).length > waits(step - 2).length;
+  const earlier = started ? 0 : fs.existsSync(stepFile(was)) ? countPieces(stepFile(was)) : built.length;
   const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150 && s.p.colour !== 0); // black pieces are printed with white lines, which says little
   if (seen.length) console.log(`The step before, seen on this page: ${seen.map((s) => `${s.p.element} ${s.score.toFixed(2)}${s.score < 0.4 ? ' LOOKS WRONG' : ''}`).join(', ')}`);
+  // Leaves and flowers on a single stud only need the right stud and about the right direction.
+  const loose = (p) => p.at[7] > 0.999 && body(p.part, turned(0)).cells.length === 1;
+  // The page with those pieces and without them: where that makes a difference, it has to fit better with them.
+  const old = built.slice(earlier).filter((p) => p.colour !== 0 && !(p.colour > 32 && p.colour < 58) && !loose(p)); // clear pieces (LDraw 33 to 57) are printed nearly white
+  if (old.length && earlier && !threaded && !joins) {
+    const paint = (model) => draw(model, best.camera, large.w, large.h).map((v) => (v && v !== DARK ? model[v - 1].label : v));
+    const withThem = paint(best.model), without = paint(best.model.filter((p) => !old.some((o) => o.part === p.part && String(o.at) === String(p.at))));
+    let all = 0, right = 0, other = 0;
+    withThem.forEach((v, i) => { const a = large.labels[i], b = without[i]; if (v === b || [a, v].includes(DARK) || a === RED || a === UNSURE) return; all++; if (a === v) right++; if (a === b) other++; });
+    if (all > 60) console.log(`Step ${step - 1} on this page: ${all} pixels, right ${(100 * right / all).toFixed()}% with its pieces and ${(100 * other / all).toFixed()}% without`);
+    if (all > 200 && right < other) wrongBefore = { p: old[0] };
+  }
+  wrongBefore ??= seen.find((s) => s.score < 0.4 && s.area > 500 && old.includes(s.p));
 }
 // The step after shows this one finished: apart from its own new pieces, nothing may differ. So it tells the options apart.
 // Each gets the share of the page that is right, where any two of the options differ.
@@ -663,10 +696,26 @@ if (pictures) {
 }
 // A wrong piece throws off every step after it, so a doubtful one is not written down.
 // With every new piece drawn lifted off, its arrows gave the place, and there is no red line around it to go by.
+// Pieces turned freely had their red line compared before they were turned, so that is done again.
+if (best.freely) {
+  const camera = toWhole(best.camera), { w, h } = whole, mine = new Uint8Array(w * h);
+  const { labels: ids } = layer(best.model, camera, w, h);
+  ids.forEach((v, i) => { const n = v === DARK ? 0 : v; if (n > built.length) mine[i] = 1; });
+  let red = 0, near = 0;
+  for (let y = 8; y < h - 8; y++) for (let x = 8; x < w - 8; x++) {
+    const i = y * w + x;
+    if (whole.labels[i] !== RED) continue;
+    red++;
+    if (!mine[i] && [2, 4, 6, 8].some((d) => mine[i + d] || mine[i - d] || mine[i + d * w] || mine[i - d * w])) near++;
+  }
+  best.follows = near / Math.max(1, red); best.score = (compare(large, best.model, best.camera) + best.follows) / 2;
+  console.log(`After turning freely: red line ${best.follows.toFixed(3)}, agreement ${best.score.toFixed(3)}`);
+}
 // What slid along an axle was recognised by itself, and stood in line with that axle.
 const doubt = threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < 0.5 ? 'does not match the page well enough' : null) : line && (best.score < GOOD ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
-if (doubt && !dry && !flags.includes('--accept')) process.exit(2);
+if (wrongBefore) console.log(`NOT WRITTEN: this picture does not show ${wrongBefore.p.element} (${wrongBefore.p.part}) where step ${step - 1} has it, so look at that step first`);
+if ((doubt || wrongBefore) && !dry && !flags.includes('--accept')) process.exit(2);
 if (!dry) {
   const file = stepFile(step);
   if (fs.existsSync(file) && !flags.includes('--replace')) throw new Error(`${file} exists; add --replace to overwrite it`);
