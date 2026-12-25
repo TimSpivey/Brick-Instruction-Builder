@@ -57,6 +57,7 @@ const stepFile = (n) => path.join(ROOT, 'models', set, path.basename(booklet, '.
 // Pieces in a model, with those of its assemblies counted one by one.
 const countPieces = (file) => { const [first, ...rest] = fs.readFileSync(file, 'utf8').split(/^(?=0 FILE )/m), count = (t) => [...t.matchAll(/^1 .* (\S+)$/gm)].reduce((n, [, f]) => n + (f.endsWith('.dat') ? 1 : count(rest.find((r) => r.startsWith(`0 FILE ${f}`)))), 0); return count(first); };
 const fresh = pieces.at(-1);
+let apart0 = []; // steps whose models wait to be joined later, while something else is built apart from them
 let built = [{ ...pieces[0], at: turned(0) }], before = null, printedAt = null;
 if (step > 1) {
   const file = stepFile(check ? step : step - 1);
@@ -72,6 +73,7 @@ if (step > 1) {
     return [from ? { ...own, at: combine(from.at, at), assembly: { ...from, own: at } } : { ...own, at }];
   });
   built = read(main);
+  apart0 = text.match(/^0 !APART (.*)$/m)?.[1].trim().split(' ').map(Number) ?? [];
   printedAt = text.match(/^0 !PRINTED \S+ \S+ \S+ \S+ (\S+) (\S+)(?: (\S+))?/m)?.slice(1).map((v) => Number(v ?? 0));
   before = text.match(/^0 !PRINTED \S+ (\S+) (\S+) (\S+)/m)?.slice(1).map(Number); // around, up, points per unit
   before.push(printedAt[2]); // and how flat the picture is
@@ -184,7 +186,22 @@ if (step > 1) {
     work.drawings = 0;
   }
   if (box && check) { boxes.push(box); others.splice(0, others.length, ...others.filter((r) => r !== box && !holds(box, r))); }
-  rect = others.sort((a, b) => size(b) - size(a))[0];
+  // The model stands below the parts box. What is above that only shows what is about to be built.
+  const floor = Math.max(...callouts.map((c) => c.rect[3]));
+  rect = others.filter((r) => r[3] > floor + 10).sort((a, b) => size(b) - size(a))[0];
+  // Far smaller than what is already built: this step starts something of its own, which joins the rest later.
+  if (!check && rect && pieces.length > 1 && !box && built.length > 3) {
+    const seen = built.flatMap((p) => shape(p.part).triangles.filter((_, i) => i % 5 === 0).map((t) => project(place(p.at, t.v[0]), { around: before[0], up: before[1] })));
+    const wide = (Math.max(...seen.map((s) => s[0])) - Math.min(...seen.map((s) => s[0]))) * before[2];
+    if (rect[2] - rect[0] < 0.6 * wide) {
+      apart0.push(step - 1);
+      const area = (p) => { const v = shape(p.part).triangles.flatMap((t) => t.v); return [0, 2].reduce((n, k) => n * (Math.max(...v.map((c) => c[k])) - Math.min(...v.map((c) => c[k]))), 1); };
+      const base = [...pieces].sort((a, b) => area(b) - area(a))[0];
+      console.log(`A model of its own starts here with ${base.element} (${base.part}); step ${step - 1} waits`);
+      built = [{ ...base, at: turned(0) }];
+      units = units.filter((u) => u[0].element !== base.element || u !== units.find((o) => o[0].element === base.element));
+    }
+  }
 }
 units = units.map((u) => u.map((p) => ({ ...p, label: paletteOf.get(p.colour) })));
 for (const p of built) p.label = paletteOf.get(p.colour);
@@ -523,7 +540,8 @@ if (pictures) {
   fs.writeFileSync(path.join(pictures, `compare-${step}.png`), sheet.toBuffer('image/png'));
 }
 // A wrong piece throws off every step after it, so a doubtful one is not written down.
-const doubt = line && (best.score < GOOD ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
+// With every new piece drawn lifted off, its arrows gave the place, and there is no red line around it to go by.
+const doubt = line && !units.length ? (best.colours < 0.6 ? 'does not match the page well enough' : null) : line && (best.score < GOOD ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
 if (doubt && !dry && !flags.includes('--accept')) process.exit(2);
 if (!dry) {
@@ -551,6 +569,7 @@ if (!dry) {
     `0 // Placed by place-step.js: agreement ${best.score.toFixed(3)}, ${rival ? `next best ${rival.score.toFixed(3)}` : 'the only spot that fits'}`,
     '0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera',
     `0 !PRINTED ${region.page} ${c.around.toFixed(2)} ${c.up.toFixed(2)} ${(c.scale / SCALE).toFixed(5)} ${x.toFixed(2)} ${y.toFixed(2)} ${(c.flat ?? 0).toFixed(6)}`,
+    ...(apart0.length ? ['0 // !APART steps whose models are not shown here, and are joined later', `0 !APART ${apart0.join(' ')}`] : []),
     ...rows, ...[...inner].flatMap(([file, list]) => [`0 FILE ${file}`, `0 Assembly from ${file.replace(/^step-0*(\d+)-.*/, 'step $1')} of ${booklet}`, `0 Name: ${file}`, ...list.flatMap((p) => [row(p, p.assembly.own), '0 STEP'])]), ''].join('\n'));
   console.log(`Wrote ${path.relative(ROOT, file)}`);
 }

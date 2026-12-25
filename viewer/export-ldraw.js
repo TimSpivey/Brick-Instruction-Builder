@@ -24,6 +24,8 @@ const cannot = (message) => Object.assign(new Error(message), { status: 400 }); 
 export async function exportLdraw(set, booklet, only = null) {
   const name = booklet.replace(/\.pdf$/i, '');
   const files = [...await stepFiles(path.join(ROOT, 'models', set, name))].filter(([step]) => only === null || step <= only);
+  // Steps at the end that build something apart from the model wait until it is joined.
+  if (only === null) while (files.length > 1 && /^0 !APART /m.test(await fsp.readFile(files.at(-1)[1], 'utf8'))) files.pop();
   const last = files.at(-1)?.[0];
   if (!files.length) throw cannot('No step has a model yet');
   if (only !== null && last !== only) throw cannot(`Step ${only} has no model`);
