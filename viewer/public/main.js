@@ -19,12 +19,17 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v) || lo));
 const setName = () => state.booklet.split('/')[0];
 const fileName = () => state.booklet.split('/').at(-1);
 const checks = createChecks({
-  get address() { return state.booklet && `/api/checks?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}`; },
+  get booklet() { return state.booklet && fileName(); },
+  // Every booklet of the set, in order: the build runs on from one into the next.
+  get booklets() {
+    return (set?.booklets ?? []).map((b) => ({ name: b.booklet, steps: b.steps.map((s) => s.step), address: `/api/checks?set=${encodeURIComponent(set.set)}&booklet=${encodeURIComponent(b.booklet)}` }));
+  },
   get step() { return state.step; },
-  get steps() { return steps.map((s) => s.step); },
   save: (body) => post('/api/checks', { booklet: fileName(), ...body }),
-  open: (step) => openStep(step),
+  open: (step, booklet = fileName()) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)),
 }, modelView);
+// "Booklet 2": where a booklet comes in its set.
+const bookletName = (path, paths = files.booklets.map((b) => b.path)) => `Booklet ${paths.filter((p) => p.split('/')[0] === path.split('/')[0]).indexOf(path) + 1}`;
 const activeStep = () => steps.find((s) => s.step === state.step) ?? null;
 
 function saveState() {
@@ -58,7 +63,7 @@ async function openBooklet(path, page = 1, step = null) {
   state.booklet = path;
   $('parts-link').href = '/parts.html?set=' + encodeURIComponent(setName());
   steps = [];
-  checks.forget();
+  if (set?.set !== setName()) checks.forget();
   $('booklet').value = path;
   $('page-message').textContent = 'Opening booklet…';
   try {
@@ -189,7 +194,7 @@ async function showModel() {
   const again = !!file && !!shown?.startsWith(file.path + '|');
   shown = key;
   if (!again) checks.show(null);
-  $('model-title').textContent = `Step ${state.step}`;
+  $('model-title').textContent = `${bookletName(state.booklet)}, step ${state.step}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
   $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = !file;
@@ -281,7 +286,7 @@ async function refreshFiles() {
   files = await response.json();
   const paths = files.booklets.map((f) => f.path), names = JSON.stringify(paths), first = !state.booklet;
   if (names !== listed) {
-    $('booklet').replaceChildren(...paths.map((p) => new Option(p, p, false, p === state.booklet)));
+    $('booklet').replaceChildren(...paths.map((p) => new Option(`${p.split('/')[0]}, ${bookletName(p, paths).toLowerCase()}`, p, false, p === state.booklet)));
     listed = names;
   }
   if (!paths.length) $('page-message').textContent = 'No PDF found in the booklets folder.';

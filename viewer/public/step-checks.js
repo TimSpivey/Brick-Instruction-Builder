@@ -2,32 +2,35 @@
 const $ = (id) => document.getElementById(id);
 const make = (name, properties, ...children) => { const node = Object.assign(document.createElement(name), properties); node.append(...children); return node; };
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const STATES = { wrong: 'Wrong piece', again: 'Look again', checked: 'Checked', worth: 'Worth checking', none: 'Not checked' };
+const STATES = { wrong: 'Wrong piece', again: 'Look again', checked: 'Checked', worth: 'Worth checking', none: 'Not checked', empty: 'No model yet' };
 const stateOf = (c) => c.state ?? (c.worth.length ? 'worth' : 'none');
 
-// source: { address, step, steps, save(body), open(step) } for the booklet that is open; view: the model view.
+// source: { booklets: [{ name, steps, address }], booklet, step, save(body), open(step, booklet) }: the set, and what is open; view: the model view.
 export function createChecks(source, view) {
-  let all = {};          // what the server knows, per step
+  let all = {};          // what the server knows, per booklet and step
   let pieces = null;     // [{ piece, name }] of the model on screen, or null
   let picking = false;   // waiting for a click on a piece
   let picked = null;     // the piece the note is about
   let turn = 0, problem = '';
 
   async function load() {
-    const mine = ++turn, address = source.address;
-    if (!address) return;
+    const mine = ++turn, booklets = source.booklets;
+    if (!booklets.length) return;
     try {
-      const response = await fetch(address);
-      if (!response.ok) throw new Error(await response.text());
-      const answer = await response.json();
+      const answer = Object.fromEntries(await Promise.all(booklets.map(async ({ name, address }) => {
+        const response = await fetch(address);
+        if (!response.ok) throw new Error(await response.text());
+        return [name, await response.json()];
+      })));
       if (mine !== turn) return;
       all = answer;
     } catch (e) { if (mine !== turn) return; problem = `The checks could not be read: ${e.message}`; }
     render();
   }
+  const here = () => all[source.booklet]?.[source.step];
   function cancel() { picking = false; picked = null; $('wrong-note').value = ''; }
   function render() {
-    const c = pieces && all[source.step];
+    const c = pieces && here();
     $('check-tools').hidden = !c;
     renderList();
     view.pick(c && picking ? choose : null);
@@ -72,23 +75,25 @@ export function createChecks(source, view) {
   }
 
   function renderList() {
-    const known = source.steps.filter((s) => all[s]), missing = source.steps.length - known.length;
-    const tally = (state) => known.filter((s) => stateOf(all[s]) === state).length;
+    const rows = source.booklets.flatMap((b, i) => b.steps.map((step) => ({ step, booklet: b.name, number: i + 1, c: all[b.name]?.[step] })));
+    const known = rows.filter((r) => r.c), missing = rows.length - known.length;
+    const tally = (state) => known.filter((r) => stateOf(r.c) === state).length;
     $('list-count').textContent = `${tally('checked')} checked, ${tally('wrong')} with a wrong piece, ${tally('again')} to look at again, ${tally('worth')} worth checking.`
       + (missing ? ` ${count(missing, 'step')} ${missing === 1 ? 'has' : 'have'} no model yet.` : '');
     const had = document.activeElement?.closest?.('#list-steps button')?.dataset.step;
-    $('list-steps').replaceChildren(...known.map((step) => {
-      const c = all[step], state = stateOf(c);
-      const button = make('button', { onclick: () => source.open(step) }, make('b', { textContent: step }), make('span', { className: 'state ' + state, textContent: STATES[state] }),
-        make('span', { className: 'why', textContent: state === 'checked' ? '' : c.worth.join(', ') }));
-      button.dataset.step = step;
-      if (step === source.step) button.setAttribute('aria-current', 'step');
-      return make('li', {}, button);
+    $('list-steps').replaceChildren(...rows.flatMap(({ step, booklet, number, c }, i) => {
+      const state = c ? stateOf(c) : 'empty';
+      const button = make('button', { onclick: () => source.open(step, booklet) }, make('b', { textContent: step }), make('span', { className: 'state ' + state, textContent: STATES[state] }),
+        make('span', { className: 'why', textContent: !c || state === 'checked' ? '' : c.worth.join(', ') }));
+      button.dataset.step = `${booklet}/${step}`;
+      if (step === source.step && booklet === source.booklet) button.setAttribute('aria-current', 'step');
+      const row = make('li', {}, button);
+      return rows[i - 1]?.booklet === booklet ? [row] : [make('li', {}, make('h3', { textContent: `Booklet ${number} (${booklet.replace(/\.pdf$/i, '')})` })), row];
     }));
-    if (had) $('list-steps').querySelector(`[data-step="${had}"]`)?.focus();
+    if (had) $('list-steps').querySelector(`[data-step="${had}"]`)?.focus({ preventScroll: true });
   }
 
-  $('check-yes').onclick = () => save({ action: all[source.step].state === 'checked' ? 'uncheck' : 'check' });
+  $('check-yes').onclick = () => save({ action: here().state === 'checked' ? 'uncheck' : 'check' });
   $('check-wrong').onclick = () => { const on = !picking && !picked; cancel(); picking = on; problem = ''; render(); };
   $('wrong-form').onsubmit = (e) => { e.preventDefault(); save({ action: 'wrong', piece: picked.piece, note: $('wrong-note').value }); };
   $('wrong-cancel').onclick = () => { cancel(); render(); };
