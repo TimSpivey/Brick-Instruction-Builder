@@ -80,6 +80,21 @@ export function fillClear({ w, h, labels }, clear, known) {
   while (todo.length) { const i = todo.pop(), x = i % w; for (const j of [x && i - 1, x < w - 1 && i + 1, i - w, i + w]) if (j > 0 && j < w * h && !out[j] && (!labels[j] || open[j])) { out[j] = 1; todo.push(j); } }
   for (let i = 0; i < w * h; i++) if (!out[i] && labels[i] !== DARK && labels[i] !== RED && !known.has(labels[i])) labels[i] = clear;
 }
+// Takes the red ring around new pieces out of a small picture and leaves the arrows. Also takes out a glow that runs to the edge.
+export function unring(picture) {
+  const { w, h } = picture, labels = picture.labels.slice(), solid = (v) => v && v !== RED && v !== UNSURE;
+  const seen = new Uint8Array(w * h);
+  for (let s = 0; s < w * h; s++) {
+    if (seen[s] || !solid(labels[s])) continue;
+    const dots = [s]; let edge = false; seen[s] = 1;
+    for (let n = 0; n < dots.length; n++) { const i = dots[n], x = i % w; if (x === 0 || x === w - 1 || i < w || i >= w * (h - 1)) edge = true; for (const [j, ok] of [[i - 1, x > 0], [i + 1, x < w - 1], [i - w, i >= w], [i + w, i < w * (h - 1)]]) if (ok && !seen[j] && solid(labels[j])) { seen[j] = 1; dots.push(j); } }
+    if (edge) for (const i of dots) labels[i] = 0;
+  }
+  const step = (m, by, all) => { for (let n = 0; n < by; n++) m = m.map((v, i) => { const near = [m[i - 1], m[i + 1], m[i - w], m[i + w]]; return all ? (v && near.every(Boolean) ? 1 : 0) : (v || near.some(Boolean) ? 1 : 0); }); return m; };
+  const core = step(labels.map((v) => (solid(v) ? 1 : 0)), 3, true), piece = step(core, 4, false), around = step(core, 12, false);
+  labels.forEach((v, i) => { if ((v === RED && around[i]) || (solid(v) && !piece[i])) labels[i] = 0; });
+  return { ...picture, labels };
+}
 export const isRed = (c) => c[0] > 140 && c[1] < 70 && c[2] < 80;
 export const edgeColour = ({ width: w, height: h, data: d }) => {
   const edge = [...Array(w).keys(), ...Array.from({ length: w }, (_, x) => (h - 1) * w + x)];

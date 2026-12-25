@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { shape, place, combine, turned, draw, layer, fit, project, middle, work, DARK } from './ldraw-shape.js';
-import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, isRed } from './page-labels.js';
+import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, framesOf, useHalves } from './joints.js';
 import { buildAssembly } from './assembly.js';
@@ -48,9 +48,10 @@ const scan = json(path.join(data, 'scan.json')).booklets.find((b) => b.booklet =
 const fixed = json(path.join(data, 'pieces.json'), {}), parts = { ...json(path.join(data, 'parts.json')), ...fixed.parts };
 const found = scan?.steps.find((s) => s.step === step);
 if (!found) throw new Error('Unknown step');
-const [region] = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${step}`]?.regions ?? found.regions;
+const regions = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${step}`]?.regions ?? found.regions;
+let [region] = regions;
 const inRegion = ([l, t, r, b]) => (l + r) / 2 > region.rect[0] && (l + r) / 2 < region.rect[2] && (t + b) / 2 > region.rect[1] && (t + b) / 2 < region.rect[3];
-const callouts = scan.pieces.filter((p) => p.page === region.page && inRegion(p.rect));
+let callouts = scan.pieces.filter((p) => p.page === region.page && inRegion(p.rect));
 let pieces = callouts.flatMap((c) => {
   const element = fixed.elements?.[c.picture] ?? c.element;
   if (!parts[element]) throw new Error(`No LDraw part for ${element}`);
@@ -148,14 +149,53 @@ const redLabel = palette.findIndex(isRed) + 1; // 0: no red piece so far
 // ---- 1. The step picture ----
 const SCALE = 4; // pixels per PDF point
 const doc = await pdfjs.getDocument({ url: path.join(ROOT, 'booklets', set, booklet), verbosity: 0, standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' }).promise;
-const page = await doc.getPage(region.page), viewport = page.getViewport({ scale: SCALE });
-const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
-await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+let page, canvas;
+const open = async () => {
+  page = await doc.getPage(region.page);
+  const viewport = page.getViewport({ scale: SCALE });
+  canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+  await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
+};
+await open();
+// A step can take a page of its own for numbered pictures of an assembly, and show on the next page where it goes (step 86).
+let benched = null;
+if (step > 1 && regions.length > 1) {
+  const height = page.getViewport({ scale: 1 }).height, images = (await findPictures(page, height, pdfjs.OPS)).images.filter((r) => inRegion(r) && (r[2] - r[0]) * (r[3] - r[1]) > 900);
+  const numbers = [...new Map((await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 18).map((t) => [Number(t.str), [t.transform[4], height - t.transform[5]]])).entries()].sort((a, b) => a[0] - b[0]);
+  // Each number stands to the left of its picture. A glow around the last one is a larger picture that reaches back past the number.
+  const shown = numbers.map(([, [x, y]]) => images.filter((r) => r[0] > x + 5 && r[1] < y + 15 && r[3] > y - 20).sort((a, b) => a[0] - b[0])[0]);
+  if (numbers.length > 1 && numbers.every(([n], i) => n === i + 1) && shown.every(Boolean)) {
+    if (!check) benched = shown.map((r) => { const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? v - 2 : v + 2) * SCALE)); return canvas.getContext('2d').getImageData(l, t, rr - l, bb - t); });
+    region = regions[1]; callouts = [];
+    await open();
+  }
+}
 const [L, T, R, B] = region.rect.map((v) => Math.round(v * SCALE));
 const pixels = canvas.getContext('2d').getImageData(L, T, R - L, B - T);
 
 // New pieces are placed as units: a loose piece on its own, or a boxed assembly of several that moves as one.
 let units = joins ? [joins] : (step === 1 ? [fresh] : pieces).map((p) => [{ ...p, at: turned(0) }]), rect = null, boxes = [];
+if (benched) {
+  const wide = (part) => { const v = shape(part).triangles.flatMap((t) => t.v); return [0, 1, 2].map((k) => [Math.min(...v.map((c) => c[k])), Math.max(...v.map((c) => c[k]))]); };
+  // Glass and its frame are drawn around the same point in the parts library, so a pane that lies within a frame belongs in it.
+  const panes = [], rest = pieces.map((p) => ({ ...p }));
+  for (const pane of rest.filter((p) => p.colour > 32 && p.colour < 58)) {
+    const own = wide(pane.part), frame = rest.find((f) => f !== pane && !(f.colour > 32 && f.colour < 58) && !panes.some((o) => o.frame === f) && wide(f.part).every(([a, b], k) => a < own[k][0] && b > own[k][1]));
+    if (frame) { panes.push({ pane, frame }); rest.splice(rest.indexOf(pane), 1); console.log(`${pane.element} (${pane.part}) goes into ${frame.element} (${frame.part})`); }
+  }
+  const crops = benched.map((image) => unring(label(image, edgeColour(image), palette, null, true, true)));
+  const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));
+  const { built: made, left } = buildAssembly(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views);
+  for (const { pane, frame } of panes) {
+    const at = made.find((p) => p.element === frame.element && !p.glazed);
+    if (!at) throw new Error(`No frame left for ${pane.element}`);
+    at.glazed = true; made.push({ ...pane, label: paletteOf.get(pane.colour), at: at.at });
+  }
+  for (const p of made) { delete p.glazed; delete p.shown; }
+  units = [made, ...left.map((p) => [{ ...p, at: turned(0) }])];
+  console.log(`Assembly of ${made.length} pieces built on a page of its own${left.length ? `, ${left.length} loose` : ''}`);
+  work.drawings = 0;
+}
 if (step > 1) {
   const height = page.getViewport({ scale: 1 }).height, holds = (a, b) => b !== a && b[0] > a[0] - 1 && b[1] > a[1] - 1 && b[2] < a[2] + 1 && b[3] < a[3] + 1;
   const big = (await findPictures(page, height, pdfjs.OPS)).images.filter((r) => inRegion(r) && (r[2] - r[0]) * (r[3] - r[1]) > 900);
@@ -585,6 +625,24 @@ if (line && options[1]?.rank > options[0].rank - 0.05) {
   console.log(`Close answers by their lines: ${first === options[0] ? 'the first' : 'another one'} wins by ${byLines.toFixed(3)}`);
   if (byLines > 0.02) options = [first, leads[0].o, ...options.filter((o) => o !== first && o !== leads[0].o)];
 }
+// Stickers and prints can hold red too (step 90): specks and filled patches, where the red line is thin and goes around something.
+if (line && !joins && options[0].follows < 0.75 && !units.some(hingeOf)) {
+  const { w, h, labels } = large, seen = new Uint8Array(w * h), drop = [];
+  let all = 0;
+  for (let s = 0; s < w * h; s++) {
+    if (labels[s] !== RED || seen[s]) continue;
+    const dots = [s], b = [w, h, 0, 0]; seen[s] = 1;
+    for (let n = 0; n < dots.length; n++) { const i = dots[n], x = i % w, y = Math.floor(i / w); b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x + 1); b[3] = Math.max(b[3], y + 1); for (const j of [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1]) if (labels[j] === RED && !seen[j]) { seen[j] = 1; dots.push(j); } }
+    all += dots.length;
+    const wide = 12 * view.camera.scale;
+    if (Math.max(b[2] - b[0], b[3] - b[1]) < wide || (dots.length > 0.45 * (b[2] - b[0]) * (b[3] - b[1]) && Math.min(b[2] - b[0], b[3] - b[1]) > 0.4 * wide)) drop.push(...dots);
+  }
+  if (drop.length > 0.05 * all && drop.length < 0.95 * all) {
+    for (const i of drop) labels[i] = UNSURE;
+    const again = followLine(view.camera);
+    if (again[0]?.follows > options[0].follows + 0.1) { console.log(`Without ${drop.length} of ${all} red pixels that are no line: red line ${options[0].follows.toFixed(3)} becomes ${again[0].follows.toFixed(3)}`); options = again; } else for (const i of drop) labels[i] = RED;
+  }
+}
 // No studs fit an assembly: perhaps it only lies there.
 if (line && !joins && units.length === 1 && units[0].length > 1 && options[0].follows < 0.75) {
   const t0 = performance.now(), found = restOn(built, units[0].map((p) => ({ ...p, label: paletteOf.get(p.colour) })), view.camera, large, new Set(units[0].filter((p) => p.colour > 32 && p.colour < 58).map((p) => paletteOf.get(p.colour))));
@@ -626,6 +684,7 @@ if (line) {
   console.log('Close look at each new piece:');
   let index = built.length;
   for (const o of best.placed) {
+    const start = index, before1 = o.unit;
     o.unit = o.unit.map((p) => {
       const i = index++;
       if (isTop(p.part)) return p; // held by its hinge
@@ -649,6 +708,13 @@ if (line) {
       if (!first.q || first.score - second.score < 0.01) return p;
       best.model[i] = { ...best.model[i], at: first.at };
       return { ...p, at: turnsOnTheSpot(p).find((t) => t.q === first.q).at };
+    });
+    // A pane stands in its frame, so it turns along with it.
+    before1.forEach((p, k) => {
+      const frame = p.colour > 32 && p.colour < 58 ? before1.findIndex((f, n) => n !== k && String(f.at) === String(p.at)) : -1;
+      if (frame < 0) return;
+      o.unit[k] = { ...o.unit[k], at: o.unit[frame].at };
+      best.model[start + k] = { ...best.model[start + k], at: best.model[start + frame].at };
     });
   }
 }

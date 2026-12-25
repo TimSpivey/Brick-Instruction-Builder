@@ -58,7 +58,11 @@ function shapes({ w, h, labels }, wanted, least) {
 // An arrow's head holds most of its ink, so it points to the end nearest its middle of mass, even with the tip hidden.
 function arrow({ dots, box }, w) {
   const down = dots.reduce((sum, i) => sum + Math.floor(i / w) + 0.5, 0) / dots.length > (box[1] + box[3]) / 2;
-  return { x: (box[0] + box[2]) / 2, tip: down ? box[3] : box[1], down, box, size: dots.length };
+  // An upright arrow of which only the head is in sight is wide too, but it does not lean.
+  const mx = dots.reduce((sum, i) => sum + i % w, 0) / dots.length, my = dots.reduce((sum, i) => sum + Math.floor(i / w), 0) / dots.length;
+  let xy = 0, xx = 0, yy = 0;
+  for (const i of dots) { const x = i % w - mx, y = Math.floor(i / w) - my; xy += x * y; xx += x * x; yy += y * y; }
+  return { leans: Math.abs(xy) / Math.sqrt(xx * yy || 1) > 0.4, x: (box[0] + box[2]) / 2, tip: down ? box[3] : box[1], down, box, size: dots.length };
 }
 // Which piece, turned how, a separate shape shows.
 function recognise(picture, blob, pieces, camera) {
@@ -122,6 +126,8 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
   const colours = () => [0, ...built.map((p) => p.label)];
 
   pictures.forEach((picture, n) => {
+    // One piece and nothing left to add: this picture shows a sticker going on it (step 88).
+    if (built.length === 1 && !left.length) return;
     const least = picture.w * picture.h * 0.004;
     const arrows = shapes(picture, (v) => v === RED, least / 8).map((s) => arrow(s, picture.w));
     // Joins a shape that is pulled apart from the pieces so far. `origin` is where those stand on the page.
@@ -211,7 +217,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         return;
       }
       // Arrows at a slant: a piece is slid onto studs on the side. Either shape can be the one that stays.
-      if (blobs.length === 2 && arrows.every((a) => a.box[2] - a.box[0] > 0.4 * (a.box[3] - a.box[1]))) {
+      if (blobs.length === 2 && arrows.every((a) => a.leans && a.box[2] - a.box[0] > 0.4 * (a.box[3] - a.box[1]))) {
         const ways = blobs.map((goal, k) => {
           const standing = built.length ? null : recognise(picture, goal, left, camera)[0];
           const model = standing ? [{ ...standing.piece, at: turned(standing.q) }] : built, view = standing ?? lay(picture, built, camera, colours(), new Set()).camera, moving = blobs[1 - k];
@@ -227,6 +233,15 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         use(piece, landing(seen.q, spot.move, spot.frame));
         log(`Box ${n + 1}: slanted arrows, ${name(piece)}, turn ${seen.q}, on the side at ${spot.move.join(',')}, agreement ${ways[0].score.toFixed(3)}, other way about ${ways[1].score.toFixed(3)}; arrows end ${spot.miss.toFixed(1)} off`);
         return;
+      }
+      // The red ring around a new piece can cut it off from what it already stands on.
+      while (built.length && blobs.length > wanted) {
+        const gap = (a, b) => (Math.min(a.box[2], b.box[2]) - Math.max(a.box[0], b.box[0]) > 0 ? Math.max(a.box[1], b.box[1]) - Math.min(a.box[3], b.box[3]) : Infinity);
+        const [pair] = blobs.flatMap((a, i) => blobs.slice(i + 1).map((b) => ({ a, b, by: gap(a, b) }))).sort((x, y) => x.by - y.by);
+        if (pair.by > 6 * camera.scale) break;
+        blobs.splice(blobs.indexOf(pair.b), 1);
+        pair.a.dots = pair.a.dots.concat(pair.b.dots);
+        pair.a.box = pair.a.box.map((v, k) => Math[k < 2 ? 'min' : 'max'](v, pair.b.box[k]));
       }
       if (blobs.length !== wanted) throw new Error(`Box picture ${n + 1} shows ${blobs.length} separate shapes, which this cannot read yet`);
       blobs.sort((a, b) => a.box[1] - b.box[1]);
@@ -282,6 +297,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
       }
       options.sort((a, b) => b.score - a.score || a.q - b.q);
       if (!options.length) throw new Error(`Box picture ${n + 1}: nothing can join here`);
+      if (some && options[0].score < 0.15) return; // no piece explains it, so it is only how the drawing differs
       // Only the likely ones are drawn on the model, which also shows what hides what.
       const drawn = options.filter((o) => o.score > options[0].score - 0.1).slice(0, clear.size ? 40 : 8).map((o) => {
         const labels = draw([...built, { part: o.piece.part, at: landing(o.q, o.move, o.frame) }], view.camera, picture.w, picture.h), of = [...colours(), o.piece.label];
