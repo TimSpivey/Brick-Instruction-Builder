@@ -1,9 +1,9 @@
 // node export-ldraw.js <set> <booklet.pdf> [step]
 // Joins the step models of a booklet into one LDraw file, exports\<set>\<booklet>.ldr, with one "0 STEP" per printed
-// step. BrickLink Studio, LeoCAD, LPub3D and other LDraw programs read those as building steps.
+// step, which LDraw programs read as building steps.
 // With a step number it writes the model as it stands at that step to <booklet>-step-NNN.ldr instead, without the
-// Submodels are in the same file. It is still named .ldr, because that is the only LDraw extension Studio's manual lists.
 // "0 STEP" lines of the steps before it. A small assembly that is new in that step keeps its own.
+// Submodels are in the same file. It is still named .ldr, because that is the only LDraw extension Studio's manual lists.
 //
 // The last step's model decides what is in the file and where. A piece belongs to the first step from which on it stays
 // where it is. Small assemblies stay submodels with their own steps. The file is read back and must hold the same
