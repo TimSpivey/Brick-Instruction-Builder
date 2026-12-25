@@ -353,7 +353,7 @@ async function handle(req, res) {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = url.searchParams.get('step');
     if (!/^\w+$/.test(set) || !/^[\w-]+\.pdf$/i.test(booklet) || !/^[1-9]\d*$/.test(step ?? '1')) throw bad('Unknown step');
     const { text, last } = await exportLdraw(set, booklet, step === null ? null : Number(step));
-    const name = `${set}-${booklet.replace(/\.pdf$/i, '')}-${step === null ? `all-steps-to-${last}` : `step-${last}`}.mpd`;
+    const name = `${set}-${booklet.replace(/\.pdf$/i, '')}-${step === null ? `all-steps-to-${last}` : `step-${last}`}.ldr`;
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
     return send(res, 200, 'text/plain; charset=utf-8', text);
   }

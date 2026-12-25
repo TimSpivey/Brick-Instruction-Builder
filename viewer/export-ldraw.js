@@ -1,7 +1,8 @@
 // node export-ldraw.js <set> <booklet.pdf> [step]
-// Joins the step models of a booklet into one LDraw file, exports\<set>\<booklet>.mpd, with one "0 STEP" per printed
+// Joins the step models of a booklet into one LDraw file, exports\<set>\<booklet>.ldr, with one "0 STEP" per printed
 // step. BrickLink Studio, LeoCAD, LPub3D and other LDraw programs read those as building steps.
-// With a step number it writes the model as it stands at that step to <booklet>-step-NNN.mpd instead, without the
+// With a step number it writes the model as it stands at that step to <booklet>-step-NNN.ldr instead, without the
+// Submodels are in the same file. It is still named .ldr, because that is the only LDraw extension Studio's manual lists.
 // "0 STEP" lines of the steps before it. A small assembly that is new in that step keeps its own.
 //
 // The last step's model decides what is in the file and where. A piece belongs to the first step from which on it stays
@@ -89,7 +90,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const made = await exportLdraw(set, booklet, step ? Number(step) : null);
   for (const note of made.notes) console.log(note);
-  const target = path.join(ROOT, 'exports', set, booklet.replace(/\.pdf$/i, '') + (step ? `-step-${step.padStart(3, '0')}` : '') + '.mpd');
+  const target = path.join(ROOT, 'exports', set, booklet.replace(/\.pdf$/i, '') + (step ? `-step-${step.padStart(3, '0')}` : '') + '.ldr');
   await fsp.mkdir(path.dirname(target), { recursive: true });
   await fsp.writeFile(target, made.text);
   console.log(`${path.relative(ROOT, target)}: ${step ? `step ${step}` : `${made.last} steps`}, ${made.pieces} pieces, ${made.submodels} submodels, same as step ${made.last}`);
