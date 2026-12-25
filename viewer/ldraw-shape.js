@@ -40,7 +40,7 @@ export function shape(part) {
         const child = t.slice(14).join(' ').replaceAll('\\', '/').toLowerCase(), next = combine(m, t.slice(2, 14).map(Number));
         const stud = /^stud(2|p\d+|a|2a|6a?|9|10|13|15|17a?|26|el)?\.dat$/.test(child);
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
-        walk(child, next, inStud || stud);
+        walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points
       } else if (t[0] === '2' || t[0] === '5') {
         // Type 5 lines only show where the surface turns away from the viewer; two more points tell when.
         const v = Array.from({ length: t[0] === '2' ? 2 : 4 }, (_, i) => place(m, t.slice(2 + i * 3, 5 + i * 3).map(Number)));
@@ -49,9 +49,9 @@ export function shape(part) {
         const n = Number(t[0]), v = Array.from({ length: n }, (_, i) => place(m, t.slice(2 + i * 3, 5 + i * 3).map(Number)));
         const [a, b, c] = v, p = b.map((q, i) => q - a[i]), q = c.map((r, i) => r - a[i]);
         const normal = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
-        const side = inStud && Math.abs(normal[1]) < 0.5 * Math.hypot(...normal);
-        triangles.push({ v: [a, b, c], side, stud: inStud });
-        if (n === 4) triangles.push({ v: [a, c, v[3]], side, stud: inStud });
+        const side = inStud && Math.abs(normal[0] * inStud[0] + normal[1] * inStud[1] + normal[2] * inStud[2]) < 0.5 * Math.hypot(...normal);
+        triangles.push({ v: [a, b, c], side, stud: !!inStud });
+        if (n === 4) triangles.push({ v: [a, c, v[3]], side, stud: !!inStud });
       }
     }
   };
