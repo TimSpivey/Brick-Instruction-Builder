@@ -1,0 +1,116 @@
+// The Checked and Wrong piece buttons of the open step, and the list of steps with what is known about them.
+const $ = (id) => document.getElementById(id);
+const make = (name, properties, ...children) => { const node = Object.assign(document.createElement(name), properties); node.append(...children); return node; };
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const STATES = { wrong: 'Wrong piece', again: 'Look again', checked: 'Checked', worth: 'Worth checking', none: 'Not checked' };
+const stateOf = (c) => c.state ?? (c.worth.length ? 'worth' : 'none');
+
+// source: { address, step, steps, save(body), open(step) } for the booklet that is open; view: the model view.
+export function createChecks(source, view) {
+  let all = {};          // what the server knows, per step
+  let pieces = null;     // [{ piece, name }] of the model on screen, or null
+  let picking = false;   // waiting for a click on a piece
+  let picked = null;     // the piece the note is about
+  let turn = 0, problem = '';
+
+  async function load() {
+    const mine = ++turn, address = source.address;
+    if (!address) return;
+    try {
+      const response = await fetch(address);
+      if (!response.ok) throw new Error(await response.text());
+      const answer = await response.json();
+      if (mine !== turn) return;
+      all = answer;
+    } catch (e) { if (mine !== turn) return; problem = `The checks could not be read: ${e.message}`; }
+    render();
+  }
+  function cancel() { picking = false; picked = null; $('wrong-note').value = ''; }
+  function render() {
+    const c = pieces && all[source.step];
+    $('check-tools').hidden = !c;
+    renderList();
+    view.pick(c && picking ? choose : null);
+    view.mark(c ? { wrong: [...c.wrong, ...c.earlier].map((m) => m.piece), changed: c.changed, picked: picked ? [picked.piece] : [] } : {});
+    if (!c) return;
+    const state = stateOf(c);
+    const elsewhere = c.earlier.length ? ` The model still has ${count(c.earlier.length, 'piece')} marked wrong in an earlier step.` : '';
+    $('check-state').className = 'state ' + state;
+    $('check-state').textContent = STATES[state];
+    $('check-text').textContent = problem || (picking ? 'Click the piece that is wrong. Esc cancels.' : {
+      wrong: '',
+      again: c.changed.length || c.gone ? `${count(Math.max(c.changed.length, c.gone), 'piece')} changed since you last looked.` : 'The model changed since you last looked.',
+      checked: '',
+      worth: `This step has ${c.worth.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`,
+      none: '',
+    }[state] + elsewhere);
+    $('check-yes').setAttribute('aria-pressed', state === 'checked');
+    $('check-yes').disabled = c.wrong.length > 0;
+    $('check-yes').title = c.wrong.length ? 'Remove the wrong marks first' : state === 'checked' ? 'Click to take the check back' : 'Every piece shown is placed correctly';
+    $('check-wrong').setAttribute('aria-pressed', picking || !!picked);
+    $('wrong-form').hidden = !picked;
+    if (picked) $('wrong-name').textContent = picked.name;
+    $('wrong-list').replaceChildren(...[...c.wrong, ...c.earlier].map((m) => {
+      const line = make('li', {}, make('span', { textContent: `${m.step ? `Step ${m.step}: ` : ''}${m.name}${m.note ? `: “${m.note}”` : ''}` }));
+      line.append(m.step ? make('button', { textContent: `Open step ${m.step}`, onclick: () => source.open(m.step) })
+        : make('button', { textContent: 'Remove mark', onclick: () => save({ action: 'unmark', piece: m.piece }) }));
+      return line;
+    }));
+  }
+  function choose(index) {
+    picking = false;
+    picked = pieces[index] ?? null;
+    render();
+    if (picked) $('wrong-note').focus();
+  }
+  async function save(body) {
+    const step = source.step;
+    problem = '';
+    try { await source.save({ step, seen: pieces.map((p) => p.piece), ...body }); if (step === source.step) cancel(); }
+    catch (e) { problem = `Not saved: ${e.message}.`; }
+    await load();
+  }
+
+  function renderList() {
+    const known = source.steps.filter((s) => all[s]), missing = source.steps.length - known.length;
+    const tally = (state) => known.filter((s) => stateOf(all[s]) === state).length;
+    $('list-count').textContent = `${tally('checked')} checked, ${tally('wrong')} with a wrong piece, ${tally('again')} to look at again, ${tally('worth')} worth checking.`
+      + (missing ? ` ${count(missing, 'step')} ${missing === 1 ? 'has' : 'have'} no model yet.` : '');
+    const had = document.activeElement?.closest?.('#list-steps button')?.dataset.step;
+    $('list-steps').replaceChildren(...known.map((step) => {
+      const c = all[step], state = stateOf(c);
+      const button = make('button', { onclick: () => source.open(step) }, make('b', { textContent: step }), make('span', { className: 'state ' + state, textContent: STATES[state] }),
+        make('span', { className: 'why', textContent: state === 'checked' ? '' : c.worth.join(', ') }));
+      button.dataset.step = step;
+      if (step === source.step) button.setAttribute('aria-current', 'step');
+      return make('li', {}, button);
+    }));
+    if (had) $('list-steps').querySelector(`[data-step="${had}"]`)?.focus();
+  }
+
+  $('check-yes').onclick = () => save({ action: all[source.step].state === 'checked' ? 'uncheck' : 'check' });
+  $('check-wrong').onclick = () => { const on = !picking && !picked; cancel(); picking = on; problem = ''; render(); };
+  $('wrong-form').onsubmit = (e) => { e.preventDefault(); save({ action: 'wrong', piece: picked.piece, note: $('wrong-note').value }); };
+  $('wrong-cancel').onclick = () => { cancel(); render(); };
+  $('wrong-form').onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); render(); $('check-wrong').focus(); } };
+  $('step-list').ontoggle = (e) => {
+    if (e.newState !== 'open') return;
+    const top = $('list-open').getBoundingClientRect().bottom + 6;
+    Object.assign($('step-list').style, { top: top + 'px', maxHeight: `calc(100vh - ${top + 12}px)` });
+    $('list-steps').querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
+  };
+
+  return {
+    load,
+    forget() { turn++; all = {}; renderList(); },
+    // Tells which pieces are on screen: after a model is loaded, or null when there is none.
+    show(next, again = false) {
+      pieces = next;
+      problem = '';
+      if (!again || (picked && !pieces?.some((p) => p.piece === picked.piece))) cancel();
+      render();
+    },
+    // Esc: gives true if there was something to stop.
+    stop() { if (!picking && !picked) return false; cancel(); render(); return true; },
+  };
+}

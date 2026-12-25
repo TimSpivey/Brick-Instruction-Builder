@@ -62,6 +62,57 @@ export function createModelView(stage, onView) {
     controls.update();
     render();
   }
+  // ---- Clicking and marking single pieces ----
+  let parts = [], onPick = null;   // parts: one group per piece, in the order the server lists them
+  let marked = {}, tints = [];
+  const TINTS = Object.fromEntries(Object.entries({ changed: '#f59a00', wrong: '#e0261b', picked: '#1467d8' }).map(([name, color]) =>
+    [name, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })]));
+  function findParts(pieces) {
+    const groups = [];
+    const walk = (node) => { for (const child of node.children) if (/\.dat$/i.test(child.name)) groups.push(child); else walk(child); };
+    walk(model);
+    // A piece whose part file is missing has nothing to show, so go by name as well as by order.
+    parts = pieces.map(({ piece }) => {
+      const at = groups.findIndex((g) => piece.endsWith(' ' + g.name.replaceAll('\\', '/').toLowerCase()));
+      return at < 0 ? null : { piece, group: groups.splice(at, 1)[0] };
+    });
+  }
+  function tint() {
+    for (const t of tints) t.removeFromParent();
+    tints = [];
+    const done = new Set();
+    for (const name of ['picked', 'wrong', 'changed']) for (const part of parts) {
+      if (!part || done.has(part) || !marked[name]?.includes(part.piece)) continue;
+      done.add(part);
+      const meshes = [];
+      part.group.traverse((o) => { if (o.isMesh) meshes.push(o); });
+      for (const mesh of meshes) {
+        const material = Array.isArray(mesh.material) ? mesh.material.map(() => TINTS[name]) : TINTS[name];
+        const t = new THREE.Mesh(mesh.geometry, material);
+        t.raycast = () => {};
+        mesh.add(t);
+        tints.push(t);
+      }
+    }
+    render();
+  }
+  let pressed = null;
+  renderer.domElement.addEventListener('pointerdown', (e) => { pressed = e.button ? null : [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    // A drag turns the model; only a click on the spot picks a piece.
+    if (!onPick || !pressed || Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 4) return;
+    const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    const x = (e.clientX - r.left) / r.width * 2 - 1, y = 1 - (e.clientY - r.top) / r.height * 2;
+    const from = new THREE.Vector3(x, y, -1).unproject(camera), to = new THREE.Vector3(x, y, 1).unproject(camera);
+    ray.set(from, to.sub(from).normalize());
+    const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    const hit = ray.intersectObject(model).find((h) => h.object.isMesh && shown(h.object));
+    if (!hit) return;
+    let at = -1;
+    for (let o = hit.object; o && at < 0; o = o.parent) at = parts.findIndex((p) => p?.group === o);
+    if (at >= 0) onPick(at);
+  });
+
   function disposeModel(root) {
     root.traverse((o) => { o.geometry?.dispose(); [o.material].flat().forEach((m) => m?.dispose()); });
   }
@@ -71,6 +122,7 @@ export function createModelView(stage, onView) {
     turn++;
     if (model) { scene.remove(model); disposeModel(model); model = null; }
     printed = null;
+    parts = []; tints = []; marked = {};
     render();
   }
 
@@ -79,6 +131,10 @@ export function createModelView(stage, onView) {
     clear,
     get printed() { return printed; },
     get pieces() { return model ? model.children.length : 0; },
+    // Calls back with the number of the piece that is clicked, until called again with null.
+    pick(callback) { onPick = model ? callback : null; stage.classList.toggle('picking', !!onPick); },
+    // Colors pieces: { wrong, changed, picked }, each a list of placements.
+    mark(next) { marked = next; tint(); },
     // Shows only the first n pieces, in the order they were placed.
     showPieces(n) { model?.children.forEach((piece, i) => { piece.visible = i < n; }); render(); },
     // Loads what a server address returns. Gives null if something else was opened meanwhile.
@@ -95,6 +151,8 @@ export function createModelView(stage, onView) {
       if (mine !== turn) { disposeModel(next); return null; }
       if (model) { scene.remove(model); disposeModel(model); }
       model = next;
+      tints = [];
+      findParts(answer.pieces ?? []);
       const p = answer.text.match(/^0 !PRINTED((?: -?[\d.]+){6})\s*$/m)?.[1].trim().split(' ').map(Number);
       printed = p ? { page: p[0], around: p[1], up: p[2], scale: p[3], x: p[4], y: p[5] } : null;
       // LDrawLoader loses the "draw both sides" flag of parts without certified

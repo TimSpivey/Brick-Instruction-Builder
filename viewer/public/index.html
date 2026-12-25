@@ -23,6 +23,7 @@
         <button id="step-prev" aria-label="Previous step" title="Previous step (Down arrow)">&#8249;</button>
         <label>Step <input id="step" type="number" min="1" placeholder="–"></label><span id="step-count"></span>
         <button id="step-next" aria-label="Next step" title="Next step (Up arrow)">&#8250;</button>
+        <button id="list-open" popovertarget="step-list">Step list</button>
       </div>
       <div class="stepper">
         <button id="zoom-out" aria-label="Zoom out">&minus;</button>
@@ -52,10 +53,26 @@
       <label id="placed-label">Pieces placed <input id="placed" type="range" min="1" step="1"> <output id="placed-count" for="placed"></output></label>
       <label>Printed picture on top <input id="print-mix" type="range" min="0" max="100" value="0"></label>
     </div>
+    <div class="tools" id="check-tools" hidden>
+      <span id="check-state"></span><span id="check-text" role="status"></span>
+      <button id="check-yes" aria-pressed="false">Checked</button>
+      <button id="check-wrong" aria-pressed="false" title="Mark a piece that is placed wrong">Wrong piece</button>
+      <form id="wrong-form" hidden>
+        <span id="wrong-name"></span>
+        <input id="wrong-note" maxlength="500" autocomplete="off" aria-label="What is wrong with it" placeholder="What is wrong with it? (optional)">
+        <button>Save as wrong</button>
+        <button type="button" id="wrong-cancel">Cancel</button>
+      </form>
+      <ul id="wrong-list"></ul>
+    </div>
     <div class="stage" id="model-stage"><canvas id="print" hidden></canvas><p id="model-empty" hidden></p></div>
     <p class="message" id="model-message" role="status"></p>
   </section>
 </main>
+<div id="step-list" popover aria-label="Step list">
+  <p id="list-count"></p>
+  <ol id="list-steps"></ol>
+</div>
 <template id="piece-template">
   <section class="piece" role="dialog">
     <header><h2></h2><button class="close" aria-label="Close">&times;</button></header>

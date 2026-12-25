@@ -22,6 +22,7 @@ You need Windows and [Node.js](https://nodejs.org/) 22 or newer.
 | `data\<set>\scan.json` | Steps and pieces found in the booklets | Yes |
 | `data\<set>\parts.json` | LEGO ID to LDraw part and color | Yes |
 | `data\<set>\step-rectangles.json`, `pieces.json` | Corrections made by hand in the viewer | Yes |
+| `data\<set>\checks.json` | Steps confirmed as right and pieces marked wrong, with their exact placements | Yes |
 | `data\<set>\pieces\` | Piece pictures cut out of the booklets | No, LEGO's artwork |
 | `booklets\<set>\` | LEGO's PDFs | No, LEGO's copyright |
 | `ldraw\`, `data\rebrickable\` | Parts library and tables | No, large downloads |
@@ -34,6 +35,13 @@ Run these inside `viewer\`:
 - `node scan.js <set>` finds the steps and pieces in the booklets. It never touches the corrections made by hand.
 - `node identify.js <set>` links each LEGO ID to an LDraw part.
 - `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving.
+- `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
+
+## Checking a step
+
+Open a step in the viewer and press **Checked** if every piece is placed correctly, or **Wrong piece** and then click the piece that is off. **Step list** shows which steps are worth checking: those with small pieces, three or more pieces at once, or a turned model.
+
+The file keeps the placements themselves, so rewriting or reordering a model does not matter. If a piece of a checked step moves, the step asks to be looked at again.
 
 ## How a piece is placed
 

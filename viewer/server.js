@@ -1,13 +1,14 @@
 // Local server for the instruction + LDraw viewer. No dependencies beyond Node.
 // Reads ../booklets/<set>/*.pdf, ../models/<set>/<booklet>/step-NNN.ldr, the parts library in
 // ../ldraw and the results of scan.js and identify.js in ../data/<set>.
-// Writes only corrections made in the viewer: ../data/<set>/step-rectangles.json and pieces.json.
+// Writes only what is corrected or checked in the viewer: ../data/<set>/step-rectangles.json, pieces.json and checks.json.
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -61,22 +62,6 @@ async function readLibraryFile(name) {
     } catch { /* try the next folder */ }
   }
   return null; // not cached, so a library added later is picked up
-}
-
-const normalize = (name) => name.trim().replaceAll('\\', '/').toLowerCase();
-
-// Splits an MPD into its "0 FILE" sections. A plain LDR becomes one section.
-function splitSections(text, fallbackName) {
-  const sections = [];
-  let current = null;
-  for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
-    const file = line.match(/^\s*0\s+FILE\s+(.+)$/i);
-    if (file) sections.push(current = { name: normalize(file[1]), lines: [] });
-    else if (/^\s*0\s+NOFILE\b/i.test(line)) current = null;
-    else if (current) current.lines.push(line);
-    else if (!sections.length && line.trim()) sections.push(current = { name: normalize(fallbackName), lines: [line] });
-  }
-  return sections;
 }
 
 function references(lines) {
@@ -178,7 +163,119 @@ async function saveElement(folder, { picture, element }) {
   if (!scan.booklets.some((b) => b.pieces.some((p) => p.picture === picture))) throw bad('Unknown piece');
   await changeJson(path.join(folder, 'pieces.json'), (all) => { (all.elements ??= {})[picture] = element; });
 }
-const SAVE = { '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+
+// ---- Checking the step models ----
+const once = new Map(); // answers that only depend on the parts library
+const remember = (key, make) => { if (!once.has(key)) once.set(key, make()); return once.get(key); };
+const titleOf = (name) => remember('title ' + name, async () => {
+  const text = await readLibraryFile(name);
+  if (text === null) { once.delete('title ' + name); return ''; }
+  const title = text.split(/\r?\n/)[0].replace(/^0\s+/, '').replace(/\s+/g, ' ');
+  const moved = title.match(/^~Moved to (\S+)/);
+  return moved ? await titleOf(normalize(moved[1]) + '.dat') || title : title;
+});
+const colourNames = () => remember('colours', async () => new Map([...(await fsp.readFile(path.join(LIBRARY, 'LDConfig.ldr'), 'utf8'))
+  .matchAll(/^0 !COLOUR (\S+)\s+CODE\s+(\d+)/gm)].map((m) => [m[2], m[1].replaceAll('_', ' ').toLowerCase()])));
+async function pieceName(line) {
+  const { colour, part } = readPlacement(line), name = (await colourNames().catch(() => new Map())).get(colour);
+  return `${await titleOf(part) || part}${name ? `, ${name}` : ''}`;
+}
+// The box around a part, as [smallest x y z, largest x y z] in LDraw units.
+const boxOf = (name) => remember('box ' + name, async () => {
+  const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  const add = (x, y, z) => [x, y, z].forEach((v, i) => { box[i] = Math.min(box[i], v); box[i + 3] = Math.max(box[i + 3], v); });
+  for (const line of (await readLibraryFile(name) ?? '').split(/\r?\n/)) {
+    const t = line.trim().split(/\s+/), n = t.slice(2).map(Number);
+    if (t[0] === '3' || t[0] === '4') for (let i = 0; i < Number(t[0]); i++) add(...n.slice(i * 3, i * 3 + 3));
+    if (t[0] !== '1') continue;
+    const inner = await boxOf(normalize(t.slice(14).join(' ')));
+    if (inner[0] > inner[3]) continue;
+    for (const x of [inner[0], inner[3]]) for (const y of [inner[1], inner[4]]) for (const z of [inner[2], inner[5]]) {
+      add(n[0] + n[3] * x + n[4] * y + n[5] * z, n[1] + n[6] * x + n[7] * y + n[8] * z, n[2] + n[9] * x + n[10] * y + n[11] * z);
+    }
+  }
+  return box;
+});
+async function isSmall(line) { // covers one stud at most
+  const box = await boxOf(readPlacement(line).part);
+  return box[3] - box[0] < 25 && box[5] - box[2] < 25;
+}
+
+const modelCache = new Map(); // file -> { modified, pieces, around }
+async function readModel(file) {
+  const { mtimeMs } = await fsp.stat(file);
+  const known = modelCache.get(file);
+  if (known?.modified === mtimeMs) return known;
+  const around = (await fsp.readFile(file, 'utf8')).match(/^0 !PRINTED \S+ (\S+)/m)?.[1];
+  const model = { modified: mtimeMs, pieces: await readPlacements(file), around: around === undefined ? null : Number(around) };
+  modelCache.set(file, model);
+  return model;
+}
+async function readBooklet(set, booklet) {
+  const models = new Map();
+  for (const [step, file] of await stepFiles(path.join(MODELS, set, booklet.replace(/\.pdf$/i, '')))) {
+    const model = await readModel(file).catch(() => null); // being rewritten just now
+    if (model) models.set(step, model);
+  }
+  return models;
+}
+const addedIn = (models, step) => compare(models.get(step - 1)?.pieces ?? [], models.get(step).pieces).fresh;
+
+// Everything the viewer shows about the checks of a booklet: { step: { state, wrong, worth, ... } }.
+async function readChecks(set, booklet) {
+  const checks = await readJson(path.join(DATA, set, 'checks.json'), {});
+  const models = await readBooklet(set, booklet);
+  const judged = judge(checks, booklet, new Map([...models].map(([step, m]) => [step, m.pieces])));
+  const answer = {};
+  for (const [step, model] of models) {
+    const { state, changed, gone, wrong, earlier, except } = judged.get(step), before = models.get(step - 1);
+    const worth = []; // why this step is a good one to check
+    if (before || step === 1) {
+      const added = addedIn(models, step), small = (await Promise.all(added.map(isSmall))).filter(Boolean).length;
+      if (small) worth.push(small > 1 ? `${small} small pieces` : 'a small piece');
+      if (added.length > 2) worth.push(`${added.length} pieces at once`);
+      if (before && before.around !== null && model.around !== null) {
+        const turn = Math.abs(((model.around - before.around) % 360 + 540) % 360 - 180);
+        if (turn > 5) worth.push('the model is turned');
+      }
+    }
+    const named = (list) => Promise.all(list.map(async (m) => ({ step: m.step, at: m.at, piece: m.piece, note: m.note, name: await pieceName(m.piece) })));
+    answer[step] = { state, worth, changed, gone: gone.length, excepted: except.length, wrong: await named(wrong), earlier: await named(earlier) };
+  }
+  return answer;
+}
+
+// Saves a check, a wrong piece, or takes one back. "seen" are the placements that were on screen.
+async function saveCheck(folder, { set, booklet, step, action, seen, piece, note }) {
+  if (!/^[\w-]+\.pdf$/i.test(booklet ?? '') || !Number.isInteger(step)) throw bad('Unknown step');
+  const models = await readBooklet(set, booklet), model = models.get(step);
+  if (!model) throw bad('This step has no model');
+  const pieces = model.pieces, lines = (v) => Array.isArray(v) && v.every((p) => typeof p === 'string');
+  if (!lines(seen)) throw bad('Bad model');
+  const d = compare(seen, pieces);
+  if (d.gone.length || d.fresh.length) throw bad('the model has just changed. Look at it again first');
+  const at = new Date().toISOString();
+  await changeJson(path.join(folder, 'checks.json'), (all) => {
+    const now = judge(all, booklet, new Map([...models].map(([n, m]) => [n, m.pieces]))).get(step);
+    const saved = all[`${booklet}/${step}`] ??= {};
+    if (action === 'check') {
+      if (now.wrong.length) throw bad('a piece in this step is marked wrong');
+      const except = now.earlier.map((e) => e.piece), right = compare(except, pieces).fresh;
+      saved.checked = { at, pieces: right, added: compare(except, addedIn(models, step)).fresh, ...(except.length && { except }) };
+    } else if (action === 'uncheck') delete saved.checked;
+    else if (action === 'wrong') {
+      if (!pieces.includes(piece)) throw bad('that piece is not in the model');
+      if (typeof note !== 'string' || note.length > 500) throw bad('the note is too long');
+      delete saved.checked;
+      saved.wrong = (saved.wrong ?? []).filter((m) => m.piece !== piece);
+      saved.wrong.push({ at, piece, note: note.trim(), pieces });
+    } else if (action === 'unmark') saved.wrong = (saved.wrong ?? []).filter((m) => m.piece !== piece);
+    else throw bad('Unknown action');
+    if (!saved.wrong?.length) delete saved.wrong;
+    if (!saved.checked && !saved.wrong) delete all[`${booklet}/${step}`];
+  });
+}
+const SAVE = { '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
@@ -186,7 +283,7 @@ async function handleSave(req, res, pathname) {
   if (!SAVE[pathname] || !req.headers['content-type']?.startsWith('application/json')
     || ![`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].includes(origin)) return send(res, 403, 'text/plain', 'Not allowed');
   let text = '';
-  for await (const chunk of req) if ((text += chunk).length > 1e5) throw bad('Too much data');
+  for await (const chunk of req) if ((text += chunk).length > 1e6) throw bad('Too much data');
   let body;
   try { body = JSON.parse(text); } catch { throw bad('Bad JSON'); }
   if (!body || !/^\w+$/.test(body.set ?? '')) throw bad('Unknown set');
@@ -244,17 +341,18 @@ async function handle(req, res) {
   if (pathname === '/api/model') {
     const full = inside(MODELS, url.searchParams.get('path') ?? '');
     if (!full || !fs.existsSync(full)) return send(res, 404, 'text/plain', 'Model not found');
-    return sendJson(res, await packModel(await fsp.readFile(full, 'utf8'), full));
+    const packed = await packModel(await fsp.readFile(full, 'utf8'), full), pieces = await readPlacements(full);
+    return sendJson(res, { ...packed, pieces: await Promise.all(pieces.map(async (piece) => ({ piece, name: await pieceName(piece) }))) });
+  }
+  if (pathname === '/api/checks') {
+    const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';
+    return sendJson(res, /^\w+$/.test(set) && /^[\w-]+\.pdf$/i.test(booklet) ? await readChecks(set, booklet) : {});
   }
   if (pathname === '/api/piece') {
     const part = url.searchParams.get('part'), colour = Number(url.searchParams.get('colour'));
     if (!isPart(part) || !Number.isInteger(colour)) return send(res, 404, 'text/plain', 'Part not found');
     const packed = await packModel(`0 Piece\n1 ${colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${part}.dat`, path.join(MODELS, 'piece.ldr'));
-    const titleOf = async (name) => ((await readLibraryFile(name)) ?? '').split(/\r?\n/)[0].replace(/^0\s+/, '').replace(/\s+/g, ' ');
-    let title = await titleOf(`${part}.dat`);
-    const moved = title.match(/^~Moved to (\S+)/);
-    if (moved) title = await titleOf(normalize(moved[1]) + '.dat') || title;
-    return sendJson(res, { ...packed, title });
+    return sendJson(res, { ...packed, title: await titleOf(`${part}.dat`) });
   }
   if (pathname === '/api/colours') return sendFile(req, res, path.join(LIBRARY, 'LDConfig.ldr'));
   for (const [prefix, base] of STATIC) {

@@ -1,6 +1,7 @@
 import { createPageView } from './page-view.js';
 import { createModelView } from './model-view.js';
 import { createOverlay, contains } from './step-overlay.js';
+import { createChecks } from './step-checks.js';
 import { openPiece, closePieces } from './piece-window.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +18,13 @@ const overlay = createOverlay($('overlay'), { onStep: (n) => openStep(n, state.p
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v) || lo));
 const setName = () => state.booklet.split('/')[0];
 const fileName = () => state.booklet.split('/').at(-1);
+const checks = createChecks({
+  get address() { return state.booklet && `/api/checks?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}`; },
+  get step() { return state.step; },
+  get steps() { return steps.map((s) => s.step); },
+  save: (body) => post('/api/checks', { booklet: fileName(), ...body }),
+  open: (step) => openStep(step),
+}, modelView);
 const activeStep = () => steps.find((s) => s.step === state.step) ?? null;
 
 function saveState() {
@@ -48,6 +56,8 @@ const copy = (regions) => regions.map((r) => ({ page: r.page, rect: [...r.rect] 
 async function openBooklet(path, page = 1, step = null) {
   closeStep();
   state.booklet = path;
+  steps = [];
+  checks.forget();
   $('booklet').value = path;
   $('page-message').textContent = 'Opening booklet…';
   try {
@@ -58,6 +68,7 @@ async function openBooklet(path, page = 1, step = null) {
       const mine = set.rectangles[`${fileName()}/${s.step}`];
       return { step: s.step, detected: s.regions, corrected: !!mine, regions: copy(mine?.regions ?? s.regions) };
     });
+    checks.load();
     $('step-count').textContent = steps.length ? `of ${steps.at(-1).step}` : '';
     if (!await pageView.open('/booklets/' + path.split('/').map(encodeURIComponent).join('/'))) return;
     if (step && steps.some((s) => s.step === step)) await openStep(step, page);
@@ -116,6 +127,7 @@ function closeStep() {
   shown = null;
   closePieces();
   modelView.clear();
+  checks.show(null);
   showStepTools();
   showOverlay();
   saveState();
@@ -174,6 +186,7 @@ async function showModel() {
   if (key === shown) return;
   const again = !!file && !!shown?.startsWith(file.path + '|');
   shown = key;
+  if (!again) checks.show(null);
   $('model-title').textContent = `Step ${state.step}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
@@ -187,6 +200,7 @@ async function showModel() {
   try {
     const answer = await modelView.open('/api/model?path=' + encodeURIComponent(file.path), again);
     if (!answer) return;
+    checks.show(answer.pieces, again);
     await showCompare(again);
     const m = answer.missing;
     if (m.length) $('model-message').textContent = `${m.length} part file${m.length > 1 ? 's' : ''} not found: ${m.slice(0, 8).join(', ')}${m.length > 8 ? '…' : ''}`;
@@ -235,7 +249,7 @@ $('print-mix').oninput = () => {
 };
 
 // ---- File lists. Polled so a model rewritten on disk reloads by itself. ----
-let listed = '';
+let listed = '', built = '';
 async function refreshFiles() {
   const response = await fetch('/api/files');
   if (!response.ok) throw new Error('the server answered ' + response.status);
@@ -250,6 +264,9 @@ async function refreshFiles() {
     const known = paths.includes(saved.get('booklet'));
     openBooklet(known ? saved.get('booklet') : paths[0], Number(saved.get('page')) || 1, Number(saved.get('step')) || null);
   } else if (!paths.includes(state.booklet)) openBooklet(paths[0]);
+  const models = JSON.stringify(files.models);
+  if (models !== built && !first) checks.load(); // a model changed, so its check may no longer hold
+  built = models;
   showModel();
 }
 let offline = false;
@@ -280,7 +297,7 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, #divider')) return;
   const action = {
     ArrowLeft: () => showPage(state.page - 1), ArrowRight: () => showPage(state.page + 1),
-    ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: closeStep,
+    ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : checks.stop() || closeStep()),
   }[e.key];
   if (action) { e.preventDefault(); action(); }
 });
