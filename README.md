@@ -2,7 +2,7 @@
 
 Builds LDraw models from LEGO instruction booklets, one step at a time, and shows each model next to the printed step so it can be checked.
 
-The first set is **76467**. Steps 1 to 165 of booklet 6619357 are placed.
+The first set is **76467**. Booklet 6619357 is complete (steps 1 to 167; step 168 adds no pieces), and so are steps 1 to 80 of booklet 6619358 (steps 81 and 82 add none).
 
 LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse this project.
 

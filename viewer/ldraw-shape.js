@@ -36,6 +36,8 @@ export function turned(quarters, move = [0, 0, 0]) {
 export function shape(part) {
   if (shapes.has(part)) return shapes.get(part);
   const triangles = [], studs = [], lines = [], allStuds = [], axes = [], bars = [], shaft = /Technic Axle\b/i.test(read(part.toLowerCase() + '.dat')[0] ?? ''); // studs point up, allStuds any way
+  const thins = []; // round, 4 thick: thin stalks and the holes for them
+  const arcs = []; // pieces of round openings 8 across, which clips are made of
   const walk = (name, m, inStud) => {
     for (const line of read(name)) {
       const t = line.trim().split(/\s+/);
@@ -46,6 +48,10 @@ export function shape(part) {
         // Holes an axle fits in have shapes of their own, or are a plain round opening of its size, 12 across.
         // A bar as thick as a minifigure's hand holds, 8 thick: it goes into hollow studs and clips.
         if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long >= 7 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01) bars.push({ ends: [next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])], long }); }
+        if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]]; if (Math.hypot(...by) > 3.5 && [[3, 6, 9], [5, 8, 11]].every((c) => Math.abs(Math.hypot(...c.map((k) => next[k])) - 2) < 0.01)) thins.push([next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])]); }
+        const arc = /^(48\/)?(\d+)-(\d+)cyli2?\.dat$/.exec(child);
+        if (arc && arc[2] !== arc[3]) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long > 6 && long < 12 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01 && Math.abs(Math.hypot(next[5], next[8], next[11]) - 4) < 0.01) arcs.push({ at: next.slice(0, 3).map((v, k) => v + by[k] / 2), dir: by.map((v) => v / long), long, share: arc[2] / arc[3] }); }
+        if (/^clip\d+\.dat$/.test(child)) arcs.push({ at: next.slice(0, 3), dir: [next[4], next[7], next[10]], long: 8, share: 0.7 });
         if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft, round: /(peghole|npegh|connhol|beamhole)/.test(child) }); }
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points
@@ -74,9 +80,11 @@ export function shape(part) {
     studs.push([x, sy, z]); allStuds.push({ at: [x, sy, z], down: [0, 1, 0], hollow: false });
     for (const t of plain) if (t.v.every((v) => inside(v) && v[1] <= sy + 0.01 && Math.hypot(v[0] - x, v[2] - z) < 6.1) && t.v.some((v) => v[1] < sy - 0.5)) { t.stud = true; t.side = t.v.some((v) => v[1] > sy - 0.5); }
   }
+  // A clip goes more than half way round, but not all the way.
+  const clips = arcs.filter((a, i) => arcs.findIndex((b) => Math.hypot(...a.at.map((v, k) => v - b.at[k])) < 0.5) === i).filter((a) => { const all = arcs.filter((b) => Math.hypot(...a.at.map((v, k) => v - b.at[k])) < 0.5).reduce((sum, b) => sum + b.share, 0); return all > 0.55 && all < 0.95; }).map(({ at, dir, long }) => ({ at, dir, long }));
   let bottom = -Infinity;
   for (const t of triangles) for (const v of t.v) bottom = Math.max(bottom, v[1]);
-  const result = { title: read(part.toLowerCase() + '.dat')[0] ?? '', triangles, studs, bottom, lines, allStuds, axes, bars };
+  const result = { title: read(part.toLowerCase() + '.dat')[0] ?? '', triangles, studs, bottom, lines, allStuds, axes, bars, clips, thins };
   shapes.set(part, result);
   return result;
 }

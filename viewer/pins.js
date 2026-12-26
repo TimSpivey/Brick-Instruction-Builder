@@ -7,7 +7,9 @@ export function pin(part) {
   if (known.has(part)) return known.get(part);
   const points = /pin/i.test(shape(part).title) && /technic/i.test(shape(part).title) ? shape(part).triangles.flatMap((t) => t.v) : [], xs = points.map((p) => p[0]), a = Math.min(...xs), b = Math.max(...xs);
   const collar = points.filter((p) => p[0] > a + 4 && p[0] < b - 4 && Math.hypot(p[1], p[2]) > 7).map((p) => p[0]);
-  const found = points.length && b - a > 30 && points.every((p) => Math.hypot(p[1], p[2]) < 9) && collar.length ? { ends: [a, b], collar: (Math.min(...collar) + Math.max(...collar)) / 2 } : null;
+  // Half a pin has a stud instead of its other end, and its collar right behind that (step 16 of booklet 2).
+  const wide = points.filter((p) => Math.hypot(p[1], p[2]) > 7).map((p) => p[0]), half = points.length && b - a > 20 && b - a <= 30 && wide.length && points.every((p) => Math.hypot(p[1], p[2]) < 9) && (Math.min(...wide) > b - 7 ? { ends: [a], span: [a, b], collar: Math.max(...wide) } : Math.max(...wide) < a + 7 ? { ends: [b], span: [a, b], collar: Math.min(...wide) } : null);
+  const found = half ? half : points.length && b - a > 30 && points.every((p) => Math.hypot(p[1], p[2]) < 9) && collar.length ? { ends: [a, b], span: [a, b], collar: (Math.min(...collar) + Math.max(...collar)) / 2 } : null;
   known.set(part, found);
   return found;
 }
@@ -40,7 +42,7 @@ const slots = (tip, long) => Array.from({ length: Math.max(1, Math.floor((tip.re
 const onSlot = (tip, hole, deep) => dot(tip.dir, hole.dir) > 0.99 && Math.hypot(...tip.at.map((v, k) => v - hole.at[k] - hole.dir[k] * deep)) < 1;
 const taken = (tip, holesThere, deep) => holesThere.some((h) => onSlot(tip, h, deep));
 export const freeTips = (model) => { const all = holes(model); return tips(model).filter((t) => slots(t, 20).some((d) => !taken(t, all, d))); };
-const freeHoles = (model) => { const all = tips(model); return holes(model).filter((h) => !all.some((t) => slots(t, 20).some((d) => onSlot(t, h, d)))); };
+const freeHoles = (model) => { const all = tips(model); return holes(model).filter((h, _, list) => !list.some((o) => dot(o.dir, h.dir) < -0.99 && Math.hypot(...o.at.map((v, k) => v - h.at[k])) < 1) && !all.some((t) => slots(t, 20).some((d) => onSlot(t, h, d)))); };
 // Where a unit, turned as it is, goes onto the pins of a model or puts its own pins into the model's holes. `way` is how it gets there.
 export function pinSpots(model, unit) {
   const list = [], there = holes(model), own = holes(unit), add = (tip, hole, sign, busy) => {
@@ -69,7 +71,7 @@ export function long(part) {
 export function threadSpots(model, part) {
   const own = long(part), list = [];
   if (!own) return list;
-  const lines = model.flatMap((p) => { const o = pin(p.part) ? { ends: pin(p.part).ends, dir: [1, 0, 0], pin: true } : long(p.part); return o ? [{ ...o, at: place(p.at, o.dir.map((v) => v * (o.ends[0] + o.ends[1]) / 2)), way: spin(p.at, o.dir), half: (o.ends[1] - o.ends[0]) / 2 }] : []; });
+  const lines = model.flatMap((p) => { const o = pin(p.part) ? { ends: pin(p.part).span, dir: [1, 0, 0], pin: true } : long(p.part); return o ? [{ ...o, at: place(p.at, o.dir.map((v) => v * (o.ends[0] + o.ends[1]) / 2)), way: spin(p.at, o.dir), half: (o.ends[1] - o.ends[0]) / 2 }] : []; });
   const half = (own.ends[1] - own.ends[0]) / 2, middle = own.dir.map((v) => v * (own.ends[0] + own.ends[1]) / 2);
   for (const host of lines.filter((l) => (own.rod ? l.pin : l.rod))) {
     const same = lines.map((l) => { const d = l.at.map((v, k) => v - host.at[k]), t = dot(d, host.way); return { ...l, t, off: Math.hypot(...d.map((v, k) => v - host.way[k] * t)) }; }).filter((l) => l.off < 1 && Math.abs(dot(l.way, host.way)) > 0.99);

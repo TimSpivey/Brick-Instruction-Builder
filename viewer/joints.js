@@ -1,6 +1,7 @@
 // Where pieces can join: studs of one piece in the underside of another. Only upright pieces, no drawing needed.
 import { shape, place, layer, combine, inverse } from './ldraw-shape.js';
 import { pin } from './pins.js';
+import { ends } from './ends.js';
 
 export const near = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 1;
 const known = new Map();
@@ -34,6 +35,11 @@ function cells(part) {
     if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? bottom : Math.round(low), z, stud ? stud[1] : Math.round(high)]);
   }
   for (const s of studs) if (!list.some((c) => near(c, s))) list.push([s[0], bottom, s[2], s[1]]);
+  // A wheel with open spokes goes on a stud with the round tube at its middle (step 17 of booklet 2).
+  if (!list.length && !studs.length && !shape(part).allStuds.length) {
+    const points = triangles.flatMap((t) => t.v), low = points.filter((v) => v[1] > bottom - 0.5), foot = [0, 2].map((k) => low.reduce((m, v) => [Math.min(m[0], v[k]), Math.max(m[1], v[k])], [Infinity, -Infinity])), [x, z] = foot.map(([a, b]) => (a + b) / 2);
+    if (foot.every(([a, b]) => b - a > 11 && b - a < 17) && low.every((v) => Math.hypot(v[0] - x, v[2] - z) > 5)) list.push([Math.round(x), bottom, Math.round(z), Math.round(Math.min(...points.map((v) => v[1])))]);
+  }
   // A cup stands on one round foot, and its handle sticks out to the side: the foot goes over the stud.
   if (list.length === 1 && !studs.length) {
     const low = triangles.flatMap((t) => t.v).filter((v) => v[1] > bottom - 0.5), foot = [0, 2].map((k) => low.reduce((m, v) => [Math.min(m[0], v[k]), Math.max(m[1], v[k])], [Infinity, -Infinity]));
@@ -63,6 +69,11 @@ function pins(part) {
 }
 export function body(part, at) {
   const { studs, bottom } = shape(part);
+  // A pipe takes a stud with an end that points down.
+  if (ends(part).length) {
+    const tall = shape(part).triangles.flatMap((t) => t.v.map((v) => place(at, v)[1])), top = Math.min(...tall), low = Math.max(...tall);
+    return { studs: [], cells: ends(part).filter((e) => spin(at, e.out)[1] > 0.999).map((e) => [...place(at, e.at), top]), top, bottom: low };
+  }
   // Tilted pieces, as on a hinge, neither join nor get in the way here.
   // Pins sit in holes, never on studs.
   if (at[7] < 0.999 || pin(part)) return { studs: [], cells: [], top: at[1], bottom: at[1] };
@@ -92,7 +103,7 @@ export function framesOf(model) {
     f.bodies = model.map((p) => {
       const at = combine(back, p.at), straight = at.map((v, k) => (k < 3 ? v : Math.round(v)));
       const studs = shape(p.part).allStuds.filter((s) => spin(at, s.down)[1] > 0.999).map((s) => place(at, s.at));
-      return square(at) ? { ...body(p.part, straight), studs } : { studs, cells: [], top: at[1], bottom: at[1] };
+      return square(at) || ends(p.part).length ? { ...body(p.part, straight), studs } : { studs, cells: [], top: at[1], bottom: at[1] };
     });
   }
   known2.set(model, { size: model.length, frames });

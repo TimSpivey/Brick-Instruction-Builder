@@ -43,7 +43,14 @@ export function takeLifted(page, least, ways, few = 0, theirs = new Set()) {
       }
     }
     // The model itself is what has no red line all around it.
-    const alone = red > 0.98 * edge ? 0.65 : 0.7; // with a red line all around it, a little more may be hidden, such as by its arrow
+    // With a closed red line and nothing at all of the model beyond it, its own nooks may leave little bare page (the sign of step 166).
+    let apart = false;
+    if (red > 0.98 * edge && bare < 0.65 * edge && bare > 0.5 * edge) {
+      const mine = new Set(dots); let other = 0;
+      for (const i of dots) for (const [d, one] of [[-3, -1], [3, 1], [-3 * w, -w], [3 * w, w]]) if (labels[i + one] === RED) { const v = labels[i + 4 * d]; if (v && v !== RED && !mine.has(i + 4 * d)) other++; }
+      apart = other < 0.05 * edge;
+    }
+    const alone = apart ? 0.5 : red > 0.98 * edge ? 0.65 : 0.7; // with a red line all around it, a little more may be hidden, such as by its arrow
     if (bare < alone * edge || red < 0.5 * edge) stays.push(dots.length);
     if (bare < alone * edge) continue; // part of the model, cut off by the red line
     // Something behind it and no arrow anywhere: it is already in place, sticking out of the model (step 145).
@@ -87,7 +94,7 @@ export function takeLifted(page, least, ways, few = 0, theirs = new Set()) {
 // All that lies within the red line around `dots`, if that line is closed and has bare page beyond it.
 function within({ w, h, labels }, dots, most) {
   const seen = new Uint16Array(w * h), all = [], box = [w, h, 0, 0];
-  let beyond = 0, bare = 0;
+  const over = [];
   all.push(dots[0]); seen[dots[0]] = 1;
   for (let n = 0; n < all.length; n++) {
     if (all.length > most) return null;
@@ -98,9 +105,12 @@ function within({ w, h, labels }, dots, most) {
       if (labels[i + d] !== RED) { if (!seen[i + d]) { seen[i + d] = 1; all.push(i + d); } continue; }
       let t = 1;
       while (t < 14 && labels[i + t * d] === RED) t++;
-      beyond++; if (!labels[i + (t + 2) * d]) bare++;
+      over.push([i, t, d]);
     }
   }
+  // Red lines within the shape, such as around the gaps between the spokes of a wheel, have more of it on their other side.
+  const outer = over.filter(([i, t, d]) => { for (let j = i + t * d, x = j % w, y = Math.floor(j / w); x >= box[0] && x < box[2] && y >= box[1] && y < box[3]; j += d, x = j % w, y = Math.floor(j / w)) if (seen[j]) return false; return true; });
+  const beyond = outer.length, bare = outer.filter(([i, t, d]) => [2, 4].some((n) => !labels[i + (t + n) * d])).length; // the line can have a soft edge
   return bare > 0.7 * beyond ? { dots: all.filter((i) => labels[i] && labels[i] !== UNSURE), box } : null;
 }
 

@@ -15,6 +15,26 @@ export function printed({ data: d }, back) {
 export const RED = 65534;
 export const UNSURE = 65533; // pure white: the booklet's own arrows, drawn over the model
 const arrowInk = (r, g, b) => (r < 90 && g > 110 && g < 200 && b > 190) || (r < 70 && g > 140 && b > 60 && b < 130 && g - r > 100);
+// Red pieces make a booklet draw green or blue arrows on the page itself as well (steps 53 to 58 of booklet 2). Those are painted red here,
+// unless a piece on the page (`mine`) has about that color. Returns which pixels those are.
+export function redArrows({ width: w, height: h, data: d }, mine, inside, least) {
+  const list = [];
+  // The rims of a piece mix with the page, and what is a paler shade of a piece is no ink either (step 157).
+  mine = [...mine, ...mine.filter((c) => Math.max(...c) - Math.min(...c) > 60).flatMap((c) => [0.15, 0.3, 0.45].map((t) => c.map((v) => v + (235 - v) * t)))];
+  for (let i = 0; i < w * h; i++) if (inside(i % w, Math.floor(i / w)) && arrowInk(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) && mine.every((c) => Math.hypot(d[i * 4] - c[0], d[i * 4 + 1] - c[1], d[i * 4 + 2] - c[2]) > 45)) list.push(i);
+  if (list.length < least) return [];
+  // The ink is not the same everywhere, so what is about as green or blue and lies against it belongs to it.
+  const seen = new Set(list);
+  for (let n = 0; n < list.length; n++) for (const j of [list[n] - 1, list[n] + 1, list[n] - w, list[n] + w]) {
+    const [r, g, b] = [0, 1, 2].map((k) => d[j * 4 + k]);
+    if (!seen.has(j) && Math.max(g, b) > r + 60 && g > r + 30 && mine.every((c) => Math.hypot(r - c[0], g - c[1], b - c[2]) > 45)) { seen.add(j); list.push(j); }
+  }
+  // Their soft edges as well, or those tie a lifted piece to the model.
+  const paint = [...list];
+  for (const i of list) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const j = (i + y * w + x) * 4; const c = [d[j], d[j + 1], d[j + 2]]; if ((Math.max(c[1], c[2]) > c[0] + 8 && c[1] > 60 && c[1] > c[0]) || (Math.abs(x) <= 1 && Math.abs(y) <= 1 && Math.max(...c) - Math.min(...c) > 35 && mine.every((m) => Math.hypot(...m.map((v, k) => v - c[k])) > 35))) paint.push(j / 4); }
+  for (const i of paint) { d[i * 4] = 205; d[i * 4 + 1] = 5; d[i * 4 + 2] = 25; }
+  return paint;
+}
 // In a box, `mine` are the colors of the pieces in it: only those can be mistaken for an arrow there.
 export function label(image, back, palette, keep, line = false, all = false, beside = false, mine = palette) {
   const { width: w, height: h, data: d } = image, out = new Uint16Array(w * h);
@@ -43,9 +63,11 @@ export function label(image, back, palette, keep, line = false, all = false, bes
       for (const [j, ok] of [[i - 1, x > 0], [i + 1, x < w - 1], [i - w, i >= w], [i + w, i < w * (h - 1)]]) if (ok && out[j] && !seen[j]) { seen[j] = id; stack.push(j); }
     }
   }
+  const red = new Uint32Array(sizes.length);
+  if (beside === 'ringed') out.forEach((v, i) => { if (v === RED) red[seen[i]]++; });
   const main = sizes.indexOf(Math.max(...sizes)), box = [w, h, 0, 0];
   for (let i = 0; i < w * h; i++) {
-    if (beside && sizes[seen[i]] > 0.02 * sizes[main] && seen[i] !== main) continue; // a model drawn beside it, about to be joined
+    if (beside && sizes[seen[i]] > 0.02 * sizes[main] && seen[i] !== main && (beside !== 'ringed' || red[seen[i]] > 0.05 * sizes[seen[i]])) continue; // a model drawn beside it, about to be joined, or a lifted piece that nothing ties to it
     if (seen[i] !== main) { out[i] = 0; continue; }
     const x = i % w, y = Math.floor(i / w);
     box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
@@ -183,4 +205,36 @@ export function redFaces({ w, h, labels }, piece, data) {
     }
     if (green < 0.1 * dots.length && dots.length > 0.4 * (box[2] - box[0]) * (box[3] - box[1])) for (const i of dots) labels[i] = piece;
   });
+}
+
+// White pieces are paler than the page, and read as gaps or as the booklet's own arrows. Patches of white get the label of the white piece;
+// thin ones, like the rim of an arrow, stay as they are.
+export function fillWhite({ w, h, labels }, data, page, white, thick, inside) {
+  const pale = new Uint8Array(w * h), done = new Uint8Array(w * h);
+  labels.forEach((v, i) => { if (v && v !== UNSURE && v !== white || !inside(i % w, Math.floor(i / w))) return; const [r, g, b] = [0, 1, 2].map((k) => data[i * 4 + k]); if (Math.min(r, g, b) > Math.max(...page) + 6 && Math.max(r, g, b) - Math.min(r, g, b) < 14) pale[i] = 1; });
+  for (let s = 0; s < w * h; s++) {
+    if (!pale[s] || done[s]) continue;
+    const patch = [s]; done[s] = 1; let wide = false;
+    for (let k = 0; k < patch.length; k++) {
+      const i = patch[k];
+      wide ||= [thick, -thick, thick * w, -thick * w].every((d) => pale[i + d]);
+      for (const n of [i + 1, i - 1, i + w, i - w]) if (pale[n] && !done[n]) { done[n] = 1; patch.push(n); }
+    }
+    if (wide) for (const i of patch) labels[i] = white;
+  }
+  // A side in the shade can be all but as gray as the page. It is closed in by lines, and still a little paler than what shows through a gap.
+  done.fill(0);
+  for (let s = 0; s < w * h; s++) {
+    if (labels[s] || done[s]) continue;
+    const patch = [s]; done[s] = 1; let open = false, sum = 0, red = 0, edge = 0;
+    for (let k = 0; k < patch.length; k++) {
+      const i = patch[k], x = i % w;
+      sum += Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+      if (x === 0 || x === w - 1 || i < w || i >= w * (h - 1) || !inside(x, Math.floor(i / w))) { open = true; }
+      for (const n of [i + 1, i - 1, i + w, i - w]) if (labels[n]) { edge++; if ([1, 2, 3].some((k) => labels[i + (n - i) * k] === RED)) red++; }
+      for (const [n, ok] of [[i + 1, x < w - 1], [i - 1, x > 0], [i + w, i + w < w * h], [i - w, i >= w]]) if (ok && !labels[n] && !done[n]) { done[n] = 1; patch.push(n); }
+    }
+    // Closed in by red lines it is the page between a lifted piece and its place (step 44 of booklet 2).
+    if (!open && red < 0.4 * edge && patch.length > 4 * thick * thick && sum / patch.length > Math.max(...page) + 1.2) for (const i of patch) labels[i] = white;
+  }
 }
