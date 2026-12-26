@@ -43,7 +43,7 @@ for (let n = 1; n <= doc.numPages; n++) {
   const quantities = all.filter((t) => /^\d+x$/.test(t.s) && t.size < 9);
   for (const t of quantities) {
     const small = t.size < 7;
-    const id = small && all.find((u) => /^\d{5,8}$/.test(u.s) && Math.abs(u.x - t.x) < 4 && u.y - t.y > 2 && u.y - t.y < 11);
+    const id = small && all.find((u) => /^\d{4,8}$/.test(u.s) && Math.abs(u.x - t.x) < 4 && u.y - t.y > 2 && u.y - t.y < 11);
     if (small && !id) continue;
     out.pieces.push({ quantity: parseInt(t.s), element: id ? id.s : null, label: [t.x, t.y - t.size, t.x + t.w, t.y], rect: above(t) ?? null });
     if (out.pieces.at(-1).rect?.sliced) out.pieces.at(-1).sliced = true;

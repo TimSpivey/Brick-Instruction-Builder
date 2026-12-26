@@ -63,10 +63,10 @@ let pieces = callouts.flatMap((c) => {
   if (!parts[element]) throw new Error(`No LDraw part for ${element}`);
   return Array(c.quantity).fill({ element, picture: c.picture, part: parts[element].part, colour: parts[element].colour });
 });
-if (step === 1 && pieces.length !== 2) throw new Error(`Step ${step} has ${pieces.length} new pieces, which this cannot handle yet`);
+if (step === 1 && (pieces.length < 1 || pieces.length > 2)) throw new Error(`Step ${step} has ${pieces.length} new pieces, which this cannot handle yet`);
 
 // A booklet's first step starts from its larger piece, whatever the order of the parts list (booklet 2 lists a round plate before its plate).
-if (step === 1) { const size = (p) => { const v = shape(p.part).triangles.flatMap((t) => t.v); return [0, 2].reduce((area, k) => area * (Math.max(...v.map((c) => c[k])) - Math.min(...v.map((c) => c[k]))), 1); }; if (size(pieces[1]) > size(pieces[0]) * 1.5) pieces.reverse(); }
+if (step === 1 && pieces.length === 2) { const size = (p) => { const v = shape(p.part).triangles.flatMap((t) => t.v); return [0, 2].reduce((area, k) => area * (Math.max(...v.map((c) => c[k])) - Math.min(...v.map((c) => c[k]))), 1); }; if (size(pieces[1]) > size(pieces[0]) * 1.5) pieces.reverse(); }
 
 // ---- What is already built: the step before, or the first piece ----
 const stepFile = (n) => path.join(ROOT, 'models', set, path.basename(booklet, '.pdf'), `step-${String(n).padStart(3, '0')}.ldr`);
@@ -516,6 +516,32 @@ if (step === 1 && !dry && pieces.some((p) => p.colour > 32 && p.colour < 58)) {
     `0 !PRINTED ${region.page} ${c.around.toFixed(2)} ${c.up.toFixed(2)} ${(c.scale / SCALE).toFixed(5)} ${((c.x + l) / SCALE).toFixed(2)} ${((c.y + t) / SCALE).toFixed(2)} 0.000245`,
     ...model.flatMap((p) => [`1 ${p.colour} ${p.at.map((v) => Math.round(v * 1e4) / 1e4 || 0).join(' ')} ${p.part}.dat`, '0 STEP']), ''].join('\n'));
   console.log(`Wrote ${path.relative(ROOT, file)}`);
+  process.exit(0);
+}
+// A booklet can also start with one piece on its own. There is nothing to join it to, so only the angle it is seen from has to be found.
+if (step === 1 && pieces.length === 1) {
+  const model = [{ ...pieces[0], label: paletteOf.get(pieces[0].colour), at: turned(0) }], target = { ...label(pixels, edgeColour(pixels), palette, inside) }, { w, h, labels } = target;
+  target.hides = new Uint8Array(w * h);
+  const seen = [Infinity, Infinity, -Infinity, -Infinity];
+  labels.forEach((v, i) => { if (!v) return; const x = i % w, y = Math.floor(i / w); seen[0] = Math.min(seen[0], x); seen[1] = Math.min(seen[1], y); seen[2] = Math.max(seen[2], x); seen[3] = Math.max(seen[3], y); });
+  const corners = shape(model[0].part).triangles.flatMap((o) => o.v), flat = 0.000245;
+  const ways = Array.from({ length: 16 }, (_, k) => STEP_VIEW[0] + k * 22.5 - 180).map((around) => {
+    const at = corners.map((v) => project(v, { around, up: STEP_VIEW[1] })), [a, b] = [0, 1].map((k) => [Math.min(...at.map((c) => c[k])), Math.max(...at.map((c) => c[k]))]);
+    const scale = (seen[2] - seen[0]) / (a[1] - a[0]), camera = { around, up: STEP_VIEW[1], scale, flat, x: (seen[0] + seen[2]) / 2 - scale * (a[0] + a[1]) / 2, y: (seen[1] + seen[3]) / 2 - scale * (b[0] + b[1]) / 2 };
+    return { camera, score: compare(target, model, camera) };
+  }).sort((a, b) => b.score - a.score).slice(0, 4).map((o) => tune(target, model, o.camera, { around: 4, up: 2, scale: 0.04, x: 8, y: 8 })).sort((a, b) => b.score - a.score);
+  const { camera: c, score } = ways[0], file = stepFile(1);
+  ways.forEach((o) => console.log(`One piece on its own: around ${o.camera.around.toFixed(1)}, up ${o.camera.up.toFixed(1)}, ${(o.camera.scale / SCALE).toFixed(3)} points per unit, agreement ${o.score.toFixed(3)}`));
+  if (score < GOOD) { console.log('NOT WRITTEN: the best answer does not match the page well enough'); process.exit(2); }
+  if (!dry) {
+    if (fs.existsSync(file) && !flags.includes('--replace')) throw new Error(`${file} exists; add --replace to overwrite it`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, [`0 Step 1 of ${booklet}`, `0 Name: ${path.basename(file)}`, `0 // Placed by place-step.js: agreement ${score.toFixed(3)}, one piece on its own`,
+      '0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera',
+      `0 !PRINTED ${region.page} ${c.around.toFixed(2)} ${c.up.toFixed(2)} ${(c.scale / SCALE).toFixed(5)} ${((c.x + L) / SCALE).toFixed(2)} ${((c.y + T) / SCALE).toFixed(2)} ${flat.toFixed(6)}`,
+      `1 ${model[0].colour} ${model[0].at.join(' ')} ${model[0].part}.dat`, '0 STEP', ''].join('\n'));
+    console.log(`Wrote ${path.relative(ROOT, file)}`);
+  }
   process.exit(0);
 }
 if (step === 1) {

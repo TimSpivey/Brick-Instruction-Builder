@@ -18,6 +18,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 const BOOKLETS = {
   76467: ['6619357', '6619358', '6619359', '6619360'],
   60491: ['6617253', '6617254'],
+  60447: ['6557570'],
 };
 
 const set = process.argv[2] ?? '76467';
