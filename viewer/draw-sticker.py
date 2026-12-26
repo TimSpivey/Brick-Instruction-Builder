@@ -114,7 +114,7 @@ bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VE
 area = sum(f.calc_area() for f in bm.faces)
 bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts[:], edges=bm.edges[:], delimit={'MATERIAL'})
 bmesh.ops.triangulate(bm, faces=bm.faces[:])
-slivers = [f for f in bm.faces if f.calc_area() < 1e-5]
+slivers = [f for f in bm.faces if f.calc_area() < 1e-4]
 assert abs(sum(f.calc_area() for f in bm.faces) - area) < 0.02 * area, 'the cut changed the shape'
 
 top, sides = [], []
