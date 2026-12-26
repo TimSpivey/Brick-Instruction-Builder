@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { logOf, version } from './report.js';
+import { logOf, stampOf, version } from './report.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -154,7 +154,7 @@ async function run(mine) {
     if (unknown) return halt('part', unknown);
     const result = await program(mine, ['place-step.js', set, booklet, String(step)], mine.minutes);
     const file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`), took = seconds(mine.note.now.since);
-    await keepLog(set, booklet, step, result, took);
+    await keepLog(set, booklet, step, result, took, file);
     // Ended in the middle of writing: half a model is worse than none. Only a file this run began can be cut short.
     if ((result.late || mine.stopping) && !/^Wrote /m.test(result.output) && fs.existsSync(file) && fs.statSync(file).birthtimeMs >= mine.note.now.since && !fs.readFileSync(file, 'utf8').endsWith('\n')) fs.unlinkSync(file);
     if (fs.existsSync(file)) {
@@ -170,11 +170,11 @@ async function run(mine) {
 }
 
 // For the "Report a problem" button: how this step came to be as it is, and with which version.
-async function keepLog(set, booklet, step, { output, errors, code }, took) {
+async function keepLog(set, booklet, step, { output, errors, code }, took, model) {
   const file = logOf(set, booklet, step), { commit, changed } = await version();
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${new Date().toISOString()}, ${took} s, ended with code ${code}\nVersion ${commit}${changed.length ? `, changed since: ${changed.join(', ')}` : ''}\n\n${`${output}\n${errors}`.trim().split(/\r?\n/).slice(-200).join('\n')}\n`);
+    fs.writeFileSync(file, `${new Date().toISOString()}, ${took} s, ended with code ${code}\nVersion ${commit}${changed.length ? `, changed since: ${changed.join(', ')}` : ''}\n${/^Wrote /m.test(output) ? `Model ${stampOf(fs.readFileSync(model, 'utf8'))}` : 'No model written'}\n\n${`${output}\n${errors}`.trim().split(/\r?\n/).slice(-2000).join('\n')}\n`);
   } catch (e) { console.error(`The log of step ${step} was not saved: ${e.message}`); }
 }
 

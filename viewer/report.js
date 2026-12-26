@@ -3,6 +3,7 @@
 // ../reports/<set>-<date>-<time>-step-<n>/ holds report.md (read that first), the step's model and the one before it as they were, and pictures.
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { compare, describeMark, readPlacements, stepFiles } from './placements.js';
@@ -28,6 +29,8 @@ export async function version() {
 }
 // What place-step.js printed when the "Build this set" button built a step, kept per step because a later run starts a new build.json.
 export const logOf = (set, booklet, step) => path.join(ROOT, 'data', set, 'build-logs', `${path.basename(booklet, '.pdf')}-step-${String(step).padStart(3, '0')}.log`);
+// Tells whether a model is still the one the button wrote.
+export const stampOf = (model) => createHash('sha1').update(model).digest('hex');
 
 // body: { set, booklet, step, note, piece, screen, errors, pictures }. nameOf(placement) gives a piece's name.
 export async function saveReport(folder, body, nameOf) {
@@ -62,6 +65,10 @@ export async function saveReport(folder, body, nameOf) {
   const marks = (await json(path.join(folder, 'checks.json')))[`${booklet}/${step}`];
   const log = Number.isInteger(step) ? await read(logOf(set, booklet, step)) : null, piece = text(body.piece, 300), note = text(body.note, 2000), app = await version();
 
+  const written = log?.match(/^Model (\w+)/m)?.[1];
+  const placer = !now ? null : !written ? 'There is no record of the "Build this set" button building it: it was placed with place-step.js, by hand, or before records were kept.'
+    : written === stampOf(now.text) ? 'The "Build this set" button, and the model was not changed since.' : 'The "Build this set" button built this step, but its model was changed or written again since.';
+
   // ---- The summary ----
   const list = (lines, none) => (lines.length ? lines.map((l) => `- ${l}`).join('\n') : none);
   const placed = async (lines, none) => list(await Promise.all(lines.map(async (l) => `${await name(l)}: \`${l}\``)), none);
@@ -73,6 +80,8 @@ export async function saveReport(folder, body, nameOf) {
     `**What Tim wrote:** ${note || '(nothing)'}`,
     piece && `**The piece clicked:** ${await name(piece)}: \`${piece}\``,
     stopped ? `**The last build stopped**${stopped.step ? ` at ${where(stopped.step, stopped.booklet)}` : ''} (${stopped.kind}): ${stopped.reason}` : build ? '**The last build** did not stop with a reason, or is still running. See build.json.' : '**No build** was run with the button for this set.',
+    placer && `**Who placed this step:** ${placer}`,
+    regions.length && `**On page:** ${regions.map((r) => r.page).join(', ')}`,
     `**Version:** ${app.commit}${app.changed.length ? `. Changed since: ${app.changed.join(', ')}` : ''}. The viewer's server was started ${started}.`,
     step !== null && [
       '## Pieces', `In the step's parts box:\n\n${list(expected, 'None found on the page.')}`,
