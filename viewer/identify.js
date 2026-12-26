@@ -8,7 +8,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LIBRARY = path.join(ROOT, 'ldraw'), UNOFFICIAL = path.join(ROOT, 'ldraw-unofficial');
+const LIBRARY = path.join(ROOT, 'ldraw'), UNOFFICIAL = path.join(ROOT, 'ldraw-unofficial'), OWN = path.join(ROOT, 'ldraw-own');
 
 // Parts filed under another number in LDraw, each checked against the booklet picture.
 const OTHER_NUMBER = {
@@ -49,6 +49,7 @@ function findPart(number, design) {
   const letter = [...'abcdef'].find((l) => exists(number + l));
   if (letter) return { part: number + letter, why: 'LDraw splits this mold into lettered versions' };
   if (exists(number, UNOFFICIAL)) return { part: number, unofficial: true };
+  if (exists(number, OWN)) return { part: number, why: 'Drawn in this project from the booklet, because LDraw does not have it' };
   return null;
 }
 

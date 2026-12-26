@@ -18,6 +18,7 @@ const BOOKLETS = path.join(ROOT, 'booklets');
 const MODELS = path.join(ROOT, 'models');
 const LIBRARY = path.join(ROOT, 'ldraw');
 const UNOFFICIAL = path.join(ROOT, 'ldraw-unofficial'); // only for parts the official library does not have
+const OWN = path.join(ROOT, 'ldraw-own'); // parts drawn in this project, because neither library has them
 const DATA = path.join(ROOT, 'data');
 const PORT = Number(process.env.PORT) || 5178;
 
@@ -55,7 +56,7 @@ async function listFiles(base, extensions) {
 const libraryCache = new Map();
 async function readLibraryFile(name) {
   if (libraryCache.has(name)) return libraryCache.get(name);
-  for (const folder of [...['parts', 'p', 'models'].map((f) => path.join(LIBRARY, f)), ...['parts', 'p'].map((f) => path.join(UNOFFICIAL, f))]) {
+  for (const folder of [...['parts', 'p', 'models'].map((f) => path.join(LIBRARY, f)), ...[UNOFFICIAL, OWN].flatMap((l) => ['parts', 'p'].map((f) => path.join(l, f)))]) {
     const full = inside(folder, name);
     if (!full) return null;
     try {
@@ -125,7 +126,7 @@ function changeJson(file, change) {
   return job;
 }
 
-const isPart = (part) => /^[\w-]+$/.test(part ?? '') && [LIBRARY, UNOFFICIAL].some((l) => fs.existsSync(path.join(l, 'parts', part + '.dat')));
+const isPart = (part) => /^[\w-]+$/.test(part ?? '') && [LIBRARY, UNOFFICIAL, OWN].some((l) => fs.existsSync(path.join(l, 'parts', part + '.dat')));
 
 async function readSet(set) {
   const folder = path.join(DATA, set);

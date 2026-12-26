@@ -35,7 +35,7 @@ import paths
 S = 0.01
 
 # ---------- LDraw parts ----------
-FOLDERS = [os.path.join(ROOT, *f.split('/')) for f in ('ldraw/parts', 'ldraw/p', 'ldraw-unofficial/parts', 'ldraw-unofficial/p')]
+FOLDERS = [os.path.join(ROOT, *f.split('/')) for f in ('ldraw/parts', 'ldraw/p', 'ldraw-unofficial/parts', 'ldraw-unofficial/p', 'ldraw-own/parts')]
 def find(name, must=True):
     for f in FOLDERS + [os.path.join(ROOT, 'data', SET, 'pieces', 'stickers')]:
         p = os.path.join(f, *name.replace('\\', '/').split('/'))

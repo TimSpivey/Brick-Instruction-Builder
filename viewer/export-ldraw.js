@@ -12,6 +12,7 @@
 // With --zip each file goes into a zip with every part file it uses, for programs without a parts library. With --io it is a
 // file for BrickLink Studio that carries the drawn stickers.
 // The viewer's export buttons use the same code.
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -185,11 +186,13 @@ async function addDrawn(sections, text, set, booklet, asLines) {
   const all = files.size ? sections.flatMap((s) => [`0 FILE ${s.name}`, ...s.lines]).join('\r\n') + '\r\n' : text;
   return { text: all, drawn: [...files].map(([name, data]) => ({ name, data })), waiting: [...waiting], enhanced };
 }
+// The pieces drawn in this project (ldraw-own). Studio does not have them, so they go along in its file.
+const ownParts = (text) => [...new Set([...text.matchAll(/^\s*1\s+(?:\S+\s+){13}([\w-]+\.dat)\s*$/gim)].map((m) => m[1].toLowerCase()))].map((name) => ({ name, file: path.join(ROOT, 'ldraw-own', 'parts', name) })).filter((p) => fs.existsSync(p.file)).map(({ name, file }) => ({ name, data: fs.readFileSync(file) }));
 // A file as BrickLink Studio saves it: a zip with the model, and the drawn stickers as parts of its own. In a plain LDraw
 // file Studio skips the triangles they are made of.
 function forStudio(text, drawn, pieces) {
   const model = '\uFEFF' + text.trimEnd().replace(/^0 Author: .*$/m, '$&\r\n0 CustomBrick').split(/\r\n(?:\r\n)*(?=0 FILE )/).map((s) => `${s}\r\n0 NOFILE\r\n`).join('');
-  return zip(new Map([['model.ldr', model], ['model2.ldr', model], ...drawn.flatMap(({ name, data }) => [[`CustomParts/parts/${name}`, data], [`CustomParts/${name}`, data]]),
+  return zip(new Map([['model.ldr', model], ['model2.ldr', model], ...[...drawn, ...ownParts(text)].flatMap(({ name, data }) => [[`CustomParts/parts/${name}`, data], [`CustomParts/${name}`, data]]),
     ['errorPartList.err', '[]'], ['.info', JSON.stringify({ version: '2.25.11_3', total_parts: pieces + drawn.length, parts_db_version: 200 })]].map(([name, data]) => [name, Buffer.from(data)])));
 }
 // Where something lies that is placed "at" within a piece. Both are x y z and the nine numbers of the turn, row by row.

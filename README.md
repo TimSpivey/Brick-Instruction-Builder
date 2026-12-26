@@ -27,6 +27,7 @@ You need Windows and [Node.js](https://nodejs.org/) 22 or newer.
 | `booklets\<set>\` | LEGO's PDFs | No, LEGO's copyright |
 | `ldraw\`, `data\rebrickable\` | Parts library and tables | No, large downloads |
 | `ldraw-unofficial\` | LDraw parts still waiting for review, used only when the library lacks a part | No, large download |
+| `ldraw-own\` | Parts drawn in this project because LDraw does not have them: 4652, the hood of set 60447. `node ldraw-own\make-4652.js` writes it again after a size is changed | Yes |
 | `earlier-attempt\` | The first version of this project, in Python, kept for reference | Yes |
 
 ## Scripts

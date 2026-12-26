@@ -145,7 +145,7 @@ close.sort((a, b) => b.lines - a.lines);
 for (const o of close.slice(0, 6)) console.log(`  turn ${o.q} at ${o.move}${o.frame ? `, leaning ${(Math.acos(o.frame[7]) * 180 / Math.PI).toFixed(1)} degrees` : ''}, ${o.studs} studs, ${o.clash} in the way, colors ${o.score.toFixed(3)}, ${(o.seen.share * 100).toFixed()}% of the lines, ${(o.seen.off / 4).toFixed(3)} points off`);
 const [best] = close;
 // Leaning studs sit on a pin that can turn, and the page shows where it ends up now.
-const isPin = (part) => { const f = ['ldraw', 'ldraw-unofficial'].map((d) => path.join(ROOT, d, 'parts', `${part.replace(/\.dat$/, '')}.dat`)).find((x) => fs.existsSync(x)); return !!f && /\bPin\b/.test(fs.readFileSync(f, 'utf8').split('\n', 1)[0]); };
+const isPin = (part) => { const f = ['ldraw', 'ldraw-unofficial', 'ldraw-own'].map((d) => path.join(ROOT, d, 'parts', `${part.replace(/\.dat$/, '')}.dat`)).find((x) => fs.existsSync(x)); return !!f && /\bPin\b/.test(fs.readFileSync(f, 'utf8').split('\n', 1)[0]); };
 const same = (at) => best.frame && [4, 7, 10].every((k) => Math.abs(at[k] - best.frame[k]) < 0.002);
 const pin = best.frame && base.find((p) => same(p.at) && isPin(p.part) && Math.abs(p.at[6]) < 0.01 && Math.abs(best.frame[4]) < 0.01 && Math.abs(p.at[3]) > 0.99);
 let hinge = null;

@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 const LIBRARY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ldraw');
 const UNOFFICIAL = LIBRARY + '-unofficial'; // only for parts the official library does not have
+const OWN = LIBRARY + '-own'; // parts drawn in this project, because neither library has them
 export const DARK = 65535; // far above any number of pieces
 const texts = new Map(), shapes = new Map();
 
 function read(name) {
   if (!texts.has(name)) {
-    const file = [LIBRARY, UNOFFICIAL].flatMap((l) => ['parts', 'p'].map((f) => path.join(l, f, name))).find((f) => fs.existsSync(f));
+    const file = [LIBRARY, UNOFFICIAL, OWN].flatMap((l) => ['parts', 'p'].map((f) => path.join(l, f, name))).find((f) => fs.existsSync(f));
     if (!file) throw new Error(`${name} is not in the LDraw library`);
     texts.set(name, fs.readFileSync(file, 'utf8').split(/\r?\n/));
   }

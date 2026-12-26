@@ -8,13 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { normalize, splitSections } from './placements.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OFFICIAL = path.join(ROOT, 'ldraw'), UNOFFICIAL = path.join(ROOT, 'ldraw-unofficial'); // the second only for what the first does not have
+const OFFICIAL = path.join(ROOT, 'ldraw'), UNOFFICIAL = path.join(ROOT, 'ldraw-unofficial'), OWN = path.join(ROOT, 'ldraw-own'); // each only for what the ones before it do not have
 const ALWAYS = ['LDConfig.ldr', 'CAreadme.txt', 'CAlicense.txt', 'CAlicense4.txt']; // the colors, and the license of the parts
 
 // Finds a file in the libraries: { name: its place in the zip, data }, or null.
 async function find(name, folders) {
   if (name.split('/').includes('..') || path.isAbsolute(name)) return null;
-  for (const library of [OFFICIAL, UNOFFICIAL]) for (const folder of folders) {
+  for (const library of [OFFICIAL, UNOFFICIAL, OWN]) for (const folder of folders) {
     const data = await fsp.readFile(path.join(library, folder, name)).catch(() => null);
     if (data) return { name: `${folder}/${name}`, data };
   }
