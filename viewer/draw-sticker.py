@@ -5,9 +5,11 @@
 # stroke with a width, "taper" a stroke that narrows to its ends. Where shapes overlap the front one wins, so the result is
 # one flat layer in which nothing overlaps.
 #
-# It writes two files. <name>.dat is an ordinary LDraw sticker part. <name>-studio-test.ldr is for BrickLink Studio, which
-# skips triangles written in a model file and shows only parts from its library: there each triangle is the library's
-# 1-16disc.dat, a lone triangle, stretched into place. (triangle.dat would bring an outline along with every triangle.) Drawings hold LEGO's designs, so they and the results stay out of the repository.
+# It writes <name>.dat, an ordinary LDraw sticker part, <name>.blend to look at in Blender, and <name>-studio-test.ldr for
+# BrickLink Studio. Studio skips triangles written in a model file and shows only parts from its library, and it turns and
+# stretches those but drops any slant. So there each triangle is cut into two right-angled ones, and each of those is the
+# library's 1-16tndis.dat, a lone right-angled triangle without an outline. Drawings hold LEGO's designs, so they and the
+# results stay out of the repository.
 import bpy, bmesh, json, math, os, sys
 from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
@@ -111,16 +113,26 @@ row = lambda *v: ' '.join(num(x) for x in v)
 title, name = art['title'], art['name']
 head = lambda file, text: [f'0 {text}', f'0 Name: {file}', '0 Author: Brick Instruction Builder', '0 !LDRAW_ORG Unofficial_Part', '0 BFC CERTIFY CCW', '']
 
-# Counter-clockwise from above is x towards z here, as in the library's own 1-16disc.dat.
+# Counter-clockwise from above is x towards z here, as in the library's own rect.dat.
 part = head(f'{name}.dat', title)
 part += [f'3 {c} ' + ' '.join(row(q.x, -THICK, q.y) for q in p) for c, p in top]
 part += [f'3 16 ' + ' '.join(row(q.x, 0, q.y) for q in reversed(p)) for _, p in top]
 part += [f'4 {c} {row(a.x, 0, a.y)} {row(b.x, 0, b.y)} {row(b.x, -THICK, b.y)} {row(a.x, -THICK, a.y)}' for c, a, b in sides]
 
-# 1-16disc.dat has its corners at (0, 0, 0), (1, 0, 0) and (0.9239, 0, 0.3827).
-def triangle(colour, corner, u, v, y):
-    w = [(q - 0.9239 * p) / 0.3827 for p, q in zip(u, v)]
-    return f'1 {colour} {row(*corner, *(n for k in range(3) for n in (u[k], y[k], w[k])))} 1-16disc.dat'
+# 1-16tndis.dat has its right angle at (1, 0, 0.3827), one leg to (0.9239, 0, 0.3827) and the other to (1, 0, 0).
+def right_triangle(colour, corner, leg, other):
+    x, z, y = leg / -0.0761, other / -0.3827, other.cross(leg).normalized()
+    numbers = (*(corner - x - z * 0.3827), *(v[k] for k in range(3) for v in (x, y, z)))
+    return f'1 {colour} ' + ' '.join(f'{v:.6f}'.rstrip('0').rstrip('.') for v in numbers) + ' 1-16tndis.dat'
+
+
+# Cut from the corner opposite the longest side, square onto that side. Corners run counter-clockwise.
+def triangles(colour, corners):
+    k = max(range(3), key=lambda i: (corners[(i + 1) % 3] - corners[i]).length)
+    a, b, c = (corners[(k + i) % 3] for i in range(3))
+    foot = a + (b - a) * ((c - a).dot(b - a) / (b - a).length_squared)
+    halves = ((foot, c, a), (foot, b, c))
+    return [right_triangle(colour, f, p - f, q - f) for f, p, q in halves if (p - f).length > 1e-3 and (q - f).length > 1e-3]
 
 
 test, on = f'{name}-studio-test.ldr', art['on']
@@ -128,17 +140,93 @@ studio = [f'0 FILE {test}', f'0 {title}, drawn, for BrickLink Studio', f'0 Name:
           f'1 {on["colour"]} 0 0 0 1 0 0 0 1 0 0 0 1 {name}-on-piece.dat', '',
           f'0 FILE {name}-on-piece.dat', *head(f'{name}-on-piece.dat', f'{title} on its piece'),
           f'1 16 0 0 0 1 0 0 0 1 0 0 0 1 {on["part"]}']
-for c, (a, b, d) in top:
-    u, v = b - a, d - a
-    studio.append(triangle(c, (a.x, -THICK, a.y), (u.x, 0, u.y), (v.x, 0, v.y), (0, 1, 0)))
+for c, p in top:
+    studio += triangles(c, [Vector((q.x, -THICK, q.y)) for q in p])
 for c, a, b in sides:
-    # Two triangles for each side; the middle column only has to point away from the face.
-    n = Vector(((b - a).y, -(b - a).x)).normalized()
-    for o, u, v in (((a.x, 0, a.y), (b.x - a.x, 0, b.y - a.y), (0, -THICK, 0)), ((b.x, -THICK, b.y), (a.x - b.x, 0, a.y - b.y), (0, THICK, 0))):
-        studio.append(triangle(c, o, u, v, (-n.x, 0, -n.y)))
+    a, b, up = Vector((a.x, 0, a.y)), Vector((b.x, 0, b.y)), Vector((0, -THICK, 0))
+    studio += [right_triangle(c, a, b - a, up), right_triangle(c, b + up, a - b, -up)]
 
 os.makedirs(folder, exist_ok=True)
 for file, lines in ((f'{name}.dat', part), (test, studio)):
     with open(os.path.join(folder, file), 'w', encoding='utf8', newline='') as out:
         out.write('\r\n'.join(lines) + '\r\n')
 print(f'{title}: {len(top)} triangles on top, {len(sides)} sides, {len(flat)} slivers left out')
+
+# The same sticker as a Blender file to look at: the finished sign on a plain block, and below it the shapes it was drawn
+# from, one object each, before the overlaps were cut away.
+SIZE = 0.05
+RGB = {0: '05131D', 4: 'C91A09', 19: 'E4CD9E'}
+for old in list(bpy.data.objects):
+    bpy.data.objects.remove(old)
+stage = bpy.data.collections[0]
+
+
+def material(c):
+    m = bpy.data.materials.get(f'LDraw {c}')
+    if not m:
+        m = bpy.data.materials.new(f'LDraw {c}')
+        srgb = [int(RGB.get(c, '9BA19D')[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        m.diffuse_color = (*((v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for v in srgb), 1)
+        m.use_nodes = True
+        m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = m.diffuse_color
+        m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.6
+    return m
+
+
+def add(label, faces, group):
+    """faces: (colour, corners in LDraw units with the height last)"""
+    used, mesh, index, corners, polys = sorted({c for c, _ in faces}), bpy.data.meshes.new(label), {}, [], []
+    for _, f in faces:
+        for q in f:
+            if index.setdefault(tuple(q), len(index)) == len(corners):
+                corners.append([v * SIZE for v in q])
+        polys.append([index[tuple(q)] for q in f])
+    mesh.from_pydata(corners, [], polys)
+    for c in used:
+        mesh.materials.append(material(c))
+    for poly, (c, _) in zip(mesh.polygons, faces):
+        poly.material_index = used.index(c)
+    thing = bpy.data.objects.new(label, mesh)
+    group.objects.link(thing)
+    return thing
+
+
+def group(label):
+    made = bpy.data.collections.new(label)
+    bpy.context.scene.collection.children.link(made)
+    return made
+
+
+sign = group('Finished sticker')
+add(name, [(c, [(*q, THICK) for q in p]) for c, p in top] + [(c, [(*a, 0), (*b, 0), (*b, THICK), (*a, THICK)]) for c, a, b in sides], sign)
+w, h = art['width'] / 2 + 1.84, height * scale / 2 + 0.41
+low, high = [(-w, -h), (w, -h), (w, h), (-w, h)], []
+add('Block under it', [(on['colour'], [(*q, -0.02) for q in low]), (on['colour'], [(*q, -8) for q in reversed(low)])]
+    + [(on['colour'], [(*a, -8), (*b, -8), (*b, -0.02), (*a, -0.02)]) for a, b in zip(low, low[1:] + low[:1])], sign)
+drawn, down = group('Shapes it was drawn from'), Vector((0, -height * scale - 9))
+for i, (c, poly) in enumerate(layers):
+    pts = [place(p) + down for p in poly]
+    if sum(a.cross(b) for a, b in zip(pts, pts[1:] + pts[:1])) < 0:
+        pts.reverse()
+    add(f'{i:02d} shape', [(c, [(*q, 0.02 * i) for q in pts])], drawn)
+
+middle = Vector((0, down.y / 2 * SIZE, 0))
+camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera'))
+camera.data.type, camera.data.ortho_scale = 'ORTHO', art['width'] * SIZE * 1.15
+camera.location = middle + Vector((0, -3, 8))
+camera.rotation_euler = (middle - camera.location).to_track_quat('-Z', 'Y').to_euler()
+sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN'))
+sun.data.energy, sun.rotation_euler = 3, (0.5, 0.3, 0)
+for o in (camera, sun):
+    bpy.context.scene.collection.objects.link(o)
+bpy.data.collections.remove(stage)
+scene = bpy.context.scene
+scene.camera = camera
+scene.render.resolution_x, scene.render.resolution_y = 1600, 1000
+scene.view_settings.view_transform = 'Standard'
+for screen in bpy.data.screens:
+    for space in (s for a in screen.areas for s in a.spaces if s.type == 'VIEW_3D'):
+        space.shading.type, space.shading.color_type = 'SOLID', 'MATERIAL'
+        space.overlay.show_floor = space.overlay.show_axis_x = space.overlay.show_axis_y = False
+        space.region_3d.view_perspective = 'CAMERA'
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(folder, f'{name}.blend')), compress=True)
