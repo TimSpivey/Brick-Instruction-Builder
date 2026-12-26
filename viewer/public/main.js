@@ -195,20 +195,25 @@ $('rect-reset').onclick = async () => {
 };
 
 // ---- Model of the open step: models/<set>/<booklet>/step-001.ldr (or .mpd) ----
-let shown = null; // "path|modified" of the model on screen
+let shown = null; // "path|step|modified" of the model on screen
 async function showModel() {
   if (!state.step) return;
-  const base = `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(state.step).padStart(3, '0')}`;
+  const from = buildBar.modelStep(fileName(), state.step); // another step when this one only shows the finished model
+  const base = `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(from).padStart(3, '0')}`;
   const file = files.models.find((m) => m.path === base + '.ldr' || m.path === base + '.mpd');
-  const key = file ? `${file.path}|${file.modified}` : base;
+  const key = file ? `${file.path}|${state.step}|${file.modified}` : base;
   if (key === shown) return;
-  const again = !!file && !!shown?.startsWith(file.path + '|');
+  const again = !!file && !!shown?.startsWith(`${file.path}|${state.step}|`);
   shown = key;
   if (!again) checks.show(null);
   $('model-title').textContent = `${bookletName(state.booklet)}, ${stepName(state.step).replace('Step', 'step')}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
   $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = !file;
+  if (from !== state.step) {
+    $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
+    $('model-message').textContent = `This step adds no pieces. It shows the finished model of step ${from}.`;
+  }
   if (!again) { $('compare-tools').hidden = true; $('print-mix').value = 0; }
   if (!file) {
     modelView.clear();

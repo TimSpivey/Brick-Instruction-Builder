@@ -25,12 +25,29 @@ let job = null; // the run of this process
 
 // Every numbered step of the set, in order. A minifigure's steps have names, and are not built.
 async function plan(set) {
-  const list = [];
-  for (const { booklet, steps } of json(path.join(dataOf(set), 'scan.json'), { booklets: [] }).booklets) {
+  const list = [], scan = json(path.join(dataOf(set), 'scan.json'), { booklets: [] });
+  for (const { booklet, steps } of scan.booklets) {
     const files = await stepFiles(modelsOf(set, booklet));
-    for (const { step } of steps) if (Number.isInteger(step)) list.push({ booklet, step, built: files.has(step) });
+    for (const { step } of steps) if (Number.isInteger(step)) {
+      const finished = !files.has(step) && onlyShows(set, scan, booklet, step, files);
+      list.push({ booklet, step, built: files.has(step) || finished, finished });
+    }
   }
   return list;
+}
+
+// The first booklet can end with a picture of the finished model, often with shooting stars around it, that adds no pieces.
+// Its model is that of the step before, so it needs none of its own. In a later booklet such a last step joins its model to the others.
+function onlyShows(set, scan, booklet, step, files) {
+  const own = scan.booklets[0], before = files.get(step - 1);
+  if (own.booklet !== booklet || step !== own.steps.at(-1).step || !before) return false;
+  const regions = regionsOf(set, own, step);
+  return !own.pieces.some((p) => regions.some((r) => lies(p, r))) && !/^0 !APART /m.test(fs.readFileSync(before, 'utf8')); // !APART: another model still waits to be joined
+}
+const regionsOf = (set, own, step) => json(path.join(dataOf(set), 'step-rectangles.json'), {})[`${own.booklet}/${step}`]?.regions ?? own.steps.find((s) => s.step === step).regions;
+function lies(piece, { page, rect: [l, t, r, b] }) {
+  const x = (piece.rect[0] + piece.rect[2]) / 2, y = (piece.rect[1] + piece.rect[3]) / 2;
+  return piece.page === page && x > l && x < r && y > t && y < b;
 }
 
 // How the building of a set stands, for the viewer.
@@ -47,6 +64,7 @@ export async function buildStatus(set) {
     now: mine || elsewhere ? { ...note.now, seconds: seconds(note.now?.since ?? Date.now()) } : null,
     last: note.steps?.at(-1) ?? null, stopped: stopped && { ...stopped, output: undefined }, next,
     built: steps.filter((s) => s.built).length, total: steps.length, booklets: new Set(steps.map((s) => s.booklet)).size, scanned: steps.length > 0,
+    finished: steps.find((s) => s.finished) ?? null,
   };
 }
 
@@ -127,7 +145,7 @@ async function run(mine) {
   for (const { booklet, step } of await plan(set)) {
     if (mine.stopping) return user();
     const files = await stepFiles(modelsOf(set, booklet)); // looked at again, as it can be put in while this runs
-    if (files.has(step)) continue;
+    if (files.has(step) || onlyShows(set, found, booklet, step, files)) continue;
     at({ booklet, step });
     const marked = await markedWrong(set, booklet, step, files);
     if (marked) return halt('marked', `You marked a piece in step ${marked} as wrong, and this step would be built on top of it.`);
@@ -163,10 +181,9 @@ async function markedWrong(set, booklet, step, files) {
 function unknownPiece(set, scan, booklet, step) {
   const data = dataOf(set), fixed = json(path.join(data, 'pieces.json'), {}), parts = { ...json(path.join(data, 'parts.json'), {}), ...fixed.parts };
   const own = scan.booklets.find((b) => b.booklet === booklet);
-  const { page, rect: [l, t, r, b] } = (json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${step}`]?.regions ?? own.steps.find((s) => s.step === step).regions)[0];
+  const [region] = regionsOf(set, own, step);
   for (const p of own.pieces) {
-    const x = (p.rect[0] + p.rect[2]) / 2, y = (p.rect[1] + p.rect[3]) / 2;
-    if (p.page !== page || x <= l || x >= r || y <= t || y >= b) continue;
+    if (!lies(p, region)) continue;
     const element = fixed.elements?.[p.picture] ?? p.element;
     if (!element) return 'A piece in its parts box was not recognized. Click that piece on the page and fill in its LEGO ID.';
     if (!parts[element]?.part) return `There is no LDraw part for LEGO ID ${element}. Click that piece on the page and fill in a part, if there is one.`;

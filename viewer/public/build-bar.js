@@ -60,5 +60,7 @@ export function createBuildBar(source) {
   $('build').onclick = () => act('start');
   $('build-stop').onclick = () => act('stop');
   $('build-look').onclick = () => source.open(status.stopped.step, status.stopped.booklet);
-  return { load };
+  // The last step of a booklet can show the finished model and add nothing: then it is the step before that has the model.
+  const modelStep = (booklet, step) => (status?.set === source.set && status.finished && key(status.finished) === key({ booklet, step }) ? step - 1 : step);
+  return { load, modelStep };
 }
