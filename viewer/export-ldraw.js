@@ -13,6 +13,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { strips, modelNames } from './public/decal-shape.js';
 import { compare, normalize, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -105,7 +106,7 @@ async function writeSubmodels(model, instead = () => null) {
 const flatten = (sub, submodels) => readPlacements(sub, [[sub, submodels.get(sub)], ...submodels].map(([name, lines]) => `0 FILE ${name}\n${lines.join('\n')}`).join('\n'));
 
 // Finishes a file and reads it back: it must hold the same pieces as the model.
-async function finish(name, out, model) {
+async function finish(name, out, model, set, booklet) {
   // The end of a model ends its last step. With a marker there too, Studio may show an empty step after it.
   for (let i = out.length - 1, open = true; i >= 0; i--) {
     if (/^0 FILE /.test(out[i])) open = true;
@@ -116,7 +117,43 @@ async function finish(name, out, model) {
   if (new Set(sections.map((s) => s.name)).size !== sections.length) throw cannot(`The export of step ${model.step} uses a submodel name twice`);
   const pieces = await readPlacements(name, text), { gone, fresh } = compare(model.all, pieces);
   if (gone.length || fresh.length) throw cannot(`The export does not match step ${model.step}: ${gone.length} missing, ${fresh.length} extra`);
-  return { name, text, pieces: pieces.length };
+  return { name, text: await addDecals(sections, text, set, booklet), pieces: pieces.length };
+}
+
+// Gives each piece with a print or sticker (see cut-decals.js) a part of its own in the file, holding the plain part and
+// the picture. BrickLink Studio's own printed parts work the same way: PE_TEX_INFO holds the picture for the part named
+// on the next line, whose triangles say behind their corners which spot of the picture goes there. Other LDraw programs
+// show the piece without it. This runs after the check in finish(), so the pieces are known to be right.
+async function addDecals(sections, text, set, booklet) {
+  const folder = path.join(ROOT, 'data', set), list = JSON.parse(await fsp.readFile(path.join(folder, 'decals.json'), 'utf8').catch((e) => { if (e.code === 'ENOENT') return '[]'; throw e; }));
+  const added = new Map();
+  for (const decal of list) {
+    const picture = await fsp.readFile(path.join(folder, 'pieces', 'decals', decal.image)).catch(() => null), models = modelNames(decal, booklet);
+    if (!picture) continue;
+    const words = decal.on.piece.split(' '), part = words.pop(), label = decal.image.replace(/\.png$/i, ''), name = `${part.replace(/\.dat$/i, '')}${label.replace(/[^a-z0-9]/gi, '')}.dat`, sheet = name.replace('.dat', 'face.dat');
+    for (const section of sections) {
+      if (models && !models.includes(section.name)) continue;
+      section.lines = section.lines.map((line) => {
+        if (line.trim().split(/\s+/).join(' ') !== decal.on.piece) return line;
+        added.set(name, { decal, part, label, sheet, picture });
+        return [...words, name].join(' ');
+      });
+    }
+  }
+  if (!added.size) return text;
+  const number = (v) => String(Math.round(v * 1e4) / 1e4 + 0), at = (p) => p.map(number).join(' ');
+  const out = sections.flatMap((s) => [`0 FILE ${s.name}`, ...s.lines.filter((l) => !/^\s*0 FILE /.test(l))]);
+  for (const [name, { decal, part, label, sheet, picture }] of added) {
+    const lines = strips(decal), same = '0 0 0 1 0 0 0 1 0 0 0 1', about = `${part.replace(/\.dat$/i, '')} with ${label} picture`;
+    out.push('', `0 FILE ${name}`, `0 ${about}`, `0 Name: ${name}`, '0 Author: Brick Instruction Builder', '0 !LDRAW_ORG Unofficial_Part', '0 BFC CERTIFY CCW',
+      '0 PE_TEX_PATH 0', `0 PE_TEX_INFO ${picture.toString('base64')}`, `1 16 ${same} ${sheet}`, `1 16 ${same} ${part}`,
+      '', `0 FILE ${sheet}`, `0 ${about}: where the picture goes`, `0 Name: ${sheet}`, '0 Author: Brick Instruction Builder', '0 BFC CERTIFY CCW');
+    for (let i = 1; i < lines.length; i++) {
+      const a = lines[i - 1], b = lines[i], [ua, ub] = [a.u, b.u].map(number);
+      out.push(`3 16 ${at(a.top)} ${at(a.bottom)} ${at(b.bottom)} ${ua} 1 ${ua} 0 ${ub} 0`, `3 16 ${at(a.top)} ${at(b.bottom)} ${at(b.top)} ${ua} 1 ${ub} 0 ${ub} 1`);
+    }
+  }
+  return out.join('\r\n') + '\r\n';
 }
 
 // Every step up to "until", or up to the last one with a model: one file for each build that is not joined yet.
@@ -125,7 +162,7 @@ export async function exportSteps(set, booklet, until = null) {
   return Promise.all(builds.map(async (build) => {
     const first = build.steps[0], end = build.steps.at(-1), range = first === end ? `step ${end}` : `steps ${first} to ${end}`, part = builds.length > 1 ? `-build-${build.number}` : '';
     const title = `${set}-${name}${part}-${range.replaceAll(' ', '-')}.ldr`;
-    return finish(title, await writeBuild(build, steps, title, `Set ${set}, booklet ${name}, ${range}`), steps.get(build.steps.at(-1)));
+    return finish(title, await writeBuild(build, steps, title, `Set ${set}, booklet ${name}, ${range}`), steps.get(build.steps.at(-1)), set, name);
   }));
 }
 
@@ -135,7 +172,7 @@ export async function exportStep(set, booklet, step) {
   const older = new Set([...steps.values()].slice(0, -1).flatMap((s) => [...s.submodels.keys()]));
   for (const [sub, lines] of model.submodels) if (older.has(sub)) model.submodels.set(sub, lines.filter((l) => !isStep(l)));
   return finish(title, [`0 FILE ${title}`, `0 Set ${set}, booklet ${name}, the model at step ${step}`, `0 Name: ${title}`, '0 Author: Brick Instruction Builder',
-    ...model.lines, '0 STEP', ...await writeSubmodels(model)], model);
+    ...model.lines, '0 STEP', ...await writeSubmodels(model)], model, set, name);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

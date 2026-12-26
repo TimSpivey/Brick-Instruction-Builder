@@ -194,5 +194,437 @@
     10
    ]
   ]
+ },
+ {
+  "image": "sticker-1.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    291,
+    526
+   ],
+   "stickers": [
+    {
+     "box": [
+      423,
+      100,
+      714,
+      626
+     ],
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619357.pdf",
+   "piece": "1 72 -40 -224 120 0 0 1 0 1 0 -1 0 0 30987.dat"
+  },
+  "curve": {
+   "radius": 40,
+   "width": 59.39,
+   "top": 2.83,
+   "height": 107.35
+  }
+ },
+ {
+  "image": "sticker-2.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    186,
+    561
+   ],
+   "stickers": [
+    {
+     "box": [
+      772,
+      97,
+      958,
+      658
+     ],
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619357.pdf",
+   "piece": "1 72 -70 -224 140 0 0 1 0 1 0 -1 0 0 2454b.dat"
+  },
+  "face": [
+   [
+    -18.98,
+    2.76,
+    -10
+   ],
+   [
+    18.98,
+    2.76,
+    -10
+   ],
+   [
+    -18.98,
+    117.24,
+    -10
+   ]
+  ]
+ },
+ {
+  "image": "sticker-3.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    186,
+    560
+   ],
+   "stickers": [
+    {
+     "box": [
+      1016,
+      97,
+      1202,
+      657
+     ],
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619357.pdf",
+   "piece": "1 72 -20 -224 350 -1 0 0 0 1 0 0 0 -1 2454b.dat"
+  },
+  "face": [
+   [
+    18.98,
+    2.86,
+    10
+   ],
+   [
+    -18.98,
+    2.86,
+    10
+   ],
+   [
+    18.98,
+    117.14,
+    10
+   ]
+  ]
+ },
+ {
+  "image": "sticker-4-5.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    291,
+    453
+   ],
+   "stickers": [
+    {
+     "box": [
+      772,
+      726,
+      958,
+      864
+     ],
+     "at": [
+      0,
+      -157.5
+     ]
+    },
+    {
+     "box": [
+      423,
+      726,
+      714,
+      1005
+     ],
+     "at": [
+      0,
+      87
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619357.pdf",
+   "piece": "1 72 -40 -224 320 -1 0 0 0 1 0 0 0 -1 30987.dat"
+  },
+  "curve": {
+   "radius": 40,
+   "width": 59.39,
+   "top": 20,
+   "height": 92.45
+  }
+ },
+ {
+  "image": "sticker-6.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    210,
+    138
+   ],
+   "stickers": [
+    {
+     "box": [
+      772,
+      880,
+      958,
+      1018
+     ],
+     "at": [
+      -10,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619358.pdf",
+   "piece": "1 72 40 -176 -170 1 0 0 0 1 0 0 0 1 30987.dat"
+  },
+  "curve": {
+   "radius": 40,
+   "width": 42.86,
+   "top": 42.32,
+   "height": 28.16
+  }
+ },
+ {
+  "image": "sticker-7.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    189,
+    190
+   ],
+   "stickers": [
+    {
+     "box": [
+      1015,
+      724,
+      1204,
+      914
+     ],
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619360.pdf",
+   "model": "step-021-assembly.ldr",
+   "piece": "1 15 0 -47.28 -11.1983 1 0 0 0 0.4695 -0.8829 0 0.8829 0.4695 3068b.dat"
+  },
+  "face": [
+   [
+    -19.29,
+    0,
+    19.39
+   ],
+   [
+    19.29,
+    0,
+    19.39
+   ],
+   [
+    -19.29,
+    0,
+    -19.39
+   ]
+  ]
+ },
+ {
+  "image": "sticker-8.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    187,
+    186
+   ],
+   "stickers": [
+    {
+     "box": [
+      859,
+      1058,
+      1046,
+      1244
+     ],
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619360.pdf",
+   "model": "step-027-assembly.ldr",
+   "piece": "1 19 70 0 10 1 0 0 0 1 0 0 0 1 11203.dat"
+  },
+  "face": [
+   [
+    18.98,
+    8,
+    -19.08
+   ],
+   [
+    18.98,
+    8,
+    19.08
+   ],
+   [
+    -18.98,
+    8,
+    -19.08
+   ]
+  ]
+ },
+ {
+  "image": "sticker-10.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    186,
+    338
+   ],
+   "stickers": [
+    {
+     "box": [
+      423,
+      1058,
+      609,
+      1396
+     ],
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619360.pdf",
+   "piece": "1 72 -30 -120 0 0 0 1 0 1 0 -1 0 0 3684c.dat"
+  },
+  "face": [
+   [
+    18.98,
+    1.51,
+    10
+   ],
+   [
+    -18.98,
+    1.51,
+    10
+   ],
+   [
+    18.98,
+    70.49,
+    10
+   ]
+  ]
+ },
+ {
+  "image": "sticker-11.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    187,
+    338
+   ],
+   "stickers": [
+    {
+     "box": [
+      624,
+      1058,
+      811,
+      1396
+     ],
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619360.pdf",
+   "piece": "1 72 0 -120 30 -1 0 0 0 1 0 0 0 -1 3684c.dat"
+  },
+  "face": [
+   [
+    19.08,
+    1.51,
+    10
+   ],
+   [
+    -19.08,
+    1.51,
+    10
+   ],
+   [
+    19.08,
+    70.49,
+    10
+   ]
+  ]
+ },
+ {
+  "image": "sticker-12.png",
+  "sheet": {
+   "file": "lego-harry-potter-luna-lovegoods-house-review_17.jpg",
+   "size": [
+    374,
+    94
+   ],
+   "stickers": [
+    {
+     "box": [
+      828,
+      1324,
+      1202,
+      1418
+     ],
+     "at": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "on": {
+   "booklet": "6619357.pdf",
+   "model": "step-166-assembly.ldr",
+   "piece": "1 19 20 -8 10 0 0 1 0 1 0 -1 0 0 2431.dat"
+  },
+  "face": [
+   [
+    -38.16,
+    0,
+    9.59
+   ],
+   [
+    38.16,
+    0,
+    9.59
+   ],
+   [
+    -38.16,
+    0,
+    -9.59
+   ]
+  ]
  }
 ]

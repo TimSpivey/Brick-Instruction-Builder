@@ -38,6 +38,7 @@ Run these inside `viewer\`:
 - `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving.
 - `node join-booklets.js <set> <booklet.pdf>` puts a finished booklet's model on what the booklets before it built, and writes the booklet's last steps. It tries every place where free studs meet, on level and leaning plates, compares each with the last page, turns a hinge under it a little if that fits better, and stops when two places fit about as well. Do the booklets in order. Add `--dry` to try it without saving, `--replace` to write the steps again, and `--quick` to look only from the side this set is printed from.
 - `node export-ldraw.js <set> <booklet.pdf> [step] [--all]` writes the LDraw file described under Export to `exports\<set>\`.
+- `node cut-decals.js <set>` cuts the prints and stickers listed in `data\<set>\decals.json` out of the booklets and a scan of the sticker sheet in `stickers\`. The viewer and the exports then show them on their pieces. The pictures are LEGO's artwork, so they stay out of this repository.
 - `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
 
 ## Checking a step

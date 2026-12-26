@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps } from './export-ldraw.js';
+import { modelNames } from './public/decal-shape.js';
 import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -346,11 +347,8 @@ function send(res, status, type, body) {
 async function readDecals(full) {
   const [set, booklet] = path.relative(MODELS, full).split(path.sep), folder = path.join(DATA, set);
   const list = await readJson(path.join(folder, 'decals.json'), []);
-  return list.filter((d) => fs.existsSync(path.join(folder, 'pieces', 'decals', d.image))).map(({ image, on, face }) => {
-    const own = on.booklet.replace(/\.pdf$/i, '');
-    // Later booklets hold the earlier ones' submodels with the booklet's number in front.
-    return { url: `/data/${set}/pieces/decals/${image}`, model: own === booklet ? on.model : `${own}-${on.model}`, piece: on.piece, face };
-  });
+  return list.filter((d) => fs.existsSync(path.join(folder, 'pieces', 'decals', d.image)))
+    .map((d) => ({ url: `/data/${set}/pieces/decals/${d.image}`, models: modelNames(d, booklet), piece: d.on.piece, face: d.face, curve: d.curve }));
 }
 
 const sendJson = (res, value) => send(res, 200, 'application/json', JSON.stringify(value));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js';
+import { strips } from './decal-shape.js';
 import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawConditionalLineMaterial.js';
 
 // onView gets the function that turns page points into stage pixels, or null once the view is turned away from the page.
@@ -90,15 +91,14 @@ export function createModelView(stage, onView) {
       return at < 0 ? null : { piece, group: groups.splice(at, 1)[0] };
     });
   }
-  // Lays pictures on pieces, such as prints and stickers: { url, model, piece, face }, face being the top left, top right
-  // and bottom left corner on the part.
+  // Lays pictures on pieces, such as prints and stickers: { url, models, piece } and a face or curve (see decal-shape.js).
   async function addDecals(root, decals) {
     root.updateMatrixWorld(true); // the loader leaves the pieces' matrices for later
     const textures = new THREE.TextureLoader();
-    await Promise.all(decals.map(async ({ url, model: name, piece, face }) => {
+    await Promise.all(decals.map(async ({ url, models, piece, face, curve }) => {
       const [x, y, z, ...turn] = piece.split(/\s+/).slice(2, 14).map(Number), numbers = [...turn, x, y, z], found = [];
       root.traverse((o) => {
-        if (o.parent?.name.toLowerCase() !== name || !piece.endsWith(' ' + o.name)) return;
+        if (!o.parent || models && !models.includes(o.parent.name.toLowerCase()) || !piece.endsWith(' ' + o.name)) return;
         const e = o.matrix.elements; // by column
         if ([e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10], e[12], e[13], e[14]].every((v, i) => Math.abs(v - numbers[i]) < 0.001)) found.push(o);
       });
@@ -107,11 +107,10 @@ export function createModelView(stage, onView) {
       if (!map) return;
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      const [tl, tr, bl] = face.map((p) => new THREE.Vector3(...p)), across = tr.clone().sub(tl), down = bl.clone().sub(tl);
-      const out = across.clone().cross(down).normalize().multiplyScalar(-0.1); // just off the surface
-      const geometry = new THREE.BufferGeometry().setFromPoints([tl, tr, bl, tr.clone().add(down)].map((p) => p.add(out)));
-      geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2));
-      geometry.setIndex([0, 2, 1, 1, 2, 3]);
+      const lines = strips({ face, curve }), geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines.flatMap(({ top, bottom }) => [...top, ...bottom]), 3));
+      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(lines.flatMap(({ u }) => [u, 1, u, 0]), 2));
+      geometry.setIndex(lines.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 2, 2 * i + 1, 2 * i + 3]));
       for (const group of found) {
         const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
         mesh.userData.decal = true;
