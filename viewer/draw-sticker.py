@@ -6,10 +6,11 @@
 # one flat layer in which nothing overlaps.
 #
 # It writes <name>.dat, an ordinary LDraw sticker part, <name>-real-size.blend to look at in Blender, and <name>-studio-test.ldr for
-# BrickLink Studio. Studio skips triangles written in a model file and shows only parts from its library, and it turns and
-# stretches those but drops any slant. So there each triangle is cut into two right-angled ones, and each of those is the
-# library's 1-16tndis.dat, a lone right-angled triangle without an outline. Drawings hold LEGO's designs, so they and the
-# results stay out of the repository.
+# BrickLink Studio. Studio skips triangles written in a model file and shows only parts from its library; it turns and
+# stretches those but drops any slant, and it swaps shapes that belong to a circle, down to the lone triangles, for finer
+# curved ones. What does come through whole is slopetexnull.dat, a plain square without an outline. So there the sticker is
+# built from rectangles: strokes as they were drawn, anything else in thin strips, each colour change a little higher than
+# the one before. Drawings hold LEGO's designs, so they and the results stay out of the repository.
 import bpy, bmesh, json, math, os, sys
 from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
@@ -90,12 +91,12 @@ bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VE
 area = sum(f.calc_area() for f in bm.faces)
 bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts[:], edges=bm.edges[:], delimit={'MATERIAL'})
 bmesh.ops.triangulate(bm, faces=bm.faces[:])
-flat = [f for f in bm.faces if f.calc_area() < 1e-5]
+slivers = [f for f in bm.faces if f.calc_area() < 1e-5]
 assert abs(sum(f.calc_area() for f in bm.faces) - area) < 0.02 * area, 'the cut changed the shape'
 
 top, sides = [], []
 for f in bm.faces:
-    if f in flat:
+    if f in slivers:
         continue
     p = [v.co.xy for v in f.verts]
     if (p[1] - p[0]).cross(p[2] - p[0]) < 0:
@@ -119,20 +120,75 @@ part += [f'3 {c} ' + ' '.join(row(q.x, -THICK, q.y) for q in p) for c, p in top]
 part += [f'3 16 ' + ' '.join(row(q.x, 0, q.y) for q in reversed(p)) for _, p in top]
 part += [f'4 {c} {row(a.x, 0, a.y)} {row(b.x, 0, b.y)} {row(b.x, -THICK, b.y)} {row(a.x, -THICK, a.y)}' for c, a, b in sides]
 
-# 1-16tndis.dat has its right angle at (1, 0, 0.3827), one leg to (0.9239, 0, 0.3827) and the other to (1, 0, 0).
-def right_triangle(colour, corner, leg, other):
-    x, z, y = leg / -0.0761, other / -0.3827, other.cross(leg).normalized()
-    numbers = (*(corner - x - z * 0.3827), *(v[k] for k in range(3) for v in (x, y, z)))
-    return f'1 {colour} ' + ' '.join(f'{v:.6f}'.rstrip('0').rstrip('.') for v in numbers) + ' 1-16tndis.dat'
+def rectangle(colour, middle, along, across, up):
+    """along and across run from the middle to the edges; up is the way it faces"""
+    if up.dot(across.cross(along)) > 0:
+        across = -across
+    numbers = (*middle, *(v[k] for k in range(3) for v in (along, -up, across)))
+    return f'1 {colour} ' + ' '.join(f'{v:.6f}'.rstrip('0').rstrip('.') for v in numbers) + ' slopetexnull.dat'
 
 
-# Cut from the corner opposite the longest side, square onto that side. Corners run counter-clockwise.
-def triangles(colour, corners):
-    k = max(range(3), key=lambda i: (corners[(i + 1) % 3] - corners[i]).length)
-    a, b, c = (corners[(k + i) % 3] for i in range(3))
-    foot = a + (b - a) * ((c - a).dot(b - a) / (b - a).length_squared)
-    halves = ((foot, c, a), (foot, b, c))
-    return [right_triangle(colour, f, p - f, q - f) for f, p, q in halves if (p - f).length > 1e-3 and (q - f).length > 1e-3]
+def flat(colour, middle, along, across, level):
+    m = place(middle)
+    return rectangle(colour, Vector((m.x, -level, m.y)), Vector((along.x, 0, -along.y)) * scale, Vector((across.x, 0, -across.y)) * scale, Vector((0, -1, 0)))
+
+
+def bar(colour, a, b, w, level):
+    along = (b - a) / 2
+    return flat(colour, (a + b) / 2, along, Vector((-along.y, along.x)).normalized() * (w / 2), level)
+
+
+def crossings(poly, y):
+    xs = sorted(a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y) for a, b in zip(poly, poly[1:] + poly[:1]) if (a.y > y) != (b.y > y))
+    return list(zip(xs[::2], xs[1::2]))
+
+
+# Level strips of a shape, kept inside the sticker's outline. Neighbours that come out alike become one.
+def strips(colour, poly, level, step=0.5):
+    out, open_ = [], []
+    low, high = max(0, min(p.y for p in poly)), min(height, max(p.y for p in poly))
+    count = max(1, math.ceil((high - low) / step))
+    tall = (high - low) / count
+    for i in range(count + 1):
+        y, now = low + tall * i, []
+        if i < count:
+            for x0, x1 in crossings(poly, y + tall / 2):
+                for e0, e1 in crossings(outline, y + tall / 2):
+                    if min(x1, e1) - max(x0, e0) > 0.05:
+                        now.append((max(x0, e0), min(x1, e1)))
+        kept = []
+        for run in open_:
+            same = next((n for n in now if abs(n[0] - run[0]) < 0.15 and abs(n[1] - run[1]) < 0.15), None)
+            if same:
+                now.remove(same)
+                kept.append(run)
+            else:
+                x0, x1, start = run
+                out.append(flat(colour, Vector(((x0 + x1) / 2, (start + y) / 2)), Vector(((x1 - x0) / 2, 0)), Vector((0, (y - start) / 2 + 0.05)), level))
+        open_ = kept + [(x0, x1, y) for x0, x1 in now]
+    return out
+
+
+# A stroke is one rectangle for each stretch, drawn out at the bends until the outer edges meet.
+def bars(colour, points, w, level, taper):
+    pts, out = [Vector(p) for p in points], []
+    if taper:
+        length = sum((b - a).length for a, b in zip(pts, pts[1:]))
+        done = 0
+        for a, b in zip(pts, pts[1:]):
+            n = max(2, round((b - a).length / 2))
+            for i in range(n):
+                p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
+                t = (done + (b - a).length * (i + 0.5) / n) / length
+                over = (q - p).normalized() * 0.15
+                out.append(bar(colour, p - over, q + over, w * min(1, 0.3 + 2.8 * min(t, 1 - t)), level))
+            done += (b - a).length
+        return out
+    ways = [(b - a).normalized() for a, b in zip(pts, pts[1:])]
+    reach = [0] + [w / 2 * math.tan(a.angle(b) / 2) for a, b in zip(ways, ways[1:])] + [0]
+    if any(a.angle(b) > math.radians(89) for a, b in zip(ways, ways[1:])):
+        return None
+    return [bar(colour, a - v * reach[i], b + v * reach[i + 1], w, level) for i, (a, b, v) in enumerate(zip(pts, pts[1:], ways))]
 
 
 test, on = f'{name}-studio-test.ldr', art['on']
@@ -140,17 +196,22 @@ studio = [f'0 FILE {test}', f'0 {title}, drawn, for BrickLink Studio', f'0 Name:
           f'1 {on["colour"]} 0 0 0 1 0 0 0 1 0 0 0 1 {name}-on-piece.dat', '',
           f'0 FILE {name}-on-piece.dat', *head(f'{name}-on-piece.dat', f'{title} on its piece'),
           f'1 16 0 0 0 1 0 0 0 1 0 0 0 1 {on["part"]}']
-for c, p in top:
-    studio += triangles(c, [Vector((q.x, -THICK, q.y)) for q in p])
+level = THICK
+studio += strips(art['colour'], outline, level)
+for i, s in enumerate(art['shapes']):
+    if s['colour'] != (art['shapes'][i - 1]['colour'] if i else art['colour']):
+        level += 0.04
+    made = None if 'poly' in s else bars(s['colour'], s.get('line') or s['taper'], s['w'], level, 'taper' in s)
+    studio += made or strips(s['colour'], layers[i + 1][1], level)
 for c, a, b in sides:
-    a, b, up = Vector((a.x, 0, a.y)), Vector((b.x, 0, b.y)), Vector((0, -THICK, 0))
-    studio += [right_triangle(c, a, b - a, up), right_triangle(c, b + up, a - b, -up)]
+    a, b = Vector((a.x, 0, a.y)), Vector((b.x, 0, b.y))
+    studio.append(rectangle(c, (a + b) / 2 + Vector((0, -level / 2, 0)), (b - a) / 2, Vector((0, level / 2, 0)), Vector((b.z - a.z, 0, a.x - b.x)).normalized()))
 
 os.makedirs(folder, exist_ok=True)
 for file, lines in ((f'{name}.dat', part), (test, studio)):
     with open(os.path.join(folder, file), 'w', encoding='utf8', newline='') as out:
         out.write('\r\n'.join(lines) + '\r\n')
-print(f'{title}: {len(top)} triangles on top, {len(sides)} sides, {len(flat)} slivers left out')
+print(f'{title}: {len(top)} triangles on top, {len(sides)} sides, {len(slivers)} slivers left out')
 
 # The same sticker as a Blender file to look at: the finished sign on a plain block, and below it the shapes it was drawn
 # from, one object each, before the overlaps were cut away.
