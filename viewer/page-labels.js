@@ -166,3 +166,21 @@ export function turnSigns({ data, width: w, height: h }, scale) {
   }
   return list;
 }
+// Where a box has green or blue arrows, small red patches are faces of a red piece, not arrows. A ring around new pieces is thin and stays.
+export const paintedArrows = ({ labels }, data, scale) => { let count = 0; labels.forEach((v, i) => { if (v === RED && arrowInk(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])) count++; }); return count > 10 * scale * scale; };
+export function redFaces({ w, h, labels }, piece, data) {
+  const ink = (i) => arrowInk(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+  const seen = new Uint8Array(w * h);
+  labels.forEach((v, s) => {
+    if (v !== RED || seen[s]) return;
+    const dots = [s], box = [w, h, 0, 0]; seen[s] = 1;
+    let green = 0;
+    for (let n = 0; n < dots.length; n++) {
+      const i = dots[n], x = i % w, y = Math.floor(i / w);
+      if (ink(i)) green++;
+      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
+      for (const [j, ok] of [[i - 1, x > 0], [i + 1, x < w - 1], [i - w, y > 0], [i + w, y < h - 1]]) if (ok && labels[j] === RED && !seen[j]) { seen[j] = 1; dots.push(j); }
+    }
+    if (green < 0.1 * dots.length && dots.length > 0.4 * (box[2] - box[0]) * (box[3] - box[1])) for (const i of dots) labels[i] = piece;
+  });
+}

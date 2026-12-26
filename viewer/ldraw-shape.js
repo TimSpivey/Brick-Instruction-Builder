@@ -46,7 +46,7 @@ export function shape(part) {
         // Holes an axle fits in have shapes of their own, or are a plain round opening of its size, 12 across.
         // A bar as thick as a minifigure's hand holds, 8 thick: it goes into hollow studs and clips.
         if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long >= 7 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01) bars.push({ ends: [next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])], long }); }
-        if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft }); }
+        if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft, round: /(peghole|npegh|connhol|beamhole)/.test(child) }); }
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points
       } else if (t[0] === '2' || t[0] === '5') {
@@ -76,7 +76,7 @@ export function shape(part) {
   }
   let bottom = -Infinity;
   for (const t of triangles) for (const v of t.v) bottom = Math.max(bottom, v[1]);
-  const result = { triangles, studs, bottom, lines, allStuds, axes, bars };
+  const result = { title: read(part.toLowerCase() + '.dat')[0] ?? '', triangles, studs, bottom, lines, allStuds, axes, bars };
   shapes.set(part, result);
   return result;
 }

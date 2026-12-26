@@ -9,6 +9,7 @@ import { axes, isShaft, upright, slides } from './axles.js';
 import { closeup } from './closeup.js';
 import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
+import { pin, pinned } from './pins.js';
 import { pluggedPairs, standsOn, overPin } from './plugs.js';
 import { fits } from './fits.js';
 
@@ -244,6 +245,35 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
           log(`Box ${n + 1}: ${name(piece)} on the axle, ${show.frame[7] > 0 ? 'upright' : 'upside down'} (lines ${show.lines.toFixed(3)}, other way ${(show === seen ? other : seen)?.lines.toFixed(3)}), agreement ${seen.score.toFixed(3)}, slid ${spot.far.toFixed(0)} to ${spot.move.join(',')}, ${spot.aside.toFixed(1)} aside`);
         }
         return;
+      }
+      // A pin pulled out of its hole, in line with it. Which end goes in, and how it is turned, shows on the page.
+      if (!built.length && blobs.length === 2 && arrows.length === 1 && left.some((p) => pin(p.part))) {
+        const heart = (b) => [(b.box[0] + b.box[2]) / 2, (b.box[1] + b.box[3]) / 2], page = { ...camera, flat: 0 }, ways = [];
+        for (const guest of left.filter((p) => pin(p.part))) for (const host of left.filter((p) => p !== guest)) for (const [k, goal] of blobs.entries()) {
+          const own = new Uint16Array(picture.w * picture.h), other = blobs[1 - k], [gx, gy] = heart(goal), [mx, my] = heart(other), seen = recognise(picture, goal, [host], camera);
+          for (const i of other.dots) own[i] = picture.labels[i];
+          for (let q = 0; q < 4; q++) {
+            const h = seen.find((o) => o.q === q);
+            if (!h || h.score < 0.4) continue;
+            for (const way of pinned(host.part, guest.part)) {
+              const at = combine(turned(q), way.at), dir = place([0, 0, 0, ...turned(q).slice(3)], way.dir), [dx, dy] = project(dir, page), size = Math.hypot(dx, dy) || 1, [cx, cy] = project([at[0], at[1], at[2]], page);
+              // Seen from the hole, the pin lies back along the way in, and not beside it.
+              const px = mx - h.x - cx * camera.scale, py = my - h.y - cy * camera.scale, back = -(px * dx + py * dy) / size, aside = Math.abs(px * dy - py * dx) / size / camera.scale;
+              if (back < 0 || aside > 5) continue;
+              const like = recogniseLifted({ ...other, own }, picture, page, [[{ ...guest, at: [0, 0, 0, ...at.slice(3)] }]], []).find((o) => o.q === 0);
+              if (!like) continue;
+              const lines = closeup({ ...picture, labels: printedRed }, { ...page, x: like.x, y: like.y }, [{ ...guest, at: [0, 0, 0, ...at.slice(3)] }], 0, true).find((t) => !t.q).edges;
+              ways.push({ host, guest, q, at, way, aside, score: h.score + like.score + lines });
+            }
+          }
+        }
+        ways.sort((a, b) => b.score - a.score);
+        if (ways[0]?.score > 1) {
+          const [w] = ways, next = ways.find((o) => o.way.end !== w.way.end), roll = ways.find((o) => o.way.roll !== w.way.roll);
+          use(w.host, turned(w.q)); use(w.guest, w.at);
+          log(`Box ${n + 1}: pin ${name(w.guest)} in ${name(w.host)}, turn ${w.q}, ${w.way.deep} deep, ${w.aside.toFixed(1)} aside, agreement ${w.score.toFixed(3)}; the other end first ${next?.score.toFixed(3) ?? 'none'}, rolled a quarter ${roll?.score.toFixed(3) ?? 'none'}`);
+          return;
+        }
       }
       // Arrows at a slant, to an opening: a pane goes into a door leaf, or a leaf with all that is on it into its frame.
       if (blobs.length === 2 && arrows.length && arrows.every((a) => a.leans) && intoOpening(blobs, arrows)) return;

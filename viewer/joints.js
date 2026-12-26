@@ -1,5 +1,6 @@
 // Where pieces can join: studs of one piece in the underside of another. Only upright pieces, no drawing needed.
 import { shape, place, layer, combine, inverse } from './ldraw-shape.js';
+import { pin } from './pins.js';
 
 export const near = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 1;
 const known = new Map();
@@ -63,7 +64,8 @@ function pins(part) {
 export function body(part, at) {
   const { studs, bottom } = shape(part);
   // Tilted pieces, as on a hinge, neither join nor get in the way here.
-  if (at[7] < 0.999) return { studs: [], cells: [], top: at[1], bottom: at[1] };
+  // Pins sit in holes, never on studs.
+  if (at[7] < 0.999 || pin(part)) return { studs: [], cells: [], top: at[1], bottom: at[1] };
   const half = halves && { hollow: shape(part).allStuds.filter((s) => s.hollow && s.down[1] > 0.99).map((s) => place(at, s.at)), pins: pins(part).map((c) => place(at, c)), tubes: halves === 'tubes' ? pins(part).filter((c) => c[3]).map((c) => place(at, c)) : [] };
   // Turned to an angle on one stud, a piece takes up less of the squares it touches.
   const skew = Math.min(Math.abs(at[3]), Math.abs(at[5])) > 0.01;

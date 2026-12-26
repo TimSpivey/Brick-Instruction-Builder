@@ -8,8 +8,15 @@ import { moved } from './place-units.js';
 
 // Takes separate shapes with a red line around them off the page. Changes `page`, and returns what it took off.
 // `ways`: the directions on the page in which studs point.
-export function takeLifted(page, least, ways) {
+// `few`: a model of its own starts here with this many more pieces. Then those have no red line around them, only arrows (step 130).
+export function takeLifted(page, least, ways, few = 0, theirs = new Set()) {
   const { w, h, labels } = page, seen = new Uint16Array(w * h), list = [];
+  // Without a red line around them, the soft edges of the arrows tie the shapes together.
+  if (few) {
+    let red = labels.map((v) => (v === RED ? 1 : 0));
+    for (let n = 0; n < 3; n++) red = red.map((v, i) => (v || red[i - 1] || red[i + 1] || red[i - w] || red[i + w] ? 1 : 0));
+    red.forEach((v, i) => { if (v) seen[i] = 1; });
+  }
   for (let s = 0; s < w * h; s++) {
     if (seen[s] || !labels[s] || labels[s] === RED || labels[s] === UNSURE) continue;
     const dots = [s]; seen[s] = 1;
@@ -36,12 +43,23 @@ export function takeLifted(page, least, ways) {
       }
     }
     // The model itself is what has no red line all around it.
-    if (bare < 0.7 * edge || red < 0.5 * edge) stays.push(dots.length);
-    if (bare < 0.7 * edge) continue; // part of the model, cut off by the red line
+    const alone = red > 0.98 * edge ? 0.65 : 0.7; // with a red line all around it, a little more may be hidden, such as by its arrow
+    if (bare < alone * edge || red < 0.5 * edge) stays.push(dots.length);
+    if (bare < alone * edge) continue; // part of the model, cut off by the red line
+    // Something behind it and no arrow anywhere: it is already in place, sticking out of the model (step 145).
+    if (bare < 0.95 * edge && !labels.some((v, i) => v === RED && !(i % w >= box[0] - 10 && i % w < box[2] + 10 && i >= (box[1] - 10) * w && i < (box[3] + 10) * w))) continue;
     if (red < 0.5 * edge) continue; // not a new piece: a page number, or the figure that walks along the page
     const own = new Uint16Array(w * h), arrows = new Uint16Array(labels);
     for (const i of dots) own[i] = labels[i];
     blobs.push({ dots, own, box, before: arrows });
+  }
+  // The first piece need not be the largest shape: the colors of the others (`theirs`) tell which is which.
+  if (few && theirs.size) { const share = new Map(list.map((d) => [d, d.filter((i) => theirs.has(labels[i])).length / d.length])); list.sort((a, b) => (Math.abs(share.get(a) - share.get(b)) > 0.3 ? share.get(a) - share.get(b) : b.length - a.length)); }
+  if (few && !blobs.length && labels.includes(RED) && list.length === 1 + few) for (const dots of list.slice(1)) {
+    if (blobs.length === few) break;
+    const box = [w, h, 0, 0], own = new Uint16Array(w * h);
+    for (const i of dots) { const x = i % w, y = Math.floor(i / w); own[i] = labels[i]; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1); }
+    blobs.push({ dots, own, box, before: new Uint16Array(labels) });
   }
   // Mostly the model is the largest shape. Only a new piece can be larger than a model that is still small (step 69).
   if (blobs[0]?.dots === list[0] && !(Math.max(0, ...stays) > 0.25 * list[0].length)) blobs.shift();
