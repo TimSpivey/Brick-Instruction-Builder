@@ -440,11 +440,16 @@ for p in plan:
     m = MOTIONS.get(str(p['step']), {}); b.parent = p['build']; b.last = p
     if 'beside' in m: b.start = Matrix.Translation(b.above.to_3x3() @ Vector(m['beside'])); continue
     lo, hi = box([i for i in p['fresh'] if i.build]); LO, HI = box(p['before']); a = math.radians((p['printed'] or (-57.5, 35))[0])
-    side = max(AXES, key=lambda v: v.dot(Vector((math.cos(a), 0, math.sin(a)))) + .6 * v.dot(Vector((math.sin(a), 0, -math.cos(a)))))
-    k = 0 if side.x else 2; mid = Vector([(x + y) / 2 for x, y in zip(lo, hi)]); go = Vector((0, HI[1] - hi[1], 0))
-    go[k] = HI[k] + 60 - lo[k] if side[k] > 0 else LO[k] - 60 - hi[k]
+    sides = sorted(AXES, key=lambda v: -v.dot(Vector((math.cos(a), 0, math.sin(a)))) + .6 * v.dot(Vector((math.sin(a), 0, -math.cos(a)))))
+    mid = Vector([(x + y) / 2 for x, y in zip(lo, hi)])
     up = -b.above.to_3x3().col[1].normalized()   # made upright, also when it leans in its place
-    b.start = Matrix.Translation(go + mid) @ up.rotation_difference(Vector((0, -1, 0))).to_matrix().to_4x4() @ Matrix.Translation(-mid)
+    b.places = []
+    for room in (60, 200, 400):
+        for side in sides:
+            if side.y: continue
+            k = 0 if side.x else 2; go = Vector((0, HI[1] - hi[1], 0)); go[k] = HI[k] + room - lo[k] if side[k] > 0 else LO[k] - room - hi[k]
+            b.places.append(Matrix.Translation(go + mid) @ up.rotation_difference(Vector((0, -1, 0))).to_matrix().to_4x4() @ Matrix.Translation(-mid))
+    b.start = b.places[0]
 def space(b):
     """From a build's own space to the root, while it stands beside its place."""
     m = Matrix()
@@ -467,6 +472,33 @@ def tree(items):
             vs, ps, _ = shape(q.name); n = len(v); v += [at @ x for x in vs]; f += [[n + k for k in g] for g in ps]
     return BVHTree.FromPolygons(v, f)
 
+# A build made aside keeps clear of every larger model on the table, and none of them may stand between it and the camera.
+def above_all(b): return [b.parent] + above_all(b.parent) if hasattr(b, 'parent') else []
+def flat(items, m):
+    v = points(items, m); return [(min(x[k] for x in v), max(x[k] for x in v)) for k in (0, 2)]
+def standing(b):
+    """The larger models on the table while a build is made: their pieces, their place and a tree of their shape."""
+    out = []
+    for child in ([b] + above_all(b))[:-1]:
+        if not hasattr(child, 'around'): child.around = (child.last['before'], tree(child.last['before']))
+        out.append((*child.around, space(child.parent)))
+    return out
+def turned(b, around):
+    a = math.radians(around); to = space(b).to_3x3() @ Vector((math.sin(a), 0, -math.cos(a))); return math.degrees(math.atan2(to.x, -to.z))
+def hidden(p, world, up):
+    """How much of a build the larger models hide from the camera."""
+    b = p['build']; a, e = math.radians(world), math.radians(up); to = Vector((math.sin(a) * math.cos(e), -math.sin(e), -math.cos(a) * math.cos(e)))
+    pts = points(p['fresh'] or p['before'], space(b)); pts = random.Random(1).sample(pts, min(60, len(pts))); others = [(t, m.inverted()) for _, t, m in standing(b)]
+    return sum(any(t.ray_cast(m @ v, m.to_3x3() @ to)[0] is not None for t, m in others) for v in pts) / len(pts)
+for p in sorted((p for p in plan if p['joined'] and hasattr(p['joined'], 'places')), key=lambda p: len(above_all(p['joined']))):
+    b = p['joined']; mine = [q for q in plan if q['build'] is b]
+    def bad(n):
+        b.start = b.places[n]; me = flat(b.items, space(b))
+        crowded = sum(all(x[0] < o[1] + 40 and o[0] < x[1] + 40 for x, o in zip(me, flat(items, m))) for items, _, m in standing(b))
+        blocked = sum(hidden(q, turned(b, (q['printed'] or (-57.5, 35))[0]), (q['printed'] or (-57.5, 35))[1]) for q in mine)
+        return crowded, round(blocked, 1), n
+    best = min(bad(n) for n in range(len(b.places))); b.start = b.places[best[2]]; print('PLACE', p['step'], best)
+
 def frame(pts, turns, up):
     """A shot that keeps these points in the picture from all these angles, as large as fits."""
     rnd = random.Random(1); pts = [WORLD @ v for v in (rnd.sample(pts, 3000) if len(pts) > 3000 else pts)]
@@ -486,8 +518,8 @@ for p in plan:
     b, step, m = p['build'], p['step'], MOTIONS.get(str(p['step']), {})
     around, up = p['printed'] or (-57.5, 35)
     p['tree'] = tree(p['before'] + p['fresh'])
-    here = seen(p, around, up)
-    options = [(seen(p, around + d, u), -abs(d), d, u) for d in (0, 30, -30, 60, -60, 90, -90, 125, -125, 160) for u in (up, 20)]
+    here = seen(p, around, up) * (1 - hidden(p, turned(b, around), up))
+    options = [(seen(p, around + d, u) * (1 - hidden(p, turned(b, around + d), u)), -abs(d), d, u) for d in (0, 30, -30, 60, -60, 90, -90, 125, -125, 160) for u in (up, 20)]
     best = max(options, key=lambda o: (o[0] + o[1] / 900))
     swing = best[2] if here < .55 * best[0] else 0
     if swing: up = best[3]
@@ -499,7 +531,9 @@ for p in plan:
     world = math.degrees(math.atan2(to.x, -to.z))
     if shots: world += 360 * round((shots[-1]['turn'] - world) / 360)
     whole = [q for q in plan if q['build'] is b]
-    view = points(whole[-1]['before'] + whole[-1]['fresh'], above)
+    if hidden(p, world, up) > .2: print(f'HIDDEN step {step}: {hidden(p, world, up):.0%} behind a larger model')
+    ahead = whole[min(len(whole) - 1, whole.index(p) // 10 * 10 + 9)]   # as large as the build gets in this group of ten steps, so the camera stays close and seldom moves
+    view = points(ahead['before'] + ahead['fresh'], above)
     if m.get('see_both'):
         view = points(p['before'], above) + points(p['joined'].items, space(p['joined']))
     for i in p['fresh']:   # room for a small assembly waiting above its place
@@ -523,7 +557,7 @@ for p in plan:
             if m.get('slide'):
                 stops, times = [here, way * 150, Vector()], [24, 16]; hit = body.way(stops, still(before), paths.PIN, body.rest(still(before)), True); note = hit and f'NO CLEAR WAY for the build, hits {hit}'
             else:
-                up = -turn.col[1].normalized(); stops, note = paths.bring(body, still(before), here, [way, up, *AXES], pins(item, before)); times = None
+                out = -turn.col[1].normalized(); stops, note = paths.bring(body, still(before), here, [way, out, *AXES], pins(item, before)); times = None
                 if note:
                     pose, told = swing_in(item, before); note = told if pose else f'{note}; {told}'
                 stops = stops or [here, way * 75, Vector()]; times = [15, 8] if len(stops) == 3 else [11] * (len(stops) - 2) + [8]
@@ -552,6 +586,13 @@ for p in plan:
                     f += t
                 now = f
             carry(j, keys); land(now, item, 'sub-build')
+            if not m.get('see_both') and not m.get('orbit'):   # step back far enough to see it come in and swing down
+                body_points = points([item]); body_points = random.Random(1).sample(body_points, min(200, len(body_points)))
+                wide = frame(view + [above @ key @ v for _, key in keys[len(keys) // 3::3] for v in body_points], [world], up)
+                if wide['size'] > shot['size'] * 1.03:
+                    if not changed: shots.append(dict(shots[-1], frame=begin)); shots.append(dict(wide, frame=begin + 14))
+                    else: shots[-1].update(wide)
+                    shot = wide
         elif item.items is not None:   # A small assembly, put together just before its place
             stops = ways(item, before, group, around, far=WAIT); wait = stops[0]; done = []; inner = order(item.items, []); back = item.at.to_3x3().inverted()
             t = now; there = [Item(q.colour, item.at.inverted() @ at, q.name, None) for b in before for q, at in b.pieces()]
