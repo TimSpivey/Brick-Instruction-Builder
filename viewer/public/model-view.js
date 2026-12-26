@@ -209,6 +209,8 @@ export function createModelView(stage, onView) {
     get pieces() { return model ? model.children.length : 0; },
     // Calls back with the number of the piece that is clicked, until called again with null.
     pick(callback) { onPick = model ? callback : null; stage.classList.toggle('picking', !!onPick); },
+    // Gives make() the canvas with the view as it is now. It has to be used at once: the browser clears it after drawing.
+    picture(make) { render(); return make(renderer.domElement); },
     // Colors pieces: { wrong, changed, picked }, each a list of placements.
     mark(next) { marked = next; tint(); },
     // Shows only the first n pieces, in the order they were placed.

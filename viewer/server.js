@@ -2,6 +2,7 @@
 // Reads ../booklets/<set>/*.pdf, ../models/<set>/<booklet>/step-NNN.ldr, the parts library in
 // ../ldraw and the results of scan.js and identify.js in ../data/<set>.
 // Writes only what is corrected or checked in the viewer: ../data/<set>/step-rectangles.json, pieces.json, checks.json and part-checks.json.
+// The "Report a problem" button writes a folder in ../reports (see report.js).
 // The "Build this set" button also lets build-set.js write the models that are missing.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
 import { buildStatus, startBuild, stopBuild } from './build-set.js';
+import { saveReport } from './report.js';
 import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -311,7 +313,7 @@ function changeBuild(folder, { set, action }) {
   if (action !== 'start' && action !== 'stop') throw bad('Unknown action');
   try { if (action === 'start') startBuild(set); else stopBuild(set); } catch (e) { throw bad(e.message); }
 }
-const SAVE = { '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+const SAVE = { '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
@@ -319,12 +321,12 @@ async function handleSave(req, res, pathname) {
   if (!SAVE[pathname] || !req.headers['content-type']?.startsWith('application/json')
     || ![`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].includes(origin)) return send(res, 403, 'text/plain', 'Not allowed');
   let text = '';
-  for await (const chunk of req) if ((text += chunk).length > 1e6) throw bad('Too much data');
+  const most = pathname === '/api/report' ? 12e6 : 1e6; // a report has pictures
+  for await (const chunk of req) if ((text += chunk).length > most) throw bad('Too much data');
   let body;
   try { body = JSON.parse(text); } catch { throw bad('Bad JSON'); }
   if (!body || !/^\w+$/.test(body.set ?? '')) throw bad('Unknown set');
-  await SAVE[pathname](path.join(DATA, body.set), body);
-  sendJson(res, { ok: true });
+  sendJson(res, { ok: true, ...await SAVE[pathname](path.join(DATA, body.set), body) });
 }
 
 async function sendFile(req, res, full) {

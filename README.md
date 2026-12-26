@@ -52,6 +52,10 @@ It stops by itself at a step it is not sure of, cannot work out or takes more th
 
 Each booklet starts from an empty model. Setting a later booklet's model on the earlier ones is still done with `join-booklets.js`.
 
+## Reporting a problem
+
+When a step looks wrong or a build stops, open that step and press **Report a problem**. Add a note if you like, click a piece in the model if it is about one, and press **Save report**. It goes in a folder of its own in `reports\`, with `report.md` to read first: the step, the pieces it needs and the pieces placed, why the last build stopped, the version of the program, the models of that step and the one before, and pictures. Nothing in the models or your marks changes. Reports show booklet pages, so they stay out of this repository.
+
 ## Checking a step
 
 Open a step in the viewer and press **Checked** if every piece is placed correctly, or **Wrong piece** and then click the piece that is off. Press **Wrong orientation** instead when it is the right piece turned the wrong way. That mark stays until the piece is turned; moving it is not enough. **Step list** shows which steps are worth checking: those with small pieces, three or more pieces at once, or a turned model.

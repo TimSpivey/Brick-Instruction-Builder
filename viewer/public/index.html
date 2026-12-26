@@ -22,6 +22,7 @@
         <a class="button" id="parts-link" href="/parts.html">Parts list</a>
       </div>
       <button id="build" hidden>Build this set</button>
+      <button id="report" title="Save what is on screen, so that Claude can look into it later">Report a problem</button>
       <div class="stepper">
         <button id="zoom-out" aria-label="Zoom out">&minus;</button>
         <button id="zoom-fit">Fit</button>
@@ -35,6 +36,13 @@
       <button id="build-stop">Stop</button>
       <button id="build-look">Open this step</button>
     </div>
+    <form class="tools" id="report-form" hidden>
+      <span id="report-about"></span><span id="report-piece" role="status"></span>
+      <textarea id="report-note" maxlength="2000" rows="2" aria-label="What is wrong" placeholder="What is wrong? (optional)"></textarea>
+      <button id="report-save">Save report</button>
+      <button type="button" id="report-cancel">Cancel</button>
+    </form>
+    <p class="message" id="report-done" role="status"></p>
     <div class="tools" id="step-tools" hidden>
       <span id="step-pages"></span>
       <button id="page-add">Include next page</button>

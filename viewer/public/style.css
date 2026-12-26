@@ -34,6 +34,8 @@ button:disabled { opacity: .4; cursor: default; }
 #build-text { flex: 1 1 260px; }
 #build-following { display: flex; align-items: center; gap: 6px; }
 #build-following input { height: auto; }
+#report-piece { flex: 1 0 100%; min-height: 1.4em; color: var(--muted); }
+#report-note { flex: 1 0 100%; font: inherit; color: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; resize: vertical; }
 #step-pages { margin-right: auto; }
 #step-pages button { margin-left: 4px; }
 #step-pages button[aria-pressed=true] { background: #1e5aa8; border-color: #1e5aa8; color: #fff; }

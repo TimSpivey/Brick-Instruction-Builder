@@ -3,6 +3,7 @@ import { createModelView } from './model-view.js';
 import { createOverlay, contains } from './step-overlay.js';
 import { createChecks } from './step-checks.js';
 import { createBuildBar } from './build-bar.js';
+import { createReport } from './report.js';
 import { openPiece, closePieces } from './piece-window.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,6 +39,14 @@ const buildBar = createBuildBar({
   nameOf: (booklet) => bookletName(`${setName()}/${booklet}`).toLowerCase(),
   scanned() { if (set?.unscanned && set.set === setName()) { set = null; openBooklet(state.booklet, state.page); } },
 });
+const report = createReport({
+  get booklet() { return fileName(); },
+  get step() { return state.step; },
+  get title() { return state.step ? `${stepName(state.step).replace('Step', 'step')} of ${bookletName(state.booklet).toLowerCase()}` : `${bookletName(state.booklet).toLowerCase()} (no step is open)`; },
+  get regions() { return activeStep()?.regions ?? []; },
+  get hasModel() { return !!state.step && $('model-empty').hidden; },
+  save: (body) => post('/api/report', body),
+}, checks, pageView, modelView);
 // "Booklet 2": where a booklet comes in its set.
 const bookletName = (path, paths = files.booklets.map((b) => b.path)) => `Booklet ${paths.filter((p) => p.split('/')[0] === path.split('/')[0]).indexOf(path) + 1}`;
 const stepName = (step) => (Number.isInteger(step) ? `Step ${step}` : step);
@@ -51,6 +60,7 @@ function saveState() {
 async function post(address, body) {
   const response = await fetch(address, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ set: setName(), ...body }) });
   if (!response.ok) throw new Error(await response.text());
+  return response.json();
 }
 
 // ---- Set and booklet ----
@@ -116,6 +126,7 @@ async function showPage(page) {
 // ---- Step ----
 function showStepTools() {
   const step = activeStep();
+  report.moved();
   $('step').value = Number.isInteger(step?.step) ? step.step : ''; // a minifigure's steps have names
   $('step-tools').hidden = !step;
   $('split').classList.toggle('with-step', !!step);
@@ -338,7 +349,7 @@ $('step-close').onclick = closeStep;
 $('view-reset').onclick = () => modelView.resetView();
 
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, #divider')) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, textarea, #divider')) return;
   const action = {
     ArrowLeft: () => moveStep(-1), ArrowRight: () => moveStep(1),
     ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : checks.stop() || closeStep()),

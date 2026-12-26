@@ -16,6 +16,7 @@ export function createChecks(source, view) {
   let picking = false;   // waiting for a click on a piece
   let kind = 'wrong';    // what the click marks: 'wrong' piece or wrong 'orientation'
   let picked = null;     // the piece the note is about
+  let lent = null, pointed = null; // a report can ask for a piece too: what to call with it, and the piece
   let turn = 0, problem = '';
 
   async function load() {
@@ -38,8 +39,8 @@ export function createChecks(source, view) {
     const c = pieces && here();
     $('check-tools').hidden = !c;
     renderList();
-    view.pick(c && picking ? choose : null);
-    view.mark(c ? { wrong: [...c.wrong, ...c.earlier].map((m) => m.now ?? m.piece), changed: c.changed, picked: picked ? [picked.piece] : [] } : {});
+    view.pick(c && picking ? choose : lent && pieces ? point : null);
+    view.mark(c ? { wrong: [...c.wrong, ...c.earlier].map((m) => m.now ?? m.piece), changed: c.changed, picked: [picked, pointed].filter(Boolean).map((p) => p.piece) } : {});
     if (!c) return;
     const state = stateOf(c);
     const elsewhere = c.earlier.length ? ` The model still has ${count(c.earlier.length, 'piece')} marked wrong in an earlier step.` : '';
@@ -66,6 +67,11 @@ export function createChecks(source, view) {
         : make('button', { textContent: 'Remove mark', onclick: () => save({ action: 'unmark', piece: m.piece }) }));
       return line;
     }));
+  }
+  function point(index) {
+    pointed = pieces[index] ?? null;
+    render();
+    if (pointed) lent(pointed);
   }
   function choose(index) {
     picking = false;
@@ -122,10 +128,13 @@ export function createChecks(source, view) {
     // Tells which pieces are on screen: after a model is loaded, or null when there is none.
     show(next, again = false) {
       pieces = next;
+      if (!again || !pieces?.some((p) => p.piece === pointed?.piece)) pointed = null;
       problem = '';
       if (!again || (picked && !pieces?.some((p) => p.piece === picked.piece))) cancel();
       render();
     },
+    // Lets a report get the piece that is clicked, until called again with null.
+    lend(callback) { lent = callback; pointed = null; render(); },
     // Esc: gives true if there was something to stop.
     stop() { if (!picking && !picked) return false; cancel(); render(); return true; },
   };

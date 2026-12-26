@@ -16,6 +16,10 @@
 
 # How the last "Build this set" went on this PC
 /data/*/build.json
+/data/*/build-logs/
+
+# "Report a problem" in the viewer: these hold pictures of booklet pages
+/reports/
 
 node_modules/
 *.tmp

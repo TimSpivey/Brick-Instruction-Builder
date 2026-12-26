@@ -29,7 +29,7 @@ export function createBuildBar(source) {
     if (!last || key(last) === seen) return;
     seen = key(last);
     if (opened && key(source) !== opened) $('build-follow').checked = false;
-    if (!$('build-follow').checked || !$('wrong-form').hidden) return;
+    if (!$('build-follow').checked || !$('wrong-form').hidden || !$('report-form').hidden) return;
     opened = seen;
     source.open(last.step, last.booklet);
   }
