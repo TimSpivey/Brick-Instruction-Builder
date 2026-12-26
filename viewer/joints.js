@@ -36,6 +36,9 @@ function cells(part) {
     const own = bottom > 8.4 && bottom < 10.1 && Math.abs(low - 8) < 0.1 ? 8 : bottom;
     if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? own : Math.round(low), z, stud ? stud[1] : Math.round(high), stud ? 0 : least - high]);
   }
+  // Teeth just inside the rim of a crate go up into its lid as studs do, so the lid lies on the rim and not on the teeth.
+  const rim = rimOf(box, (x, z) => { const i = (reach - z) * size + reach + x; return seen[i] ? -above[i] : null; });
+  if (rim !== null && !studs.some((s) => Math.abs(s[1] - rim) < 1)) for (const c of list) if (Math.abs(c[3] - rim + 4) < 0.6) { c[3] = Math.round(rim); c[4] = 0; c[6] = true; }
   // How much the top and the underside slope within a square: curved pieces can lie closely on top of each other.
   for (const c of list) c[5] = Math.max(0, ...list.filter((o) => Math.hypot(o[0] - c[0], o[2] - c[2]) < 21).map((o) => Math.abs(o[1] - c[1])));
   for (const s of studs) if (!list.some((c) => near(c, s))) list.push([s[0], bottom, s[2], s[1]]);
@@ -52,6 +55,21 @@ function cells(part) {
   }
   known.set(part, list);
   return list;
+}
+// The height of a part's rim, if it runs level all around the outline and teeth as high as studs stand inside it, a wall's thickness (4) in.
+// Null for other parts. Only teeth with flat tops and gaps between them count: a full second step is not a set of teeth.
+function rimOf([x0, z0, x1, z1], heightAt) {
+  const ring = (inset) => {
+    const [a, b, c, d] = [x0 + inset, z0 + inset, x1 - inset, z1 - inset].map(Math.round), out = [];
+    for (let x = a; x <= c; x++) out.push(heightAt(x, b), heightAt(x, d));
+    for (let z = b; z <= d; z++) out.push(heightAt(a, z), heightAt(c, z));
+    return out;
+  };
+  if (x1 - x0 < 30 || z1 - z0 < 30) return null;
+  const outer = ring(2), rim = outer[0];
+  if (rim === null || !outer.every((h) => h !== null && Math.abs(h - rim) < 0.6)) return null;
+  const inner = ring(5.5), teeth = inner.filter((h) => h !== null && Math.abs(h - rim + 4) < 0.6).length;
+  return teeth > 0.15 * inner.length && teeth < 0.95 * inner.length ? rim : null;
 }
 // Jumpers: a hollow stud also takes the pin or tube between the squares of the piece above. Rare, so only tried when asked for.
 // 'tubes' also lets plain studs into the round tubes, which are only between four squares (the table of step 118).
@@ -84,7 +102,7 @@ export function body(part, at) {
   const half = halves && { hollow: shape(part).allStuds.filter((s) => s.hollow && s.down[1] > 0.99).map((s) => place(at, s.at)), pins: pins(part).map((c) => place(at, c)), tubes: halves === 'tubes' ? pins(part).filter((c) => c[3]).map((c) => place(at, c)) : [] };
   // Turned to an angle on one stud, a piece takes up less of the squares it touches.
   const skew = Math.min(Math.abs(at[3]), Math.abs(at[5])) > 0.01;
-  return { ...half, skew, studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3], c[4] ?? 0, c[5] ?? 0]), top: at[1], bottom: at[1] + bottom };
+  return { ...half, skew, studs: [...studs, ...cells(part).filter((c) => c[6]).map((c) => [c[0], c[3], c[2]])].map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3], c[4] ?? 0, c[5] ?? 0]), top: at[1], bottom: at[1] + bottom };
 }
 // Studs can point sideways, or any way on a tilted piece. Each such direction gets a frame of its own in which it is up,
 // so whatever goes on those studs is placed there as usual. Frames come in the order of the pieces that need them.
