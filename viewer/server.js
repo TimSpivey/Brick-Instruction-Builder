@@ -120,7 +120,12 @@ function changeJson(file, change) {
     change(value);
     await fsp.mkdir(path.dirname(file), { recursive: true });
     await fsp.writeFile(file + '.tmp', JSON.stringify(value, null, 1));
-    await fsp.rename(file + '.tmp', file);
+    // Windows refuses this while another program has the file open, which is over in a moment.
+    for (let tries = 1; ; tries++) {
+      try { await fsp.rename(file + '.tmp', file); break; }
+      catch (e) { if (tries === 10 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; }
+      await new Promise((done) => setTimeout(done, 50 * tries));
+    }
   });
   writing = job.catch(() => {});
   return job;
