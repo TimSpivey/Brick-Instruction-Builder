@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { shape, place, combine, turned, draw, layer, partLines, fit, project, middle, work, DARK } from './ldraw-shape.js';
-import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed } from './page-labels.js';
+import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed, turnSigns } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, framesOf, useHalves } from './joints.js';
 import { buildAssembly } from './assembly.js';
@@ -29,6 +29,7 @@ import { slideIn } from './slide-in.js';
 import { restOn } from './rest-on.js';
 import { hangOn } from './hang.js';
 import { isChain, hangChain } from './chain.js';
+import { swivelOn } from './swivel.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -242,15 +243,24 @@ if (step > 1) {
     // Boxes are drawn from the parts list's angle, or from the step's own angle or a bit beside it. Quarter turns come with the pieces.
     const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));
     const clear = new Set(pieces.filter((p) => p.colour > 32 && p.colour < 58).map((p) => paletteOf.get(p.colour)));
-    const photos = [], crops = small.map((r) => {
+    // Each sign to turn the model belongs to the picture it is nearest to.
+    const [bl, bt, br, bb0] = box.map((v) => Math.round(v * SCALE)), signs = turnSigns(canvas.getContext('2d').getImageData(bl, bt, br - bl, bb0 - bt), SCALE).map(([l, t, r, b]) => [l + bl, t + bt, r + bl, b + bt]);
+    const signOf = new Map(signs.map((s) => [small.map((r, i) => ({ i, far: Math.hypot(Math.max(0, r[0] * SCALE - s[2], s[0] - r[2] * SCALE), Math.max(0, r[1] * SCALE - s[3], s[1] - r[3] * SCALE)) })).sort((a, b) => a.far - b.far)[0]?.i, s]));
+    if (signs.length) console.log(`  Sign to turn the model at picture ${[...signOf.keys()].map((i) => i + 1).join(', ')}`);
+    const photos = [], crops = small.map((r, index) => {
       // A picture can reach past the frame of its box, where another background starts.
       const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? Math.max(v - 2, v < box[k] + 4 ? box[k] + 4 : -Infinity) : Math.min(v + 2, v > box[k] - 4 ? box[k] - 4 : Infinity)) * SCALE)), image = canvas.getContext('2d').getImageData(l, t, rr - l, bb - t);
       photos.push(image);
-      const picture = label(image, edgeColour(image), palette, null, true, true);
+      for (const [sl, st, sr, sb] of signs) {
+        const bare = edgeColour(image);
+        for (let y = Math.max(0, st - t - 3); y < Math.min(image.height, sb - t + 3); y++) for (let x = Math.max(0, sl - l - 3); x < Math.min(image.width, sr - l + 3); x++) image.data.set(bare, (y * image.width + x) * 4);
+      }
+      const picture = label(image, edgeColour(image), palette, null, true, true, false, pieces.map((p) => palette[paletteOf.get(p.colour) - 1]).filter(Boolean));
       if (redLabel) redPieces(picture, redLabel, 0, (pieces.some((p) => paletteOf.get(p.colour) === redLabel) ? 60 : 120) * SCALE * SCALE);
       // White is as pale as the page, so white pieces are gaps in the picture as well.
       const white = pieces.some((p) => p.colour === 15) ? paletteOf.get(15) : 0;
       if (clear.size || white) fillClear(picture, [...clear][0] ?? white, new Set(pieces.map((p) => paletteOf.get(p.colour))), clear.size ? white : 0, image.data);
+      if (signOf.has(index)) picture.turned = true;
       return picture;
     });
     const begun = performance.now(), drawn = work.drawings;
@@ -644,7 +654,14 @@ const lifted = blobs.map((blob) => {
   if (!best) throw new Error('A lifted piece looks like none of the new pieces');
   console.log(`Lifted off the model: ${unit.map((p) => p.element).join('+')}, turn ${best.q}, agreement ${best.score.toFixed(3)}, next ${other.score.toFixed(3)}`);
   // A small shape seldom agrees well, so a clear lead counts too. Its arrows must fit as well.
-  if (best.score < (threaded ? 0.4 : 0.5) || !threaded && best.score - other.score < (best.score < GOOD ? 0.08 : CLEAR)) throw new Error('Cannot tell which piece is lifted off the model');
+  // The same piece lying another way can look much alike. Then its arrow tells: it has to run along the studs and end at one.
+  let told = false;
+  if (!threaded && !joins && best.score >= 0.5 && best.score - other.score < 0.08 && list.filter((o) => o.score > best.score - 0.08).every((o) => units[o.unit][0].element === unit[0].element)) {
+    const ways = [...Map.groupBy(list.filter((o) => o.score > best.score - 0.08), (o) => String(o.frame)).values()].map(([o]) => ({ o, miss: seat(blob, o, whole, toWhole(view.camera), built, unit)[0]?.miss ?? Infinity })).sort((a, b) => a.miss - b.miss);
+    told = ways[0].o === best && ways[0].miss < 8 && (ways[1]?.miss ?? Infinity) > 12;
+    console.log(`  Its arrow ends ${ways.map((w) => w.miss.toFixed(1)).join(', ')} off, by the way it lies${told ? ': that settles it' : ''}`);
+  }
+  if (!told && (best.score < (threaded ? 0.4 : 0.5) || !threaded && best.score - other.score < (best.score < GOOD ? 0.08 : CLEAR))) throw new Error('Cannot tell which piece is lifted off the model');
   units.splice(best.unit, 1);
   return { blob, seen: best, unit };
 });
@@ -659,6 +676,19 @@ function hungChain(camera) {
   if (kept.length) units = kept.map((o) => o.unit);
   return kept;
 }
+// Red pieces already built have the color of the red line, but the model shows where they are (the mushrooms from step 107 on).
+if (line && !joins) {
+  const reds = new Set(built.filter((p) => p.label !== DARK && isRed(palette[p.label - 1])).map((p) => p.label));
+  if (reds.size) for (const [t, camera] of [[large, view.camera], [whole, toWhole(view.camera)]]) {
+    const mine = draw(built, camera, t.w, t.h).map((v) => (v && v !== DARK && reds.has(colourOf[v]) ? colourOf[v] : 0));
+    // The caps' own edges are left alone, except for the pixel or two that a drawing can be off.
+    let wide = mine;
+    for (let n = 0; n < 2; n++) wide = wide.map((v, i) => v || wide[i - 1] || wide[i + 1] || wide[i - t.w] || wide[i + t.w] || 0);
+    let count = 0;
+    t.labels.forEach((v, i) => { if (v === RED && wide[i]) { t.labels[i] = wide[i]; count++; } });
+    if (t === large && count) console.log(`  ${count} red pixels belong to red pieces that are there already`);
+  }
+}
 const viewed = { drawings: work.drawings, time: performance.now() };
 // A chain hangs loosely between two posts, so its links are placed one by one.
 const chained = line && units.length === 1 && units[0].length === 1 && isChain(units[0][0].part);
@@ -667,7 +697,16 @@ if (!line && (!options.length || options[0].score < GOOD)) {
   if (!slow) { console.log(`Quick placing does not fit the page (${options[0]?.score.toFixed(3) ?? 'nothing joins'}), so looking from every side`); }
   slow = true; options = thoroughPlace(view.camera);
 }
-if (line && !joins && !chained && !units.some(hingeOf) && !(options[0]?.follows > 0.75)) for (const [u, unit] of units.entries()) {
+if (line && !joins && !chained && !units.some(hingeOf) && !(options[0]?.follows > 0.75) && units.every((u) => u.length > 1)) {
+  const t0 = performance.now(), { found, hosts } = swivelOn(built, units.map((u) => u.map((p) => ({ ...p, label: paletteOf.get(p.colour) }))), view.camera, large);
+  for (const o of found) console.log(`  Swivelled on one stud at ${o.frame.slice(0, 3).map((v) => v.toFixed(1)).join(',')}, ${o.deg.toFixed(1)} degrees: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}, next ${o.next.toFixed(3)}`);
+  console.log(`  ${hosts} studs stand alone; tried in ${Math.round(performance.now() - t0)} ms`);
+  if (found.length === units.length && found.every((o) => o.follows > 0.7 || (o.follows > 0.5 && o.colours > 0.8 && o.rank > o.next + 0.5))) { // other pieces can hide part of the line
+    const model = [...built, ...found.flatMap((o) => moved(units[o.u], 0, [0, 0, 0], o.frame))], follows = found.reduce((sum, o) => sum + o.follows, 0) / found.length;
+    if (follows > (options[0]?.follows ?? 0) + 0.1) options = [{ ...judge({ model, follows }, view.camera), rank: found.reduce((sum, o) => sum + o.rank, 0), placed: found.map((o) => ({ unit: o.u, q: 0, move: [0, 0, 0], frame: o.frame, level: 'on one stud', covers: [], holds: [] })) }];
+  }
+}
+if (line && !joins && !chained && !units.some(hingeOf) && !(options[0]?.follows > 0.75) && options[0]?.placed[0].level !== 'on one stud') for (const [u, unit] of units.entries()) {
   if (unit.length < 2 || options[0]?.follows > 0.75) continue;
   const turnedTo = followTurned(options[0]?.camera ?? view.camera, u, options[0]);
   if (turnedTo) options = turnedTo;

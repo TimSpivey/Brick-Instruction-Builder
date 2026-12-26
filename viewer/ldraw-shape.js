@@ -64,6 +64,16 @@ export function shape(part) {
     }
   };
   walk(part.toLowerCase() + '.dat', [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], false);
+  // Some studs are drawn as plain shapes, such as those with a notch at the ends of a door frame. They are 6 around and 4 high, in line with the others.
+  const plain = triangles.filter((t) => !t.stud);
+  for (const [sx, sy, sz] of studs.slice()) for (const [dx, dz] of [[20, 0], [-20, 0], [0, 20], [0, -20]]) {
+    const x = sx + dx, z = sz + dz, inside = (v) => Math.abs(v[0] - x) < 10 && Math.abs(v[2] - z) < 10;
+    if (studs.some((o) => Math.hypot(o[0] - x, o[1] - sy, o[2] - z) < 1)) continue;
+    const top = plain.flatMap((t) => t.v).filter((v) => inside(v) && v[1] < sy - 0.5), far = top.map((v) => Math.hypot(v[0] - x, v[2] - z));
+    if (top.length < 24 || Math.abs(Math.max(...far) - 6) > 0.1 || top.some((v) => v[1] < sy - 4.1) || far.filter((r) => r > 5.9).length < 0.3 * far.length) continue;
+    studs.push([x, sy, z]); allStuds.push({ at: [x, sy, z], down: [0, 1, 0], hollow: false });
+    for (const t of plain) if (t.v.every((v) => inside(v) && v[1] <= sy + 0.01 && Math.hypot(v[0] - x, v[2] - z) < 6.1) && t.v.some((v) => v[1] < sy - 0.5)) { t.stud = true; t.side = t.v.some((v) => v[1] > sy - 0.5); }
+  }
   let bottom = -Infinity;
   for (const t of triangles) for (const v of t.v) bottom = Math.max(bottom, v[1]);
   const result = { triangles, studs, bottom, lines, allStuds, axes, bars };
@@ -74,10 +84,11 @@ export function shape(part) {
 // around and up are the camera's degrees; the viewer's starting view is around -35, up 35.
 // The camera looks straight at `aim`, from a distance of 1 / flat. flat = 0 draws without perspective.
 // What is as far away as `aim` keeps its size, what is nearer is drawn larger. LDraw's origin always lands on the camera's x, y.
-export function project([x, y, z], { around, up, flat = 0, aim }) {
+// `over`: the model is turned over, with its studs down, as some boxes start.
+export function project([x, y, z], { around, up, flat = 0, aim, over }) {
   const a = around * Math.PI / 180, e = up * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e);
   // LDraw's Y axis points down
-  const see = (x, y, z) => { const back = x * sa - z * ca; return [x * ca + z * sa, back * se + y * ce, back * ce - y * se]; };
+  const see = (x, y, z) => { if (over) { y = -y; z = -z; } const back = x * sa - z * ca; return [x * ca + z * sa, back * se + y * ce, back * ce - y * se]; };
   const p = see(x, y, z);
   if (!flat || !aim) return p;
   const m = see(...aim), size = 1 / (1 - flat * (p[2] - m[2])), still = 1 / (1 + flat * m[2]);

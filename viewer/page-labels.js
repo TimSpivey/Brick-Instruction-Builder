@@ -15,7 +15,8 @@ export function printed({ data: d }, back) {
 export const RED = 65534;
 export const UNSURE = 65533; // pure white: the booklet's own arrows, drawn over the model
 const arrowInk = (r, g, b) => (r < 90 && g > 110 && g < 200 && b > 190) || (r < 70 && g > 140 && b > 60 && b < 130 && g - r > 100);
-export function label(image, back, palette, keep, line = false, all = false, beside = false) {
+// In a box, `mine` are the colors of the pieces in it: only those can be mistaken for an arrow there.
+export function label(image, back, palette, keep, line = false, all = false, beside = false, mine = palette) {
   const { width: w, height: h, data: d } = image, out = new Uint16Array(w * h);
   const near = (i, c) => Math.hypot(d[i] - c[0], d[i + 1] - c[1], d[i + 2] - c[2]);
   for (let i = 0; i < w * h; i++) {
@@ -25,9 +26,10 @@ export function label(image, back, palette, keep, line = false, all = false, bes
     // The yellow ring around a close-up, drawn over the model.
     if (line && d[i * 4] > 230 && d[i * 4 + 1] > 180 && d[i * 4 + 2] < 60 && palette.every((c) => near(i * 4, c) > 40)) { out[i] = UNSURE; continue; }
     if (Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) < 55) { out[i] = DARK; continue; }
-    if (line && d[i * 4] > 140 && d[i * 4 + 1] < 70 && d[i * 4 + 2] < 80) { out[i] = RED; continue; }
+    // Dark red pieces come close to the red of lines and arrows, but are duller.
+    if (line && d[i * 4] > 140 && d[i * 4 + 1] < 70 && d[i * 4 + 2] < 80 && !(d[i * 4] < 170 && mine.some((c) => !isRed(c) && near(i * 4, c) < 40 && near(i * 4, c) < near(i * 4, [205, 5, 25])))) { out[i] = RED; continue; }
     // In boxes the arrows can be blue or green, where red would not stand out from the pieces.
-    if (all && arrowInk(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) && palette.every((c) => near(i * 4, c) > 45)) { out[i] = RED; continue; }
+    if (all && arrowInk(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) && mine.every((c) => near(i * 4, c) > 45)) { out[i] = RED; continue; }
     out[i] = palette.map((c, k) => [near(i * 4, c), k + 1]).sort((a, b) => a[0] - b[0])[0][1];
   }
   if (all) return { w, h, labels: out, box: [0, 0, w, h] };
@@ -143,4 +145,24 @@ export function lay(target, model, camera, colourOf, fresh) {
   left = left.sort((p, q) => q.score - p.score).slice(0, 40).map((p) => ({ ...p, score: at(p.x, p.y, 7) })).sort((p, q) => q.score - p.score).slice(0, 6);
   left = left.flatMap((p) => [-2, -1, 0, 1, 2].flatMap((dy) => [-2, -1, 0, 1, 2].map((dx) => ({ x: p.x + dx, y: p.y + dy, score: at(p.x + dx, p.y + dy, 3) })))).sort((p, q) => q.score - p.score);
   return { camera: { ...camera, x: left[0].x, y: left[0].y }, score: at(left[0].x, left[0].y, 1) };
+}
+// The signs that say to turn the model: a black square with round corners, about 27 points wide, with arrows in it. [left, top, right, bottom] of each.
+export function turnSigns({ data, width: w, height: h }, scale) {
+  const dark = (x, y) => x >= 0 && y >= 0 && x < w && y < h && Math.max(data[(y * w + x) * 4], data[(y * w + x) * 4 + 1], data[(y * w + x) * 4 + 2]) < 90, seen = new Uint8Array(w * h), list = [];
+  for (let s = 0; s < w * h; s++) {
+    if (seen[s] || !dark(s % w, Math.floor(s / w))) continue;
+    const dots = [s], box = [w, h, 0, 0]; seen[s] = 1;
+    for (let n = 0; n < dots.length; n++) {
+      const x = dots[n] % w, y = Math.floor(dots[n] / w);
+      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
+      for (const [X, Y] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (dark(X, Y) && !seen[Y * w + X]) { seen[Y * w + X] = 1; dots.push(Y * w + X); }
+    }
+    const [l, t, r, b] = box, wide = r - l, high = b - t;
+    if (wide < 18 * scale || wide > 45 * scale || Math.abs(wide - high) > 0.06 * wide || dots.length > 0.35 * wide * high) continue;
+    // Bare corners, and black along the middle half of each side.
+    const near = (x, y, dx, dy) => [0, 1, 2, 3, 4].some((k) => dark(x + dx * k, y + dy * k)), mx = (l + r) >> 1, my = (t + b) >> 1;
+    if (dark(l, t) || dark(r - 1, t) || dark(l, b - 1) || dark(r - 1, b - 1)) continue;
+    if ([-0.25, 0, 0.25].every((k) => { const d = Math.round(k * wide); return near(mx + d, t, 0, 1) && near(mx + d, b - 1, 0, -1) && near(l, my + d, 1, 0) && near(r - 1, my + d, -1, 0); })) list.push(box);
+  }
+  return list;
 }

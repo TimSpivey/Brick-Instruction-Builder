@@ -33,10 +33,17 @@ function cells(part) {
     if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? bottom : Math.round(low), z, stud ? stud[1] : Math.round(high)]);
   }
   for (const s of studs) if (!list.some((c) => near(c, s))) list.push([s[0], bottom, s[2], s[1]]);
+  // A cup stands on one round foot, and its handle sticks out to the side: the foot goes over the stud.
+  if (list.length === 1 && !studs.length) {
+    const low = triangles.flatMap((t) => t.v).filter((v) => v[1] > bottom - 0.5), foot = [0, 2].map((k) => low.reduce((m, v) => [Math.min(m[0], v[k]), Math.max(m[1], v[k])], [Infinity, -Infinity]));
+    const [x, z] = foot.map(([a, b]) => (a + b) / 2);
+    if (foot.every(([a, b]) => b - a > 11 && b - a < 17) && Math.hypot(list[0][0] - x, list[0][2] - z) > 1) list[0] = [Math.round(x), list[0][1], Math.round(z), list[0][3]];
+  }
   known.set(part, list);
   return list;
 }
 // Jumpers: a hollow stud also takes the pin or tube between the squares of the piece above. Rare, so only tried when asked for.
+// 'tubes' also lets plain studs into the round tubes, which are only between four squares (the table of step 118).
 let halves = false;
 export const useHalves = (on) => { halves = on; };
 const between = new Map();
@@ -45,7 +52,7 @@ function pins(part) {
     const list = cells(part), has = (x, y, z) => list.some((c) => Math.abs(c[1] - y) < 1 && near(c, [x, 0, z])), out = [];
     for (const [x, y, z] of list) {
       const right = has(x + 20, y, z), down = has(x, y, z + 20);
-      if (right && down && has(x + 20, y, z + 20)) out.push([x + 10, y, z + 10]);
+      if (right && down && has(x + 20, y, z + 20)) out.push([x + 10, y, z + 10, true]);
       if (right && !has(x, y, z - 20) && !down && !has(x + 20, y, z - 20) && !has(x + 20, y, z + 20)) out.push([x + 10, y, z]);
       if (down && !has(x - 20, y, z) && !right && !has(x - 20, y, z + 20) && !has(x + 20, y, z + 20)) out.push([x, y, z + 10]);
     }
@@ -57,7 +64,7 @@ export function body(part, at) {
   const { studs, bottom } = shape(part);
   // Tilted pieces, as on a hinge, neither join nor get in the way here.
   if (at[7] < 0.999) return { studs: [], cells: [], top: at[1], bottom: at[1] };
-  const half = halves && { hollow: shape(part).allStuds.filter((s) => s.hollow && s.down[1] > 0.99).map((s) => place(at, s.at)), pins: pins(part).map((c) => place(at, c)) };
+  const half = halves && { hollow: shape(part).allStuds.filter((s) => s.hollow && s.down[1] > 0.99).map((s) => place(at, s.at)), pins: pins(part).map((c) => place(at, c)), tubes: halves === 'tubes' ? pins(part).filter((c) => c[3]).map((c) => place(at, c)) : [] };
   // Turned to an angle on one stud, a piece takes up less of the squares it touches.
   const skew = Math.min(Math.abs(at[3]), Math.abs(at[5])) > 0.01;
   return { ...half, skew, studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3]]), top: at[1], bottom: at[1] + bottom };
@@ -101,9 +108,9 @@ export function joinSpots(built, fresh, per = 1) {
   if (fresh.some((f) => f.skew)) per = Math.max(per, 100);
   const joined = (upper, lower, up, low) => lower.studs.filter((s) => upper.cells.some((c) => Math.abs(c[1] + up[1] - s[1] - low[1]) < 1
     && near([c[0] + up[0], 0, c[2] + up[2]], [s[0] + low[0], 0, s[2] + low[2]]))).map((s) => [s[0] + low[0], s[2] + low[2]]);
-  const pinned = (upper, lower, up, low) => (upper.pins && lower.hollow ? joined({ cells: upper.pins }, { studs: lower.hollow }, up, low) : []);
+  const pinned = (upper, lower, up, low) => (upper.pins && lower.hollow ? [...joined({ cells: upper.pins }, { studs: lower.hollow }, up, low), ...joined({ cells: upper.tubes }, { studs: lower.studs.filter((s) => !lower.hollow.some((h) => near(h, s))) }, up, low)] : []);
   const still = [0, 0, 0];
-  for (const p of built) for (const f of fresh) for (const [level, fixed, moving] of [['on top', p.studs, f.cells], ['underneath', p.cells, f.studs], ...(halves ? [['on top', p.hollow ?? [], f.pins ?? []], ['underneath', p.pins ?? [], f.hollow ?? []]] : [])]) {
+  for (const p of built) for (const f of fresh) for (const [level, fixed, moving] of [['on top', p.studs, f.cells], ['underneath', p.cells, f.studs], ...(halves ? [['on top', p.hollow ?? [], f.pins ?? []], ['underneath', p.pins ?? [], f.hollow ?? []], ['on top', p.studs, f.tubes ?? []], ['underneath', p.tubes ?? [], f.studs]] : [])]) {
     for (const s of fixed) for (const t of moving) {
       const move = s.slice(0, 3).map((v, k) => v - t[k]).map((v) => Math.round(v * per) / per || 0);
       if (tried.has(move.join())) continue;
