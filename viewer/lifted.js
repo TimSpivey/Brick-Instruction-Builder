@@ -161,6 +161,6 @@ export function seat(blob, seen, page, camera, model, unit, arrows = Infinity) {
       }
       return end === null ? h : Math.abs(end);
     }).sort((a, b) => a - b).slice(0, arrows);
-    return { ...o, q: seen.q, along, aside: Math.abs(dx * u[1] - dy * u[0]) / camera.scale, miss: miss.reduce((a, b) => a + b, 0) / miss.length / camera.scale };
+    return { ...o, q: seen.q, along, points: points.map(({ at }) => world(o, [at[0], level, at[1]])), aside: Math.abs(dx * u[1] - dy * u[0]) / camera.scale, miss: miss.reduce((a, b) => a + b, 0) / miss.length / camera.scale };
   }).filter((o) => o.aside < 4 && (o.level === 'on top') === (o.along < 0)).sort((a, b) => a.miss - b.miss);
 }

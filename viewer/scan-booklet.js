@@ -31,6 +31,11 @@ for (let n = 1; n <= doc.numPages; n++) {
     const r = images[i];
     if (o !== r && Math.abs(o[1] - r[1]) < 0.3 && Math.abs(o[3] - r[3]) < 0.3 && Math.abs(o[0] - r[2]) < 0.9 && r[2] - r[0] > 3) images[i] = Object.assign([r[0], r[1], o[2], r[3]], { sliced: true });
   }
+  // Or into slices on top of each other (step 14 of booklet 4). Only for pictures as small as a piece, as the parts box itself comes in pieces too.
+  for (let i = 0; i < images.length; i++) for (const o of images) {
+    const r = images[i];
+    if (o !== r && r[2] - r[0] < 80 && Math.abs(o[0] - r[0]) < 0.3 && Math.abs(o[2] - r[2]) < 0.3 && Math.abs(o[1] - r[3]) < 0.9 && r[3] - r[1] > 3 && o[3] - o[1] > 3) images[i] = Object.assign([r[0], r[1], r[2], o[3]], { sliced: true });
+  }
   // The picture that sits right above a "2x" label, starting at the same left edge.
   const above = (t) => images
     .filter((r) => r[2] - r[0] > 3 && r[3] - r[1] > 3 && Math.abs(r[0] - t.x) < 6 && r[3] <= t.y - t.size * 0.55 && r[3] > t.y - t.size - 12)

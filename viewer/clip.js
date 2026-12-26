@@ -8,7 +8,10 @@ const known = new Map();
 export function clipBars(part) {
   if (!known.has(part)) {
     const { bars, triangles } = shape(part), points = triangles.flatMap((t) => t.v);
-    known.set(part, bars.filter((b) => b.long <= 12).flatMap(({ ends: [a, b], long }) => [[a, b], [b, a]].map(([at, end]) => ({ at, dir: end.map((v, k) => (v - at[k]) / long), long })))
+    // A longer plain handle can be held anywhere along it (the brush of step 21 of booklet 4). Turning a round piece about its handle shows nothing.
+    const handles = bars.filter((b) => b.long > 12 && points.every((p) => { const [a, c] = b.ends, d = c.map((v, k) => (v - a[k]) / b.long), t = p.reduce((sum, v, k) => sum + (v - a[k]) * d[k], 0); return Math.hypot(...p.map((v, k) => v - a[k] - t * d[k])) < 6; }))
+      .flatMap(({ ends: [a, b], long }) => { const dir = b.map((v, k) => (v - a[k]) / long); return Array.from({ length: Math.floor((long - 8) / 2) + 1 }, (_, n) => ({ at: a.map((v, k) => v + dir[k] * 2 * n), dir, long, site: n, plain: true })); });
+    known.set(part, handles.length ? handles : bars.filter((b) => b.long <= 12).flatMap(({ ends: [a, b], long }) => [[a, b], [b, a]].map(([at, end]) => ({ at, dir: end.map((v, k) => (v - at[k]) / long), long })))
       .filter((o, i, all) => all.findIndex((q) => String(q.at) === String(o.at) && String(q.dir) === String(o.dir)) === i && points.every((p) => p.reduce((sum, v, k) => sum + (v - o.at[k]) * o.dir[k], 0) < o.long + 0.5)));
   }
   return known.get(part);
@@ -17,7 +20,7 @@ export const clipsIn = (model) => model.flatMap((p, i) => (shape(p.part).clips ?
 // Every way `part` sits in a clip, turned by `deg` about its bar.
 export const inClip = (clip, part, deg) => clipBars(part).flatMap((bar) => [1, -1].map((side) => {
   const dir = clip.dir.map((v) => v * side);
-  return { side, at: bring(bar.at, bar.dir, clip.at.map((v, k) => v - dir[k] * clip.half), dir, deg) };
+  return { side, site: bar.site ?? 0, plain: bar.plain, at: bring(bar.at, bar.dir, clip.at.map((v, k) => v - dir[k] * clip.half), dir, deg) };
 }));
 // The piece with the clip can stand in a hollow stud with a bar of its own. Then it turns there: how it is turned by `deg` about that bar.
 export function rolled(model, i, deg) {

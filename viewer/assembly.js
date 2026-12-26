@@ -6,10 +6,10 @@ import { thinStalk, inHoles } from './thin.js';
 import { stalk, underFeet, inStuds, freePegs, plantPulled } from './stalk.js';
 import { shape, place, combine, turned, draw, layer, outlines, project, middle, DARK } from './ldraw-shape.js';
 import { lay, RED, UNSURE } from './page-labels.js';
-import { body, joinSpots, useHalves, joinSpotsOn, framesOf } from './joints.js';
+import { body, joinSpots, useHalves, joinSpotsOn, framesOf, footBetween } from './joints.js';
 import { landing, moved } from './place-units.js';
 import { axes, isShaft, upright, slides } from './axles.js';
-import { closeup } from './closeup.js';
+import { closeup, settle } from './closeup.js';
 import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
 import { pin, pinned } from './pins.js';
@@ -149,17 +149,18 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
     // One piece and nothing left to add: this picture shows a sticker going on it (step 88).
     if (built.length === 1 && !left.length) return;
     const least = picture.w * picture.h * 0.004;
-    const arrows = shapes(picture, (v) => v === RED, least / 8).map((s) => arrow(s, picture.w));
+    const arrows = shapes(picture, (v) => v === RED, Math.max(least / 8, 40)).map((s) => arrow(s, picture.w));
     // Joins a shape that is pulled apart from the pieces so far. `origin` is where those stand on the page.
     const attach = (moving, arrows, origin, down) => {
       const list = recognise(picture, moving, left, camera), best = list[0];
     // Pulled apart means moved straight up or down, so it can only join where the page's left-to-right place agrees.
-      const top = down !== !!camera.over, level = top ? 'on top' : 'underneath', off = (o) => Math.abs(project(o.move, camera)[0] * camera.scale - (best.x - origin.x)) / camera.scale;
+      const top = down !== !!camera.over, level = top ? 'on top' : 'underneath', page = origin.aim ? origin : camera, off = (o) => Math.abs(project(o.move, page)[0] * page.scale - (best.x - origin.x)) / page.scale;
       const spots = joinSpots(bodies(), [body(best.piece.part, turned(best.q))]).filter((o) => o.level === level && off(o) < 2.5).map((o) => {
-        const points = [...o.covers, ...o.holds].map(({ at }) => { const y = top ? o.move[1] + shape(best.piece.part).bottom : o.move[1], [px, py] = project([at[0], y, at[1]], camera); return [origin.x + px * camera.scale, origin.y + py * camera.scale]; });
+        const points = [...o.covers, ...o.holds].map(({ at }) => { const y = top ? o.move[1] + shape(best.piece.part).bottom : o.move[1], [px, py] = project([at[0], y, at[1]], page); return [origin.x + px * page.scale, origin.y + py * page.scale]; });
         const miss = arrows.map((a) => Math.min(...points.map(([x]) => Math.abs(x - a.x))) / camera.scale), far = arrows.map((a) => Math.min(...points.map(([x, y]) => Math.hypot(x - a.x, y - a.tip))) / camera.scale);
         return { ...o, missed: miss.filter((m) => m > 3).length, far: far.reduce((x, y) => x + y, 0) / far.length };
       }).sort((x, y) => x.missed - y.missed || x.far - y.far);
+      if (!spots.length || spots[0].missed) log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, agreement ${best.score.toFixed(3)}, ${spots.length} spots in line, the best ${spots[0]?.far.toFixed(1)} from the arrows`);
       if ((!spots.length || spots[0].missed) && down && top && ontoPin(moving, arrows, origin)) return;
       // What stands on a single stud can be turned to any angle, such as leaves (step 79 of booklet 2). The arrow names the stud.
       if ((!spots.length || spots[0].missed) && down && top && arrows.length === 1 && round(best.piece)) {
@@ -171,6 +172,15 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
           return;
         }
         log(`Box ${n + 1}: ${name(seen.piece)} turned freely to ${seen.q}: agreement ${seen.score.toFixed(3)}, ${spot ? 'a' : 'no'} stud at the arrow`);
+      }
+      const mid = (!spots.length || spots[0].missed) && down && top && arrows.length === 1 && footBetween(best.piece.part);
+      if (mid) {
+        const studs = bodies().flatMap((b) => b.studs).map((s) => { const at = place(turned(best.q), mid), to = s.map((v, k) => v - at[k]), [px, py] = project(s, camera); return { to, off: Math.abs(project(to, camera)[0] * camera.scale - (best.x - origin.x)) / camera.scale, tip: Math.hypot(origin.x + px * camera.scale - arrows[0].x, origin.y + py * camera.scale - arrows[0].tip) / camera.scale }; }).sort((x, y) => x.off + x.tip - y.off - y.tip);
+        if (studs[0]?.off < 3 && studs[0].tip < 12) {
+          log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, with its middle on the stud, agreement ${best.score.toFixed(3)}, ${studs[0].off.toFixed(1)} aside; the arrow points ${studs[0].tip.toFixed(1)} off`);
+          use(best.piece, turned(best.q, studs[0].to));
+          return;
+        }
       }
       if (!spots.length || spots[0].missed) throw new Error(`Box picture ${n + 1}: no spot fits the arrows for ${name(best.piece)}`);
       use(best.piece, turned(best.q, spots[0].move));
@@ -196,15 +206,21 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
       if (hinge) {
         const found = views.flatMap((v) => blobs.map((b) => recognise(picture, b, [hinge.base], v)[0])).sort((a, b) => b.score - a.score)[0];
         log(`Box ${n + 1}: a hinge, ${name(hinge.top)} in ${name(hinge.base)}, base agreement ${found.score.toFixed(3)}`);
-        if (found.score < 0.4) throw new Error(`Box picture ${n + 1}: the base of the hinge is not there`);
-        use(hinge.base, turned(0));
-        use(hinge.top, swung(turned(0), hinge.axis, false, 0));
-        return;
+        // With more pictures to come, the hinge can be part of a later one (step 21 of booklet 4).
+        if (found.score < 0.4 && n === pictures.length - 1) throw new Error(`Box picture ${n + 1}: the base of the hinge is not there`);
+        if (found.score >= 0.4) {
+          use(hinge.base, turned(0));
+          use(hinge.top, swung(turned(0), hinge.axis, false, 0));
+          return;
+        }
       }
       if (!camera) camera = views.map((v) => ({ v, score: blobs.reduce((sum, b) => sum + recognise(picture, b, left, v)[0].score, 0) })).sort((a, b) => b.score - a.score)[0].v;
       // Nothing pulled apart and no single piece looks like it: several pieces together, one of which starts it.
       if (!built.length && !arrows.length && left.length > 1 && recognise(picture, blobs[0], left, camera)[0].score < 0.4) {
-        const seen = views.map((v) => ({ v, list: startOf(picture, blobs[0], left, v, clear) })).filter((o) => o.list.length).sort((a, b) => b.list[0].score - a.list[0].score)[0];
+        const start = (ways) => ways.map((v) => ({ v, list: startOf(picture, blobs[0], left, v, clear) })).filter((o) => o.list.length).sort((a, b) => b.list[0].score - a.list[0].score)[0];
+        let seen = start(views);
+        // It can be built upside down from the beginning, without a word (step 27 of booklet 4).
+        if (!views.some((v) => v.over) && !(seen?.list[0].score > 0.5)) { const over = start(views.map((v) => ({ ...v, over: true }))); log(`Box ${n + 1}: upright ${seen?.list[0].score.toFixed(3)}, upside down ${over?.list[0].score.toFixed(3)}`); if (over?.list[0].score > (seen?.list[0].score ?? 0) + 0.05) seen = over; }
         if (seen?.list[0].score > 0.4) {
           camera = seen.v;
           use(seen.list[0].piece, turned(seen.list[0].q));
@@ -398,6 +414,10 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         pair.a.dots = pair.a.dots.concat(pair.b.dots);
         pair.a.box = pair.a.box.map((v, k) => Math[k < 2 ? 'min' : 'max'](v, pair.b.box[k]));
       }
+      // Everything in one shape, and what is red is only a part of a new piece that is in place already.
+      if (built.length && blobs.length === 1 && left.length) { log(`Box ${n + 1}: nothing is pulled apart`); inPlace(); return; }
+      const later = built.length && blobs.length === 2 && arrows.every((a) => a.down) ? hingeOf(left) : null;
+      if (later && ontoStuds(later, [...blobs].sort((a, b) => a.box[1] - b.box[1])[0], arrows)) return;
       if (blobs.length !== wanted) throw new Error(`Box picture ${n + 1} shows ${blobs.length} separate shapes, which this cannot read yet`);
       blobs.sort((a, b) => a.box[1] - b.box[1]);
       // An arrow partly hidden by a piece can seem to point the other way, so the most visible one counts.
@@ -414,6 +434,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         picture = all;
       }
       if (built.length) origin = lay(picture, built, camera, colours(), new Set()).camera;
+      if (camera.roll !== undefined && built.length > 1) { const fit = settle(picture, origin, built); if (fit.share > 0.5) origin = fit.camera; }
       else {
         const list = recognise(picture, goal, left, camera);
         origin = list[0];
@@ -459,6 +480,24 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
       if (best.under) { const { from, ...stand } = best.under; use(from, stand.at); }
       use(best.piece, best.at);
       log(`Box ${n + 1}: ${best.under ? `${name(best.under)} stands on a pin, and ` : ''}${name(best.piece)} goes over a pin, agreement ${best.score.toFixed(3)}, next ${list.slice(1, 4).map((o) => o.score.toFixed(3)).join(', ') || 'none'}`);
+      return true;
+    }
+    // A hinge that is put together already, and swung, goes on as one. How far it is swung is measured here.
+    function ontoStuds({ base, top, axis }, moving, arrows) {
+      const own = new Uint16Array(picture.w * picture.h), page = { ...camera, flat: 0 }, view = lay(picture, built, camera, colours(), new Set()).camera, seen = new Map();
+      for (const i of moving.dots) own[i] = picture.labels[i];
+      const look = (list) => { for (const [flip, deg] of list) if (deg > -100 && deg < 100 && !seen.has(`${flip} ${deg}`)) seen.set(`${flip} ${deg}`, recogniseLifted({ ...moving, own }, picture, page, [[{ ...base, at: turned(0) }, { ...top, at: swung(turned(0), axis, flip, deg) }]], []).slice(0, 1).map((o) => ({ ...o, flip, deg }))[0]); return [...seen.values()].filter(Boolean).sort((a, b) => b.score - a.score); };
+      let list = look([false, true].flatMap((flip) => Array.from({ length: 13 }, (_, k) => [flip, k * 15 - 90])));
+      for (const by of [7.5, 3.75, 2]) list = look(list.slice(0, 3).flatMap((o) => [[o.flip, o.deg - by], [o.flip, o.deg + by]]));
+      const [best] = list;
+      if (!best) return false;
+      const spots = joinSpots(bodies(), [body(base.part, turned(best.q))]).filter((o) => o.level === 'on top').map((o) => ({ ...o, off: Math.abs(project(o.move, camera)[0] * camera.scale - (best.x - view.x)) / camera.scale })).sort((a, b) => b.covers.length - a.covers.length || a.off - b.off).filter((o) => o.off < 4);
+      log(`Box ${n + 1}: a hinge, ${name(top)} in ${name(base)}, turn ${best.q}${best.flip ? ', top the other way round' : ''}, swung ${best.deg} degrees, agreement ${best.score.toFixed(3)}, further on ${list.find((o) => o.flip !== best.flip || o.q !== best.q || Math.abs(o.deg - best.deg) > 12)?.score.toFixed(3)}; ${spots.length} spots in line`);
+      if (best.score < 0.4 || !spots.length) return false;
+      const at = turned(best.q, spots[0].move);
+      use(base, at);
+      use({ ...top, swung: true }, swung(at, axis, best.flip, best.deg));
+      left = left.filter((p) => p !== top);
       return true;
     }
     function intoOpening(blobs, arrows) {
@@ -519,11 +558,45 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       // A round first piece looks the same from every side, so the angle can only be told once there is more (step 42 of booklet 2).
       if (!anchor && !clear.size && built.length > 1 && view.score < 0.65 && looked !== built.length) {
         looked = built.length;
-        const other = views.flatMap((v) => [0.95, 1].map((s) => ({ ...v, scale: v.scale * s }))).map((c) => lay(picture, built, c, colours(), new Set(left.map((p) => p.label)))).sort((a, b) => b.score - a.score)[0];
+        const other = views.filter((v) => !picture.turned || !!v.over === !!camera.over).flatMap((v) => [0.95, 1].map((s) => ({ ...v, scale: v.scale * s }))).map((c) => lay(picture, built, c, colours(), new Set(left.map((p) => p.label)))).sort((a, b) => b.score - a.score)[0];
         if (other.score > view.score + 0.08) { log(`Box ${n + 1}: seen from ${other.camera.around} instead of ${camera.around}, agreement ${other.score.toFixed(3)} instead of ${view.score.toFixed(3)}`); camera = other.camera; view.camera = other.camera; }
       }
       if (clear.size) log(`Box ${n + 1}: the model so far fits ${view.score?.toFixed(3) ?? 'by its first piece'}, first piece ${anchor ? anchor.score.toFixed(3) : 'unsure'}`);
+      // From below, a long piece shows how far the angle is off. Then the lines settle it first.
+      if (camera.over && built.length > 1) {
+        const fresh = new Set(left.map((p) => p.label)), from = camera.roll !== undefined ? [view.camera] : [-3, 0, 3].flatMap((by) => [0, 3].flatMap((up) => [-2.5, 0, 2.5].flatMap((roll) => [1, 1.03].map((size) => lay(picture, built, { ...camera, around: camera.around + by, up: camera.up + up, roll, scale: camera.scale * size }, colours(), fresh).camera))));
+        const [fit] = from.map((c) => settle(picture, { ...c, roll: c.roll ?? 0 }, built)).filter((o) => Math.abs(o.camera.around - camera.around) < 5 && Math.abs(o.camera.up - camera.up) < 5).sort((a, b) => b.share - b.off / camera.scale - a.share + a.off / camera.scale);
+        if (fit?.share > 0.5) {
+          log(`Box ${n + 1}: settled by its lines, ${(fit.share * 100).toFixed()}% found, around ${fit.camera.around.toFixed(1)}, up ${fit.camera.up.toFixed(1)}, leaning ${fit.camera.roll.toFixed(1)}`);
+          view.camera = fit.camera;
+          if (camera.roll === undefined) camera = { ...camera, around: fit.camera.around, up: fit.camera.up, scale: fit.camera.scale, roll: fit.camera.roll };
+        }
+      }
       const now = draw(built, view.camera, picture.w, picture.h), open = picture.labels.map((v, i) => (v && !skip(v) && v !== DARK && !now[i] ? 1 : 0));
+      // Black pieces are printed as dark as the sides of studs, so each way to add one is drawn, and what gets dark there is compared.
+      if (left.length && left.every((p) => p.colour === 0) && !clear.size) {
+        const kinds = [...new Map(left.map((p) => [p.element, p])).values()], darkAt = (x, y) => x >= 0 && y >= 0 && x < picture.w && y < picture.h && picture.labels[y * picture.w + x] === DARK && now[y * picture.w + x] !== DARK;
+        const rough = kinds.flatMap((piece) => [0, 1, 2, 3].flatMap((q) => joinSpots(bodies(), [body(piece.part, turned(q))]).map((o) => {
+          const { dots } = sprite(piece, q, camera), [mx, my] = project(o.move, camera), ox = Math.round(view.camera.x + mx * camera.scale), oy = Math.round(view.camera.y + my * camera.scale);
+          let on = 0; for (const [dx, dy] of dots) if (darkAt(ox + dx, oy + dy)) on++;
+          return { piece, q, move: o.move, size: dots.length, on: on / dots.length };
+        }))).sort((a, b) => b.on - a.on).slice(0, 16);
+        const ways = rough.map((o) => {
+          const at = turned(o.q, o.move), labels = draw([...built, { part: o.piece.part, at }], view.camera, picture.w, picture.h), last = built.length + 1, plain = draw([{ part: o.piece.part, at }], view.camera, picture.w, picture.h);
+          let on = 0, all = 0;
+          labels.forEach((v, i) => { if (!plain[i] || (v !== last && !(v === DARK && now[i] !== DARK)) || skip(picture.labels[i])) return; all++; if (picture.labels[i] === DARK) on++; });
+          return { ...o, at, score: (on - 0.5 * (all - on)) / o.size };
+        }).sort((a, b) => b.score - a.score || a.q - b.q);
+        // Two next to each other are looked for together: one alone also fits halfway between them.
+        const sets = left.length === 1 ? ways.map((o) => [o]) : ways.flatMap((a) => { const others = joinSpots([...bodies(), body(a.piece.part, a.at)], [body(left.find((p) => p !== a.piece).part, turned(a.q))]); return ways.filter((b) => b.q === a.q && others.some((o) => String(o.move) === String(b.move))).map((b) => [a, b]); });
+        const sum = (list) => list.reduce((x, o) => x + o.score, 0) / list.length, where = (list) => list.map((o) => String(o.move)).sort().join(' and ');
+        sets.sort((a, b) => sum(b) - sum(a) || a[0].q - b[0].q);
+        const [first] = sets, next = sets.find((o) => where(o) !== where(first ?? []));
+        if (!first || sum(first) < 0.15) return;
+        log(`Box ${n + 1}: black ${first.map((o) => name(o.piece)).join(' and ')}, turn ${first[0].q}, at ${where(first)}, score ${sum(first).toFixed(3)}, elsewhere ${next ? sum(next).toFixed(3) : 'none'}`);
+        for (const o of first) use(left.find((p) => p.element === o.piece.element), o.at);
+        continue;
+      }
       // A drawing never fits to the pixel, so slivers along the edges do not count.
       let core = open;
       for (let by = 0; by < 3; by++) core = core.map((v, i) => (v && core[i - 1] && core[i + 1] && core[i - picture.w] && core[i + picture.w] ? 1 : 0));
@@ -532,23 +605,23 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       if (!left.length && largest.dots.length < 0.01 * picture.labels.filter((v) => v).length) return;
       if (!left.length) throw new Error(`Box picture ${n + 1} shows more than the pieces listed`);
       // A bar in a clip turns freely, and so does the clip, when it stands in a stud with a bar of its own. The picture tells both.
-      const clipped = left.find((p) => clipBars(p.part).length);
+      const clipped = left.find((p) => clipBars(p.part).length && (p.label === DARK || largest.dots.filter((i) => picture.labels[i] === p.label).length > 0.1 * largest.dots.length));
       if (clipped && clipsIn(built).length) {
-        const seen = new Map(), look = (c, roll, side, deg) => {
-          const key = [c, (roll + 360) % 360, side, (deg + 360) % 360].join();
+        const seen = new Map(), sites = [...new Set(clipBars(clipped.part).map((b) => b.site ?? 0))], plain = clipBars(clipped.part).every((b) => b.plain), look = (c, roll, side, deg, site = 0) => {
+          const key = [c, (roll + 360) % 360, side, (deg + 360) % 360, site].join();
           if (seen.has(key)) return null;
           const host = rolled(built, clipsIn(built)[c].piece, roll);
-          const way = host && inClip(clipsIn(host)[c], clipped.part, deg).find((o) => o.side === side);
-          const o = way ? { c, roll, side, deg, host, at: way.at, score: lay(picture, [...host, { ...clipped, at: way.at }], camera, [...colours(), clipped.label], new Set()).score } : null;
+          const way = host && inClip(clipsIn(host)[c], clipped.part, deg).find((o) => o.side === side && o.site === site);
+          const o = way ? { c, roll, side, deg, site, host, at: way.at, score: lay(picture, [...host, { ...clipped, at: way.at }], camera, [...colours(), clipped.label], new Set()).score } : null;
           seen.set(key, o);
           return o;
         };
         const best = (list) => list.filter(Boolean).sort((a, b) => b.score - a.score), turns = Array.from({ length: 12 }, (_, k) => k * 30);
-        const start = best(clipsIn(built).flatMap((_, c) => turns.flatMap((roll) => [1, -1].flatMap((side) => turns.map((deg) => look(c, roll, side, deg))))));
+        const start = best(clipsIn(built).flatMap((_, c) => turns.flatMap((roll) => [1, -1].flatMap((side) => sites.flatMap((site) => (plain ? [0] : turns).map((deg) => look(c, roll, side, deg, site)))))));
         let ways = start.slice(0, 4);
-        for (const by of [15, 7.5]) ways = best([...ways, ...ways.slice(0, 3).flatMap((o) => [[by, 0], [-by, 0], [0, by], [0, -by], [by, by], [-by, -by], [by, -by], [-by, by]].map(([a, b]) => look(o.c, o.roll + a, o.side, o.deg + b)))]);
+        for (const by of plain ? [] : [15, 7.5]) ways = best([...ways, ...ways.slice(0, 3).flatMap((o) => [[by, 0], [-by, 0], [0, by], [0, -by], [by, by], [-by, -by], [by, -by], [-by, by]].map(([a, b]) => look(o.c, o.roll + a, o.side, o.deg + b)))]);
         // Straight to the rest, when that looks about as good.
-        const straight = best([0, 1].flatMap((k) => [0, 1].map((m) => { const o = ways[0], a = (Math.floor(o.roll / 45) + k) * 45, b = (Math.floor(o.deg / 45) + m) * 45; return look(o.c, a, o.side, b) ?? [...seen.values()].find((q) => q && q.c === o.c && q.side === o.side && (q.roll - a) % 360 === 0 && (q.deg - b) % 360 === 0); })))[0];
+        const straight = plain ? null : best([0, 1].flatMap((k) => [0, 1].map((m) => { const o = ways[0], a = (Math.floor(o.roll / 45) + k) * 45, b = (Math.floor(o.deg / 45) + m) * 45; return look(o.c, a, o.side, b) ?? [...seen.values()].find((q) => q && q.c === o.c && q.side === o.side && (q.roll - a) % 360 === 0 && (q.deg - b) % 360 === 0); })))[0];
         const pick = straight?.score > ways[0].score - 0.02 ? straight : ways[0];
         log(`Box ${n + 1}: ${name(clipped)} in the clip of ${name(built[clipsIn(built)[pick.c].piece])}, that turned ${pick.roll} degrees, itself ${pick.deg}, agreement ${pick.score.toFixed(3)}; next ${start.find((o) => o.side !== pick.side || Math.abs(((o.deg - pick.deg + 540) % 360) - 180) > 40)?.score.toFixed(3)}`);
         built = pick.host;
@@ -641,7 +714,7 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
             const [x, z] = o.on.at, a = deg * Math.PI / 180, c = Math.cos(a), t = Math.sin(a), at = landing(o.q, o.move);
             return { ...o, deg, at: combine([x - c * x - t * z, 0, z + t * x - c * z, c, 0, t, 0, 1, 0, -t, 0, c], at) };
           };
-          const single = options.filter((o) => !o.frame && o.q === 0).flatMap((o) => [...o.covers, ...o.holds].map((on) => ({ ...o, on }))), free = single.flatMap((o) => Array.from({ length: 24 }, (_, k) => k * 15).filter((d) => d % 90).map((d) => asWhole(turnedBy(o, d), 2, true))).sort((x, y) => y.score - x.score);
+          const single = options.filter((o) => !o.frame && o.q === 0).flatMap((o) => [...o.covers, ...o.holds].map((on) => ({ ...o, on }))).slice(0, 30), free = single.flatMap((o) => Array.from({ length: 24 }, (_, k) => k * 15).filter((d) => d % 90).map((d) => asWhole(turnedBy(o, d), 2, true))).sort((x, y) => y.score - x.score);
           for (const by of [7.5, 3.75]) for (const o of free.slice(0, 3)) for (const d of [-by, by]) free.push(asWhole(turnedBy(o, o.deg + d), 1, true));
           free.sort((x, y) => y.score - x.score);
           const square = Math.max(...drawn.slice(0, 4).map((o) => asWhole(o, 2, true).score)), other = free.find((o) => Math.abs(((o.deg - free[0].deg + 540) % 360) - 180) > 30 || String(o.move) + o.on.at !== String(free[0].move) + free[0].on.at);
@@ -680,5 +753,5 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
     log(`${name(ring[0])}: ${ring.length} around a ring, fanned out at ${ways[0].by} degrees ${ways[0].score.toFixed(3)}, at ${ways[1].by} ${ways[1].score.toFixed(3)}, square ${square.toFixed(3)}`);
     if (ways[0].score > square + 0.005) built = ways[0].model;
   }
-  return { built, left }; // more pieces than the box shows can be loose, or the same assembly again
+  return { built, left, camera }; // more pieces than the box shows can be loose, or the same assembly again
 }

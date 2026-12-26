@@ -51,7 +51,7 @@ export function shape(part) {
         if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]]; if (Math.hypot(...by) > 3.5 && [[3, 6, 9], [5, 8, 11]].every((c) => Math.abs(Math.hypot(...c.map((k) => next[k])) - 2) < 0.01)) thins.push([next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])]); }
         const arc = /^(48\/)?(\d+)-(\d+)cyli2?\.dat$/.exec(child);
         if (arc && arc[2] !== arc[3]) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long > 6 && long < 12 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01 && Math.abs(Math.hypot(next[5], next[8], next[11]) - 4) < 0.01) arcs.push({ at: next.slice(0, 3).map((v, k) => v + by[k] / 2), dir: by.map((v) => v / long), long, share: arc[2] / arc[3] }); }
-        if (/^clip\d+\.dat$/.test(child)) arcs.push({ at: next.slice(0, 3), dir: [next[4], next[7], next[10]], long: 8, share: 0.7 });
+        if (/^clip\d+\.dat$/.test(child)) arcs.push({ at: next.slice(0, 3), dir: [next[4], next[7], next[10]], long: 8, share: 0.7, named: true });
         if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft, round: /(peghole|npegh|connhol|beamhole)/.test(child) }); }
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points
@@ -81,7 +81,7 @@ export function shape(part) {
     for (const t of plain) if (t.v.every((v) => inside(v) && v[1] <= sy + 0.01 && Math.hypot(v[0] - x, v[2] - z) < 6.1) && t.v.some((v) => v[1] < sy - 0.5)) { t.stud = true; t.side = t.v.some((v) => v[1] > sy - 0.5); }
   }
   // A clip goes more than half way round, but not all the way.
-  const clips = arcs.filter((a, i) => arcs.findIndex((b) => Math.hypot(...a.at.map((v, k) => v - b.at[k])) < 0.5) === i).filter((a) => { const all = arcs.filter((b) => Math.hypot(...a.at.map((v, k) => v - b.at[k])) < 0.5).reduce((sum, b) => sum + b.share, 0); return all > 0.55 && all < 0.95; }).map(({ at, dir, long }) => ({ at, dir, long }));
+  const clips = arcs.filter((a, i) => arcs.findIndex((b) => Math.hypot(...a.at.map((v, k) => v - b.at[k])) < 0.5) === i).filter((a) => { if (arcs.some((b) => b.named && Math.hypot(...a.at.map((v, k) => v - b.at[k])) < 0.5)) return true; const all = arcs.filter((b) => Math.hypot(...a.at.map((v, k) => v - b.at[k])) < 0.5).reduce((sum, b) => sum + b.share, 0); return all > 0.55 && all < 0.95; }).map(({ at, dir, long }) => ({ at, dir, long }));
   let bottom = -Infinity;
   for (const t of triangles) for (const v of t.v) bottom = Math.max(bottom, v[1]);
   const result = { title: read(part.toLowerCase() + '.dat')[0] ?? '', triangles, studs, bottom, lines, allStuds, axes, bars, clips, thins };
@@ -93,10 +93,11 @@ export function shape(part) {
 // The camera looks straight at `aim`, from a distance of 1 / flat. flat = 0 draws without perspective.
 // What is as far away as `aim` keeps its size, what is nearer is drawn larger. LDraw's origin always lands on the camera's x, y.
 // `over`: the model is turned over, with its studs down, as some boxes start.
-export function project([x, y, z], { around, up, flat = 0, aim, over }) {
-  const a = around * Math.PI / 180, e = up * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e);
+// `roll`: degrees the picture is turned on the page. After a sign to turn the model it can lean a little (step 4 of booklet 4).
+export function project([x, y, z], { around, up, flat = 0, aim, over, roll = 0 }) {
+  const a = around * Math.PI / 180, e = up * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), cr = Math.cos(roll * Math.PI / 180), sr = Math.sin(roll * Math.PI / 180);
   // LDraw's Y axis points down
-  const see = (x, y, z) => { if (over) { y = -y; z = -z; } const back = x * sa - z * ca; return [x * ca + z * sa, back * se + y * ce, back * ce - y * se]; };
+  const see = (x, y, z) => { if (over) { y = -y; z = -z; } const back = x * sa - z * ca; const u = x * ca + z * sa, v = back * se + y * ce, d = back * ce - y * se; return roll ? [u * cr - v * sr, u * sr + v * cr, d] : [u, v, d]; };
   const p = see(x, y, z);
   if (!flat || !aim) return p;
   const m = see(...aim), size = 1 / (1 - flat * (p[2] - m[2])), still = 1 / (1 + flat * m[2]);

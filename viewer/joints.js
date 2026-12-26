@@ -22,18 +22,20 @@ function cells(part) {
   };
   const list = [];
   for (const x of line(box[0], box[2], 0)) for (const z of line(box[1], box[3], 2)) {
-    let full = 0, high = Infinity, low = -Infinity;
+    let full = 0, high = Infinity, low = -Infinity, least = -Infinity;
     for (let i = -9; i < 9; i++) for (let j = -9; j < 9; j++) {
       const over = (reach - z + i) * size + reach + x + j, under = (reach + z + i) * size + reach + x + j;
-      if (seen[over]) { full++; high = Math.min(high, -above[over]); }
+      if (seen[over]) { full++; high = Math.min(high, -above[over]); least = Math.max(least, -above[over]); }
       low = Math.max(low, below[under]);
     }
     const stud = studs.find((s) => near(s, [x, 0, z]));
     // A stud that reaches in from beside, as on a jumper, is not the top of this square.
     const beside = studs.find((s) => Math.hypot(s[0] - x, s[2] - z) < 19 && Math.abs(high - s[1] + 4) < 1);
     if (beside) high = beside[1];
-    if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? bottom : Math.round(low), z, stud ? stud[1] : Math.round(high)]);
+    if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? bottom : Math.round(low), z, stud ? stud[1] : Math.round(high), stud ? 0 : least - high]);
   }
+  // How much the top and the underside slope within a square: curved pieces can lie closely on top of each other.
+  for (const c of list) c[5] = Math.max(0, ...list.filter((o) => Math.hypot(o[0] - c[0], o[2] - c[2]) < 21).map((o) => Math.abs(o[1] - c[1])));
   for (const s of studs) if (!list.some((c) => near(c, s))) list.push([s[0], bottom, s[2], s[1]]);
   // A wheel with open spokes goes on a stud with the round tube at its middle (step 17 of booklet 2).
   if (!list.length && !studs.length && !shape(part).allStuds.length) {
@@ -80,7 +82,7 @@ export function body(part, at) {
   const half = halves && { hollow: shape(part).allStuds.filter((s) => s.hollow && s.down[1] > 0.99).map((s) => place(at, s.at)), pins: pins(part).map((c) => place(at, c)), tubes: halves === 'tubes' ? pins(part).filter((c) => c[3]).map((c) => place(at, c)) : [] };
   // Turned to an angle on one stud, a piece takes up less of the squares it touches.
   const skew = Math.min(Math.abs(at[3]), Math.abs(at[5])) > 0.01;
-  return { ...half, skew, studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3]]), top: at[1], bottom: at[1] + bottom };
+  return { ...half, skew, studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3], c[4] ?? 0, c[5] ?? 0]), top: at[1], bottom: at[1] + bottom };
 }
 // Studs can point sideways, or any way on a tilted piece. Each such direction gets a frame of its own in which it is up,
 // so whatever goes on those studs is placed there as usual. Frames come in the order of the pieces that need them.
@@ -123,13 +125,15 @@ export function joinSpots(built, fresh, per = 1) {
     && near([c[0] + up[0], 0, c[2] + up[2]], [s[0] + low[0], 0, s[2] + low[2]]))).map((s) => [s[0] + low[0], s[2] + low[2]]);
   const pinned = (upper, lower, up, low) => (upper.pins && lower.hollow ? [...joined({ cells: upper.pins }, { studs: lower.hollow }, up, low), ...joined({ cells: upper.tubes }, { studs: lower.studs.filter((s) => !lower.hollow.some((h) => near(h, s))) }, up, low)] : []);
   const still = [0, 0, 0];
+  // A curved underside on a curved top (step 22 of booklet 3): a square only knows its lowest and its highest point, so they may seem to overlap a bit.
+  const nestle = (over, under, by) => over[5] >= 2 && over[5] <= 14 && under[4] >= 0.9 && under[4] <= 14 && over[1] + by - under[3] < Math.min(9, over[5] + under[4]) && over[3] + by < under[3];
   for (const p of built) for (const f of fresh) for (const [level, fixed, moving] of [['on top', p.studs, f.cells], ['underneath', p.cells, f.studs], ...(halves ? [['on top', p.hollow ?? [], f.pins ?? []], ['underneath', p.pins ?? [], f.hollow ?? []], ['on top', p.studs, f.tubes ?? []], ['underneath', p.tubes ?? [], f.studs]] : [])]) {
     for (const s of fixed) for (const t of moving) {
       const move = s.slice(0, 3).map((v, k) => v - t[k]).map((v) => Math.round(v * per) / per || 0);
       if (tried.has(move.join())) continue;
       tried.add(move.join());
       const clash = fresh.some((n) => built.some((o) => n.cells.some((c) => o.cells.some((d) => c[3] + move[1] < d[1] - 1 && c[1] + move[1] > d[3] + 1
-        && Math.abs(c[0] + move[0] - d[0]) < (n.skew || o.skew ? 13 : 19) && Math.abs(c[2] + move[2] - d[2]) < (n.skew || o.skew ? 13 : 19)))));
+        && Math.abs(c[0] + move[0] - d[0]) < (n.skew || o.skew ? 13 : 19) && Math.abs(c[2] + move[2] - d[2]) < (n.skew || o.skew ? 13 : 19) && !nestle(c, d, move[1]) && !nestle(d, c, -move[1])))));
       if (clash) continue;
       const covers = built.flatMap((o, i) => fresh.flatMap((n) => [...joined(n, o, move, still), ...pinned(n, o, move, still)]).map((at) => ({ piece: i + 1, at })));
       const holds = built.flatMap((o, i) => fresh.flatMap((n) => [...joined(o, n, still, move), ...pinned(o, n, still, move)]).map((at) => ({ piece: i + 1, at })));
@@ -137,4 +141,16 @@ export function joinSpots(built, fresh, per = 1) {
     }
   }
   return list;
+}
+// The middle of a part's two feet, when the hollow underneath runs on between them: a single stud can hold it there too (the half round tile of
+// step 15 of booklet 3).
+export function footBetween(part) {
+  const feet = cells(part);
+  if (feet.length !== 2 || Math.abs(feet[0][1] - feet[1][1]) > 0.5) return null;
+  const mid = feet[0].map((v, k) => (v + feet[1][k]) / 2);
+  for (const { v } of shape(part).triangles) for (let a = 0; a <= 12; a++) for (let b = 0; a + b <= 12; b++) {
+    const [x, y, z] = [0, 1, 2].map((j) => (v[0][j] * a + v[1][j] * b + v[2][j] * (12 - a - b)) / 12);
+    if (y > mid[1] - 3 && Math.hypot(x - mid[0], z - mid[2]) < 5.5) return null;
+  }
+  return mid.slice(0, 3);
 }

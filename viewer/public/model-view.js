@@ -32,13 +32,16 @@ export function createModelView(stage, onView) {
     return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
   };
   // The booklet's camera looks at the middle of the model from 1 / flat away, so what is nearer is drawn a little larger (see project() in ldraw-shape.js).
-  const flatten = new THREE.Matrix4(), origin = new THREE.Vector3(), aim = new THREE.Vector3();
+  const flatten = new THREE.Matrix4(), lean = new THREE.Matrix4(), shift = new THREE.Matrix4(), origin = new THREE.Vector3(), aim = new THREE.Vector3();
   function perspective() {
     camera.updateMatrixWorld();
     camera.updateProjectionMatrix();
     const flat = printed?.flat ?? 0, { x, y, z } = origin.copy(aim).applyMatrix4(camera.matrixWorldInverse), w = 1 + flat * z;
     flatten.set(1, 0, -x * flat, x * (w - 1), 0, 1, -y * flat, y * (w - 1), 0, 0, 1 - z * flat, z * (w - 1), 0, 0, -flat, w);
     camera.projectionMatrix.multiply(flatten);
+    // After a sign to turn the model, a picture can lean a little on the page.
+    if (printed?.roll) camera.projectionMatrix.multiply(lean.makeRotationZ(-THREE.MathUtils.degToRad(printed.roll)).setPosition(0, 0, 0)
+      .premultiply(shift.makeTranslation(x, y, 0)).multiply(shift.makeTranslation(-x, -y, 0)));
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
   function render() {
@@ -163,12 +166,12 @@ export function createModelView(stage, onView) {
       model = next;
       tints = [];
       findParts(answer.pieces ?? []);
-      const p = answer.text.match(/^0 !PRINTED((?: -?[\d.]+){6,7})\s*$/m)?.[1].trim().split(' ').map(Number);
-      printed = p ? { page: p[0], around: p[1], up: p[2], scale: p[3], x: p[4], y: p[5], flat: p[6] ?? 0 } : null;
+      const p = answer.text.match(/^0 !PRINTED((?: -?[\d.]+){6,7})(?: over)?(?: roll -?[\d.]+)?\s*$/m)?.[1].trim().split(' ').map(Number);
+      printed = p ? { page: p[0], around: p[1], up: p[2], scale: p[3], x: p[4], y: p[5], flat: p[6] ?? 0, over: /^0 !PRINTED .* over\b/m.test(answer.text), roll: Number(answer.text.match(/^0 !PRINTED .* roll (\S+)/m)?.[1] ?? 0) } : null;
       // LDrawLoader loses the "draw both sides" flag of parts without certified
       // winding, which leaves holes in them, so draw both sides of everything.
       model.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.side = THREE.DoubleSide; });
-      model.rotation.x = Math.PI; // LDraw's Y axis points down
+      model.rotation.x = printed?.over ? 0 : Math.PI; // LDraw's Y axis points down; some steps show the model turned over
       scene.add(model);
       const box = new THREE.Box3().setFromObject(model);
       if (!box.isEmpty()) {

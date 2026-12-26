@@ -2,10 +2,11 @@
 import { shape, place, draw, project, DARK } from './ldraw-shape.js';
 
 // The color a piece is printed in: the most common one in its picture, leaving out black lines and background.
-export function printed({ data: d }, back) {
+// `vivid`: the piece has a strong color, so grays are its soft edges (the tiny pink flower of step 3 of booklet 4).
+export function printed({ data: d }, back, vivid = false) {
   const count = new Map();
   for (let i = 0; i < d.length; i += 4) {
-    if (Math.max(d[i], d[i + 1], d[i + 2]) < 70 || Math.hypot(d[i] - back[0], d[i + 1] - back[1], d[i + 2] - back[2]) < 40) continue;
+    if (Math.max(d[i], d[i + 1], d[i + 2]) < 70 || (vivid && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 90) || Math.hypot(d[i] - back[0], d[i + 1] - back[1], d[i + 2] - back[2]) < 40) continue;
     const key = [d[i], d[i + 1], d[i + 2]].map((v) => Math.round(v / 8) * 8).join();
     count.set(key, (count.get(key) ?? 0) + 1);
   }
@@ -148,17 +149,21 @@ export function lay(target, model, camera, colourOf, fresh) {
   let far = 0;
   for (const p of model) for (const t of shape(p.part).triangles) for (const v of t.v) { const [x, y] = project(place(p.at, v), camera); far = Math.max(far, Math.hypot(x, y)); }
   const reach = Math.ceil(far * camera.scale) + 2;
-  const size = 2 * reach, labels = draw(model, { ...camera, x: reach, y: reach }, size, size), dots = [];
-  labels.forEach((l, i) => { if (l) dots.push([i % size - reach, Math.floor(i / size) - reach, l === DARK ? DARK : colourOf[l]]); });
+  const size = 2 * reach, labels = draw(model, { ...camera, x: reach, y: reach }, size, size), seen = [];
+  labels.forEach((l, i) => { if (l) seen.push(i); });
+  const count = seen.length, dotX = new Int32Array(count), dotY = new Int32Array(count), dotIs = new Int32Array(count), isFresh = new Uint8Array(65536), { w: wide, h: high, labels: page } = target, cutOff = !!target.cut;
+  for (const v of fresh) if (v !== undefined) isFresh[v] = 1;
+  seen.forEach((i, n) => { dotX[n] = i % size - reach; dotY[n] = Math.floor(i / size) - reach; dotIs[n] = labels[i] === DARK ? DARK : colourOf[labels[i]] ?? -1; });
   const at = (x, y, every) => {
     let same = 0, all = 0, cut = 0;
-    for (let n = 0; n < dots.length; n += every) {
+    for (let n = 0; n < count; n += every) {
       // A picture can run off the bottom of the page. What is cut off there says nothing.
-      if (target.cut && y + dots[n][1] >= target.h) { cut++; continue; }
-      const [dx, dy, b] = dots[n], X = x + dx, Y = y + dy, a = X >= 0 && Y >= 0 && X < target.w && Y < target.h ? target.labels[Y * target.w + X] : 0;
+      const X = x + dotX[n], Y = y + dotY[n];
+      if (cutOff && Y >= high) { cut++; continue; }
+      const a = X >= 0 && Y >= 0 && X < wide && Y < high ? page[Y * wide + X] : 0;
       if (a === RED || a === UNSURE) continue;
       // The new piece's color over something else may be the new piece hiding it, so that counts half.
-      all++; if (a === b) same++; else if (fresh.has(a)) same += 0.5;
+      all++; if (a === dotIs[n]) same++; else if (isFresh[a]) same += 0.5;
     }
     return cut * 2 < all ? same / Math.max(1, all) : 0;
   };
@@ -180,7 +185,7 @@ export function turnSigns({ data, width: w, height: h }, scale) {
       for (const [X, Y] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (dark(X, Y) && !seen[Y * w + X]) { seen[Y * w + X] = 1; dots.push(Y * w + X); }
     }
     const [l, t, r, b] = box, wide = r - l, high = b - t;
-    if (wide < 18 * scale || wide > 45 * scale || Math.abs(wide - high) > 0.06 * wide || dots.length > 0.35 * wide * high) continue;
+    if (wide < 18 * scale || wide > 50 * scale || Math.abs(wide - high) > 0.06 * wide || dots.length > 0.35 * wide * high) continue;
     // Bare corners, and black along the middle half of each side.
     const near = (x, y, dx, dy) => [0, 1, 2, 3, 4].some((k) => dark(x + dx * k, y + dy * k)), mx = (l + r) >> 1, my = (t + b) >> 1;
     if (dark(l, t) || dark(r - 1, t) || dark(l, b - 1) || dark(r - 1, b - 1)) continue;
@@ -207,6 +212,24 @@ export function redFaces({ w, h, labels }, piece, data) {
   });
 }
 
+// A sticker on a white tile has any color at all. What lies within a rim of white belongs to the tile (step 21 of booklet 4).
+export function fillStickers({ w, h, labels }, white) {
+  // Lines cross the rim here and there, so it is made a little wider first, and narrower again afterwards.
+  const grow = (m, by) => { for (let n = 0; n < by; n++) m = m.map((v, i) => (v || m[i - 1] || m[i + 1] || m[i - w] || m[i + w] ? 1 : 0)); return m; };
+  const rim = grow(Uint8Array.from(labels, (v) => (v === white ? 1 : 0)), 8), out = new Uint8Array(w * h), list = [];
+  for (let i = 0; i < w * h; i++) if ((i % w === 0 || i % w === w - 1 || i < w || i >= w * (h - 1)) && !rim[i]) { out[i] = 1; list.push(i); }
+  for (let n = 0; n < list.length; n++) { const i = list[n], x = i % w; for (const [j, ok] of [[i + 1, x < w - 1], [i - 1, x > 0], [i + w, i + w < w * h], [i - w, i >= w]]) if (ok && !out[j] && !rim[j]) { out[j] = 1; list.push(j); } }
+  const around = grow(out, 8);
+  labels.forEach((v, i) => { if (!around[i]) labels[i] = white; });
+  // The rim of one of the booklet's own arrows that ends at the tile is not part of it.
+  const thick = grow(grow(Uint8Array.from(labels, (v) => (v === white ? 0 : 1)), 3).map((v) => (v ? 0 : 1)), 4);
+  labels.forEach((v, i) => { if (v === white && !thick[i]) labels[i] = UNSURE; });
+  // Nor is its black shaft, which comes in from the side of the picture.
+  const near = grow(thick, 4), shaft = [], had = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) if ((i % w === 0 || i % w === w - 1 || i < w || i >= w * (h - 1)) && labels[i] === DARK) { had[i] = 1; shaft.push(i); }
+  for (let n = 0; n < shaft.length; n++) for (const j of [shaft[n] + 1, shaft[n] - 1, shaft[n] + w, shaft[n] - w]) if (labels[j] === DARK && !had[j] && !near[j]) { had[j] = 1; shaft.push(j); }
+  for (const i of shaft) labels[i] = UNSURE;
+}
 // White pieces are paler than the page, and read as gaps or as the booklet's own arrows. Patches of white get the label of the white piece;
 // thin ones, like the rim of an arrow, stay as they are.
 export function fillWhite({ w, h, labels }, data, page, white, thick, inside) {

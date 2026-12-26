@@ -53,8 +53,10 @@ function turnAbout({ at, dir: [x, y, z] }, angle) {
 export function tiltsOn(model, unit) {
   const list = [];
   for (let q = 0; q < 4; q++) for (const { move, deep } of pinSpots(model, moved(unit, q, [0, 0, 0]))) {
-    const pieces = moved(unit, q, move), tips = freeTips(model);
-    const line = pieces.flatMap((p) => mouths(p.part).map((m) => ({ at: place(p.at, m.at), dir: spin(p.at, m.dir) }))).find((m) => tips.some((t) => Math.abs(dot(t.dir, m.dir)) > 0.99 && Math.hypot(...minus(minus(t.at, m.at), m.dir.map((v) => v * dot(minus(t.at, m.at), m.dir)))) < 1));
+    const pieces = moved(unit, q, move), tips = freeTips(model), off = (t, m) => Math.hypot(...minus(minus(t.at, m.at), m.dir.map((v) => v * dot(minus(t.at, m.at), m.dir))));
+    let line = pieces.flatMap((p) => mouths(p.part).map((m) => ({ at: place(p.at, m.at), dir: spin(p.at, m.dir) }))).find((m) => tips.some((t) => Math.abs(dot(t.dir, m.dir)) > 0.99 && Math.hypot(...minus(minus(t.at, m.at), m.dir.map((v) => v * dot(minus(t.at, m.at), m.dir)))) < 1));
+    // Or it has a pin of its own, which goes into a hole of the model (step 24 of booklet 3).
+    if (!line) line = model.flatMap((p) => mouths(p.part).map((m) => ({ at: place(p.at, m.at), dir: spin(p.at, m.dir) }))).find((m) => freeTips(pieces).some((t) => dot(t.dir, m.dir) > 0.99 && off(t, m) < 1 && Math.abs(dot(minus(t.at, m.at), m.dir)) < 25));
     if (!line) continue;
     // Always the same way round, so that angles can be compared.
     if (line.dir.find((v) => Math.abs(v) > 0.5) < 0) line.dir = line.dir.map((v) => -v || 0);

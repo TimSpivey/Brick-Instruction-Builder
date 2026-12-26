@@ -79,7 +79,7 @@ export function closeup(page, camera, model, index, always = false) {
 // `flat` = 1 over that distance.
 export const FLAT = 0.00025;
 export function settle(page, camera, model) {
-  const { w, h, labels } = page, keys = ['around', 'up', 'scale', 'flat', 'x', 'y'], nudge = [0.1, 0.1, 0.002, 1e-6, 0.5, 0.5];
+  const { w, h, labels } = page, rolls = camera.roll !== undefined, keys = ['around', 'up', 'scale', 'flat', 'x', 'y', ...(rolls ? ['roll'] : [])], nudge = [0.1, 0.1, 0.002, 1e-6, 0.5, 0.5, 0.1], N = keys.length;
   const land = (p, c) => { const q = project(p, c); return [q[0] * c.scale + c.x, q[1] * c.scale + c.y, q[2]]; };
   const dark = (x, y) => { const X = Math.floor(x), Y = Math.floor(y); return X >= 0 && Y >= 0 && X < w && Y < h && labels[Y * w + X] === DARK; };
   camera = { ...camera, flat: camera.flat || FLAT, aim: camera.aim ?? middle(model) };
@@ -109,24 +109,24 @@ export function settle(page, camera, model) {
     if (rows.length < 30) break;
     share = rows.length / shown;
     // Least squares on how each number of the camera moves each bit of line sideways.
-    const A = Array.from({ length: 6 }, () => new Float64Array(7));
+    const A = Array.from({ length: N }, () => new Float64Array(N + 1));
     off = 0;
     for (const r of rows) {
       const g = keys.map((k, n) => { const [x, y] = land(r.v, { ...camera, [k]: camera[k] + nudge[n] }); return ((x - r.x) * r.nx + (y - r.y) * r.ny); }), weight = 1 / (1 + (r.d / 2) ** 2);
       off += Math.abs(r.d);
-      for (let i = 0; i < 6; i++) { for (let k = 0; k < 6; k++) A[i][k] += weight * g[i] * g[k]; A[i][6] += weight * g[i] * r.d; }
+      for (let i = 0; i < N; i++) { for (let k = 0; k < N; k++) A[i][k] += weight * g[i] * g[k]; A[i][N] += weight * g[i] * r.d; }
     }
     off /= rows.length;
     // A small model hardly shows the perspective, so lean on the usual value.
-    const lean = rows.length * 1e-6; A[3][3] += lean; A[3][6] += lean * (FLAT - camera.flat) / nudge[3];
-    for (let i = 0; i < 6; i++) A[i][i] *= 1 + 1e-6;
-    for (let i = 0; i < 6; i++) {
-      let top = i; for (let k = i + 1; k < 6; k++) if (Math.abs(A[k][i]) > Math.abs(A[top][i])) top = k;
+    const lean = rows.length * 1e-6; A[3][3] += lean; A[3][N] += lean * (FLAT - camera.flat) / nudge[3];
+    for (let i = 0; i < N; i++) A[i][i] *= 1 + 1e-6;
+    for (let i = 0; i < N; i++) {
+      let top = i; for (let k = i + 1; k < N; k++) if (Math.abs(A[k][i]) > Math.abs(A[top][i])) top = k;
       [A[i], A[top]] = [A[top], A[i]];
-      for (let k = 0; k < 6; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let m = i; m < 7; m++) A[k][m] -= f * A[i][m]; }
+      for (let k = 0; k < N; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let m = i; m <= N; m++) A[k][m] -= f * A[i][m]; }
     }
     const next = { ...camera };
-    keys.forEach((k, i) => { next[k] += A[i][6] / A[i][i] * nudge[i]; });
+    keys.forEach((k, i) => { next[k] += A[i][N] / A[i][i] * nudge[i]; });
     camera = next;
   }
   return { camera, off, share }; // off: how many pixels the lines still lie apart on average
