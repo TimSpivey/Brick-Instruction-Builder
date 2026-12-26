@@ -55,10 +55,17 @@
       <span id="check-state"></span><span id="check-text" role="status"></span>
       <button id="check-yes" aria-pressed="false">Checked</button>
       <button id="check-wrong" aria-pressed="false" title="Mark a piece that is placed wrong">Wrong piece</button>
+      <button id="check-turn" aria-pressed="false" title="Mark a piece that is the right one, but turned the wrong way">Wrong orientation</button>
       <form id="wrong-form" hidden>
         <span id="wrong-name"></span>
+        <select id="wrong-hint" aria-label="How is it turned wrong">
+          <option value="">How? (optional)</option>
+          <option value="upside down">Upside down</option>
+          <option value="turned sideways">Turned sideways</option>
+          <option value="back to front">Back to front</option>
+        </select>
         <input id="wrong-note" maxlength="500" autocomplete="off" aria-label="What is wrong with it" placeholder="What is wrong with it? (optional)">
-        <button>Save as wrong</button>
+        <button id="wrong-save">Save as wrong</button>
         <button type="button" id="wrong-cancel">Cancel</button>
       </form>
       <ul id="wrong-list"></ul>

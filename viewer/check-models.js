@@ -4,7 +4,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { judge, readPlacements, stepFiles } from './placements.js';
+import { describeMark, judge, readPlacements, stepFiles } from './placements.js';
 
 const set = process.argv[2];
 if (!/^\w+$/.test(set ?? '')) { console.error('Usage: node check-models.js <set>'); process.exit(2); }
@@ -20,7 +20,7 @@ for (const booklet of new Set(Object.keys(checks).map((key) => key.split('/')[0]
     if (!found) { off++; console.log(`${booklet} step ${step}: no model any more`); continue; }
     if (found.state === 'checked') { right++; continue; }
     off++;
-    if (found.state === 'wrong') for (const m of found.wrong) console.log(`${booklet} step ${step}: still wrong: ${m.piece}${m.note ? ` (${m.note})` : ''}`);
+    if (found.state === 'wrong') for (const m of found.wrong) console.log(`${booklet} step ${step}: still wrong: ${m.now}${describeMark(m) ? ` (${describeMark(m)})` : ''}`);
     else {
       console.log(`${booklet} step ${step}: changed since Tim looked at it`);
       for (const p of found.gone) console.log(`  was ${p}`);

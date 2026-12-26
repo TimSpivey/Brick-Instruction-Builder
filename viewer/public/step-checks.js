@@ -1,15 +1,20 @@
-// The Checked and Wrong piece buttons of the open step, and the list of steps with what is known about them.
+// The Checked, Wrong piece and Wrong orientation buttons of the open step, and the list of steps with what is known about them.
 const $ = (id) => document.getElementById(id);
 const make = (name, properties, ...children) => { const node = Object.assign(document.createElement(name), properties); node.append(...children); return node; };
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const STATES = { wrong: 'Wrong piece', again: 'Look again', checked: 'Checked', worth: 'Worth checking', none: 'Not checked', empty: 'No model yet' };
+const BUTTONS = { 'check-wrong': 'wrong', 'check-turn': 'orientation' };
 const stateOf = (c) => c.state ?? (c.worth.length ? 'worth' : 'none');
+
+const turnedOnly = (c) => c.state === 'wrong' && c.wrong.every((m) => m.kind === 'orientation');
+const labelOf = (c) => (turnedOnly(c) ? 'Wrong orientation' : STATES[stateOf(c)]);
 
 // source: { booklets: [{ name, steps, address }], booklet, step, save(body), open(step, booklet) }: the set, and what is open; view: the model view.
 export function createChecks(source, view) {
   let all = {};          // what the server knows, per booklet and step
   let pieces = null;     // [{ piece, name }] of the model on screen, or null
   let picking = false;   // waiting for a click on a piece
+  let kind = 'wrong';    // what the click marks: 'wrong' piece or wrong 'orientation'
   let picked = null;     // the piece the note is about
   let turn = 0, problem = '';
 
@@ -28,19 +33,19 @@ export function createChecks(source, view) {
     render();
   }
   const here = () => all[source.booklet]?.[source.step];
-  function cancel() { picking = false; picked = null; $('wrong-note').value = ''; }
+  function cancel() { picking = false; picked = null; $('wrong-note').value = $('wrong-hint').value = ''; }
   function render() {
     const c = pieces && here();
     $('check-tools').hidden = !c;
     renderList();
     view.pick(c && picking ? choose : null);
-    view.mark(c ? { wrong: [...c.wrong, ...c.earlier].map((m) => m.piece), changed: c.changed, picked: picked ? [picked.piece] : [] } : {});
+    view.mark(c ? { wrong: [...c.wrong, ...c.earlier].map((m) => m.now ?? m.piece), changed: c.changed, picked: picked ? [picked.piece] : [] } : {});
     if (!c) return;
     const state = stateOf(c);
     const elsewhere = c.earlier.length ? ` The model still has ${count(c.earlier.length, 'piece')} marked wrong in an earlier step.` : '';
     $('check-state').className = 'state ' + state;
-    $('check-state').textContent = STATES[state];
-    $('check-text').textContent = problem || (picking ? 'Click the piece that is wrong. Esc cancels.' : {
+    $('check-state').textContent = labelOf(c);
+    $('check-text').textContent = problem || (picking ? `Click the piece that is ${kind === 'orientation' ? 'turned the wrong way' : 'wrong'}. Esc cancels.` : {
       wrong: '',
       again: c.changed.length || c.gone ? `${count(Math.max(c.changed.length, c.gone), 'piece')} changed since you last looked.` : 'The model changed since you last looked.',
       checked: '',
@@ -50,11 +55,13 @@ export function createChecks(source, view) {
     $('check-yes').setAttribute('aria-pressed', state === 'checked');
     $('check-yes').disabled = c.wrong.length > 0;
     $('check-yes').title = c.wrong.length ? 'Remove the wrong marks first' : state === 'checked' ? 'Click to take the check back' : 'Every piece shown is placed correctly';
-    $('check-wrong').setAttribute('aria-pressed', picking || !!picked);
+    for (const [id, own] of Object.entries(BUTTONS)) $(id).setAttribute('aria-pressed', (picking || !!picked) && kind === own);
+    $('wrong-hint').hidden = kind !== 'orientation';
+    $('wrong-save').textContent = kind === 'orientation' ? 'Save as wrong orientation' : 'Save as wrong';
     $('wrong-form').hidden = !picked;
     if (picked) $('wrong-name').textContent = picked.name;
     $('wrong-list').replaceChildren(...[...c.wrong, ...c.earlier].map((m) => {
-      const line = make('li', {}, make('span', { textContent: `${m.step ? `Step ${m.step}: ` : ''}${m.name}${m.note ? `: “${m.note}”` : ''}` }));
+      const line = make('li', {}, make('span', { textContent: `${m.step ? `Step ${m.step}: ` : ''}${m.name}${m.kind === 'orientation' ? `, wrong orientation${m.hint ? ` (${m.hint})` : ''}` : ''}${m.note ? `: “${m.note}”` : ''}` }));
       line.append(m.step ? make('button', { textContent: `Open step ${m.step}`, onclick: () => source.open(m.step) })
         : make('button', { textContent: 'Remove mark', onclick: () => save({ action: 'unmark', piece: m.piece }) }));
       return line;
@@ -64,7 +71,7 @@ export function createChecks(source, view) {
     picking = false;
     picked = pieces[index] ?? null;
     render();
-    if (picked) $('wrong-note').focus();
+    if (picked) $(kind === 'orientation' ? 'wrong-hint' : 'wrong-note').focus();
   }
   async function save(body) {
     const step = source.step;
@@ -77,13 +84,14 @@ export function createChecks(source, view) {
   function renderList() {
     const rows = source.booklets.flatMap((b, i) => b.steps.map((step) => ({ step, booklet: b.name, number: i + 1, c: all[b.name]?.[step] })));
     const known = rows.filter((r) => r.c), missing = rows.length - known.length;
+    const turned = known.filter((r) => turnedOnly(r.c)).length;
     const tally = (state) => known.filter((r) => stateOf(r.c) === state).length;
-    $('list-count').textContent = `${tally('checked')} checked, ${tally('wrong')} with a wrong piece, ${tally('again')} to look at again, ${tally('worth')} worth checking.`
+    $('list-count').textContent = `${tally('checked')} checked, ${tally('wrong') - turned} with a wrong piece, ${turned ? `${turned} with a wrong orientation, ` : ''}${tally('again')} to look at again, ${tally('worth')} worth checking.`
       + (missing ? ` ${count(missing, 'step')} ${missing === 1 ? 'has' : 'have'} no model yet.` : '');
     const had = document.activeElement?.closest?.('#list-steps button')?.dataset.step;
     $('list-steps').replaceChildren(...rows.flatMap(({ step, booklet, number, c }, i) => {
       const state = c ? stateOf(c) : 'empty';
-      const button = make('button', { onclick: () => source.open(step, booklet) }, make('b', { textContent: step }), make('span', { className: 'state ' + state, textContent: STATES[state] }),
+      const button = make('button', { onclick: () => source.open(step, booklet) }, make('b', { textContent: step }), make('span', { className: 'state ' + state, textContent: c ? labelOf(c) : STATES.empty }),
         make('span', { className: 'why', textContent: !c || state === 'checked' ? '' : c.worth.join(', ') }));
       button.dataset.step = `${booklet}/${step}`;
       if (step === source.step && booklet === source.booklet) button.setAttribute('aria-current', 'step');
@@ -94,10 +102,13 @@ export function createChecks(source, view) {
   }
 
   $('check-yes').onclick = () => save({ action: here().state === 'checked' ? 'uncheck' : 'check' });
-  $('check-wrong').onclick = () => { const on = !picking && !picked; cancel(); picking = on; problem = ''; render(); };
-  $('wrong-form').onsubmit = (e) => { e.preventDefault(); save({ action: 'wrong', piece: picked.piece, note: $('wrong-note').value }); };
+  for (const [id, own] of Object.entries(BUTTONS)) $(id).onclick = () => {
+    const on = kind !== own || (!picking && !picked);
+    cancel(); kind = own; picking = on; problem = ''; render();
+  };
+  $('wrong-form').onsubmit = (e) => { e.preventDefault(); save({ action: kind, piece: picked.piece, note: $('wrong-note').value, ...(kind === 'orientation' && { hint: $('wrong-hint').value }) }); };
   $('wrong-cancel').onclick = () => { cancel(); render(); };
-  $('wrong-form').onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); render(); $('check-wrong').focus(); } };
+  $('wrong-form').onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); render(); $(kind === 'orientation' ? 'check-turn' : 'check-wrong').focus(); } };
   $('step-list').ontoggle = (e) => {
     if (e.newState !== 'open') return;
     const top = $('list-open').getBoundingClientRect().bottom + 6;

@@ -41,7 +41,7 @@ Run these inside `viewer\`:
 
 ## Checking a step
 
-Open a step in the viewer and press **Checked** if every piece is placed correctly, or **Wrong piece** and then click the piece that is off. **Step list** shows which steps are worth checking: those with small pieces, three or more pieces at once, or a turned model.
+Open a step in the viewer and press **Checked** if every piece is placed correctly, or **Wrong piece** and then click the piece that is off. Press **Wrong orientation** instead when it is the right piece turned the wrong way. That mark stays until the piece is turned; moving it is not enough. **Step list** shows which steps are worth checking: those with small pieces, three or more pieces at once, or a turned model.
 
 The file keeps the placements themselves, so rewriting or reordering a model does not matter. If a piece of a checked step moves, the step asks to be looked at again.
 

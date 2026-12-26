@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps } from './export-ldraw.js';
-import { compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
+import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -240,14 +240,14 @@ async function readChecks(set, booklet) {
         if (turn > 5) worth.push('the model is turned');
       }
     }
-    const named = (list) => Promise.all(list.map(async (m) => ({ step: m.step, at: m.at, piece: m.piece, note: m.note, name: await pieceName(m.piece) })));
+    const named = (list) => Promise.all(list.map(async (m) => ({ step: m.step, at: m.at, piece: m.piece, now: m.now, kind: m.kind, hint: m.hint, note: m.note, name: await pieceName(m.piece) })));
     answer[step] = { state, worth, changed, gone: gone.length, excepted: except.length, wrong: await named(wrong), earlier: await named(earlier) };
   }
   return answer;
 }
 
-// Saves a check, a wrong piece, or takes one back. "seen" are the placements that were on screen.
-async function saveCheck(folder, { set, booklet, step, action, seen, piece, note }) {
+// Saves a check, a wrong piece, a wrong orientation, or takes one back. "seen" are the placements that were on screen.
+async function saveCheck(folder, { set, booklet, step, action, seen, piece, note, hint = '' }) {
   if (!/^[\w-]+\.pdf$/i.test(booklet ?? '') || !Number.isInteger(step)) throw bad('Unknown step');
   const models = await readBooklet(set, booklet), model = models.get(step);
   if (!model) throw bad('This step has no model');
@@ -261,15 +261,17 @@ async function saveCheck(folder, { set, booklet, step, action, seen, piece, note
     const saved = all[`${booklet}/${step}`] ??= {};
     if (action === 'check') {
       if (now.wrong.length) throw bad('a piece in this step is marked wrong');
-      const except = now.earlier.map((e) => e.piece), right = compare(except, pieces).fresh;
+      const except = now.earlier.map((e) => e.now), right = compare(except, pieces).fresh;
       saved.checked = { at, pieces: right, added: compare(except, addedIn(models, step)).fresh, ...(except.length && { except }) };
     } else if (action === 'uncheck') delete saved.checked;
-    else if (action === 'wrong') {
+    else if (action === 'wrong' || action === 'orientation') {
       if (!pieces.includes(piece)) throw bad('that piece is not in the model');
       if (typeof note !== 'string' || note.length > 500) throw bad('the note is too long');
+      if (hint && !HINTS.includes(hint)) throw bad('Unknown hint');
+      const old = now.wrong.filter((m) => m.now === piece).map((m) => m.piece); // a new mark takes the place of the old one
       delete saved.checked;
-      saved.wrong = (saved.wrong ?? []).filter((m) => m.piece !== piece);
-      saved.wrong.push({ at, piece, note: note.trim(), pieces });
+      saved.wrong = (saved.wrong ?? []).filter((m) => m.piece !== piece && !old.includes(m.piece));
+      saved.wrong.push({ at, piece, ...(action === 'orientation' && { kind: action, ...(hint && { hint }) }), note: note.trim(), pieces });
     } else if (action === 'unmark') saved.wrong = (saved.wrong ?? []).filter((m) => m.piece !== piece);
     else throw bad('Unknown action');
     if (!saved.wrong?.length) delete saved.wrong;

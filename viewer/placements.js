@@ -4,6 +4,8 @@
 //   checked: { at, pieces, added, except }  the placements that were on screen when the step was confirmed.
 //            "added" are the ones the step before did not have. "except" are pieces already marked wrong.
 //   wrong:   [{ at, piece, note, pieces }]  placements that are wrong, each with the model it was seen in.
+//            With kind: "orientation" it is the right piece in the right spot, turned the wrong way. "hint" may say how
+//            (one of HINTS). Such a mark holds until the piece is turned: moving it alone does not fix it.
 // A placement is one line: color, x y z, the nine turn numbers, part. Assemblies are unfolded, so it does not
 // matter how the file is written or in which order. Try it with: node check-models.js <set>
 import fsp from 'node:fs/promises';
@@ -82,16 +84,33 @@ export function compare(before, now) {
 }
 const holds = (placements, line) => placements.some((other) => same(line, other));
 
+export const HINTS = ['upside down', 'turned sideways', 'back to front'];
+export const describeMark = (m) => [m.kind === 'orientation' ? `wrong orientation${m.hint ? `, ${m.hint}` : ''}` : '', m.note].filter(Boolean).join(': ');
+
+// The placement a mark is about as it is in the model now, or null if it was fixed.
+const NEAR = 60; // LDraw units a piece may shift and still count as the one that was marked
+function findMarked(mark, pieces) {
+  if (holds(pieces, mark.piece)) return mark.piece;
+  if (mark.kind !== 'orientation') return null;
+  const old = readPlacement(mark.piece);
+  const away = (line) => Math.hypot(...readPlacement(line).place.slice(0, 3).map((v, i) => v - old.place[i]));
+  const nearest = compare(mark.pieces, pieces).fresh
+    .filter((line) => { const p = readPlacement(line); return p.part === old.part && p.colour === old.colour && away(line) <= NEAR; })
+    .sort((a, b) => away(a) - away(b))[0];
+  return nearest && readPlacement(nearest).place.slice(3).every((v, i) => Math.abs(v - old.place[i + 3]) <= 0.01) ? nearest : null;
+}
+
 // What the saved checks say about a booklet's steps now. models: Map of step number -> placements.
+// "now" is where a marked piece is at present.
 // state: "wrong" (a marked piece is still there), "checked", "again" (it changed since) or null.
 export function judge(checks, booklet, models) {
   const result = new Map();
   let known = []; // wrong pieces marked in earlier steps
   for (const [step, pieces] of [...models].sort((a, b) => a[0] - b[0])) {
     const saved = checks[`${booklet}/${step}`] ?? {};
-    const marks = (saved.wrong ?? []).map((mark) => ({ ...mark, there: holds(pieces, mark.piece) }));
-    const wrong = marks.filter((m) => m.there);
-    const earlier = known.filter((k) => holds(pieces, k.piece) && !wrong.some((m) => same(m.piece, k.piece)));
+    const marks = (saved.wrong ?? []).map((mark) => ({ ...mark, now: findMarked(mark, pieces) }));
+    const wrong = marks.filter((m) => m.now);
+    const earlier = known.map((k) => ({ ...k, now: findMarked(k, pieces) })).filter((k) => k.now && !wrong.some((m) => same(m.now, k.now)));
     let state = null, changed = [], gone = [];
     if (saved.checked) {
       // Pieces left out of the check because they were wrong may stay or be fixed; a fixed one is new and needs a look.
@@ -106,7 +125,7 @@ export function judge(checks, booklet, models) {
     }
     if (wrong.length) state = 'wrong';
     result.set(step, { state, changed, gone, wrong, earlier, except: saved.checked?.except ?? [] });
-    known = [...known, ...wrong.map((m) => ({ step, piece: m.piece, note: m.note }))];
+    known = [...known, ...wrong.map((m) => ({ ...m, step }))];
   }
   return result;
 }
