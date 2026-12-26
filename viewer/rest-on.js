@@ -24,7 +24,7 @@ export function restOn(built, unit, camera, target, clear) {
   }
   const line = (mask) => { let near = 0; for (const i of reds) if (!mask[i] && [2, 4, 6].some((d) => mask[i + d] || mask[i - d] || mask[i + d * w] || mask[i - d * w])) near++; return near / reds.length; };
   const look = (s, move) => {
-    const mask = new Uint8Array(w * h), model = s.turn.map((p) => ({ ...p, at: [...p.at.slice(0, 3).map((v, k) => v + move[k]), ...p.at.slice(3)] })), own = layer(model, camera, w, h);
+    const mask = new Uint16Array(w * h), model = s.turn.map((p) => ({ ...p, at: [...p.at.slice(0, 3).map((v, k) => v + move[k]), ...p.at.slice(3)] })), own = layer(model, camera, w, h);
     let all = 0, same = 0;
     own.labels.forEach((v, i) => {
       if (!v || own.depth[i] <= base.depth[i] + 0.05) return;

@@ -9,7 +9,7 @@ import { moved } from './place-units.js';
 // Takes separate shapes with a red line around them off the page. Changes `page`, and returns what it took off.
 // `ways`: the directions on the page in which studs point.
 export function takeLifted(page, least, ways) {
-  const { w, h, labels } = page, seen = new Uint8Array(w * h), list = [];
+  const { w, h, labels } = page, seen = new Uint16Array(w * h), list = [];
   for (let s = 0; s < w * h; s++) {
     if (seen[s] || !labels[s] || labels[s] === RED || labels[s] === UNSURE) continue;
     const dots = [s]; seen[s] = 1;
@@ -17,7 +17,7 @@ export function takeLifted(page, least, ways) {
     if (dots.length > least) list.push(dots);
   }
   list.sort((a, b) => b.length - a.length);
-  const blobs = [], stays = [], taken = new Uint8Array(w * h);
+  const blobs = [], stays = [], taken = new Uint16Array(w * h);
   for (let dots of list) {
     if (taken[dots[0]]) continue;
     const box = [w, h, 0, 0];
@@ -39,7 +39,7 @@ export function takeLifted(page, least, ways) {
     if (bare < 0.7 * edge || red < 0.5 * edge) stays.push(dots.length);
     if (bare < 0.7 * edge) continue; // part of the model, cut off by the red line
     if (red < 0.5 * edge) continue; // not a new piece: a page number, or the figure that walks along the page
-    const own = new Uint8Array(w * h), arrows = new Uint8Array(labels);
+    const own = new Uint16Array(w * h), arrows = new Uint16Array(labels);
     for (const i of dots) own[i] = labels[i];
     blobs.push({ dots, own, box, before: arrows });
   }
@@ -68,7 +68,7 @@ export function takeLifted(page, least, ways) {
 
 // All that lies within the red line around `dots`, if that line is closed and has bare page beyond it.
 function within({ w, h, labels }, dots, most) {
-  const seen = new Uint8Array(w * h), all = [], box = [w, h, 0, 0];
+  const seen = new Uint16Array(w * h), all = [], box = [w, h, 0, 0];
   let beyond = 0, bare = 0;
   all.push(dots[0]); seen[dots[0]] = 1;
   for (let n = 0; n < all.length; n++) {

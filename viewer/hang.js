@@ -24,7 +24,7 @@ export function redFit(built, camera, target) {
     return x > span[0] && x < span[2] && y > span[1] && y < span[3] && base.depth[y * w + x] < depth + 6;
   });
   const look = (model) => {
-    const own = layer(model, camera, w, h), mask = new Uint8Array(w * h);
+    const own = layer(model, camera, w, h), mask = new Uint16Array(w * h);
     let all = 0, same = 0, rim = 0, on = 0;
     own.labels.forEach((v, i) => {
       if (!v || own.depth[i] <= base.depth[i] + 0.05) return;

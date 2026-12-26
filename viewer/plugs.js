@@ -32,3 +32,20 @@ export function pluggedPairs(lower, upper) {
   }
   return list;
 }
+const rises = (model) => model.flatMap((p) => plugs(p.part).bars.map((b) => ({ foot: place(p.at, b.foot), long: b.long, dir: spin(p.at.slice(3), b.dir) }))).filter((b) => b.dir[1] < -0.99);
+// Where a part with a hole in its underside stands on the pins of a model that point up.
+export const standsOn = (model, part) => rises(model).flatMap((x) => WAYS.flatMap((b) => plugs(part).holes.filter((y) => spin(b, y.dir)[1] > 0.99).map((y) => {
+  const own = spin(b, y.tip), deep = Math.max(0, x.long - y.long);
+  return [x.foot[0] - own[0], x.foot[1] - own[1] - deep, x.foot[2] - own[2], ...b];
+})));
+// Where a part goes over such a pin with one of its hollow studs, whichever way that turns it: four ways round for each stud.
+export const overPin = (model, part) => rises(model).flatMap((x) => shape(part).allStuds.filter((s) => s.hollow).flatMap((s) => {
+  // The stud's way into the part has to run up.
+  const y = s.down, side = Math.abs(y[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], z = [y[1] * side[2] - y[2] * side[1], y[2] * side[0] - y[0] * side[2], y[0] * side[1] - y[1] * side[0]];
+  return [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([c, t]) => {
+    // side goes to (c, 0, t), the stud to straight up, and z to what is square to both.
+    const to = [[c, 0, t], [0, -1, 0]], third = [to[1][1] * to[0][2] - to[1][2] * to[0][1], to[1][2] * to[0][0] - to[1][0] * to[0][2], to[1][0] * to[0][1] - to[1][1] * to[0][0]];
+    const m = [0, 1, 2].flatMap((r) => [0, 1, 2].map((k) => to[0][r] * side[k] + to[1][r] * y[k] + third[r] * z[k])), end = spin(m, s.at.map((v, k) => v - 4 * y[k]));
+    return { foot: x.foot, tip: x.foot.map((v, k) => v + x.dir[k] * x.long), at: [...x.foot.map((v, k) => v - end[k]), ...m] };
+  });
+}));

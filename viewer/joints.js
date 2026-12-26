@@ -58,7 +58,9 @@ export function body(part, at) {
   // Tilted pieces, as on a hinge, neither join nor get in the way here.
   if (at[7] < 0.999) return { studs: [], cells: [], top: at[1], bottom: at[1] };
   const half = halves && { hollow: shape(part).allStuds.filter((s) => s.hollow && s.down[1] > 0.99).map((s) => place(at, s.at)), pins: pins(part).map((c) => place(at, c)) };
-  return { ...half, studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3]]), top: at[1], bottom: at[1] + bottom };
+  // Turned to an angle on one stud, a piece takes up less of the squares it touches.
+  const skew = Math.min(Math.abs(at[3]), Math.abs(at[5])) > 0.01;
+  return { ...half, skew, studs: studs.map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3]]), top: at[1], bottom: at[1] + bottom };
 }
 // Studs can point sideways, or any way on a tilted piece. Each such direction gets a frame of its own in which it is up,
 // so whatever goes on those studs is placed there as usual. Frames come in the order of the pieces that need them.
@@ -96,6 +98,7 @@ export function joinSpotsOn(model, unit) {
 // Moves are whole units, or as fine as `per` says.
 export function joinSpots(built, fresh, per = 1) {
   const list = [], tried = new Set();
+  if (fresh.some((f) => f.skew)) per = Math.max(per, 100);
   const joined = (upper, lower, up, low) => lower.studs.filter((s) => upper.cells.some((c) => Math.abs(c[1] + up[1] - s[1] - low[1]) < 1
     && near([c[0] + up[0], 0, c[2] + up[2]], [s[0] + low[0], 0, s[2] + low[2]]))).map((s) => [s[0] + low[0], s[2] + low[2]]);
   const pinned = (upper, lower, up, low) => (upper.pins && lower.hollow ? joined({ cells: upper.pins }, { studs: lower.hollow }, up, low) : []);
@@ -106,7 +109,7 @@ export function joinSpots(built, fresh, per = 1) {
       if (tried.has(move.join())) continue;
       tried.add(move.join());
       const clash = fresh.some((n) => built.some((o) => n.cells.some((c) => o.cells.some((d) => c[3] + move[1] < d[1] - 1 && c[1] + move[1] > d[3] + 1
-        && Math.abs(c[0] + move[0] - d[0]) < 19 && Math.abs(c[2] + move[2] - d[2]) < 19))));
+        && Math.abs(c[0] + move[0] - d[0]) < (n.skew || o.skew ? 13 : 19) && Math.abs(c[2] + move[2] - d[2]) < (n.skew || o.skew ? 13 : 19)))));
       if (clash) continue;
       const covers = built.flatMap((o, i) => fresh.flatMap((n) => [...joined(n, o, move, still), ...pinned(n, o, move, still)]).map((at) => ({ piece: i + 1, at })));
       const holds = built.flatMap((o, i) => fresh.flatMap((n) => [...joined(o, n, still, move), ...pinned(o, n, still, move)]).map((at) => ({ piece: i + 1, at })));

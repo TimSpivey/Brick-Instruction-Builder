@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const LIBRARY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ldraw');
 const UNOFFICIAL = LIBRARY + '-unofficial'; // only for parts the official library does not have
-export const DARK = 255;
+export const DARK = 65535; // far above any number of pieces
 const texts = new Map(), shapes = new Map();
 
 function read(name) {
@@ -108,7 +108,7 @@ export const draw = (pieces, camera, w, h) => layer(pieces, camera, w, h).labels
 export function layer(pieces, camera, w, h) {
   work.drawings++;
   const { scale, x: ox, y: oy } = camera;
-  const labels = new Uint8Array(w * h), depth = new Float32Array(w * h).fill(-Infinity);
+  const labels = new Uint16Array(w * h), depth = new Float32Array(w * h).fill(-Infinity);
   for (const { v, label } of corners(pieces, camera)) {
     const [a, b, c] = v.map(([x, y, z]) => [x * scale + ox, y * scale + oy, z]);
     const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -128,7 +128,7 @@ export function layer(pieces, camera, w, h) {
 
 // The printed outlines of the pieces: 1 where a line shows, given how near each pixel of the drawing is.
 export function outlines(pieces, camera, w, h, depth) {
-  const out = new Uint8Array(w * h), { scale, x: ox, y: oy } = camera;
+  const out = new Uint16Array(w * h), { scale, x: ox, y: oy } = camera;
   for (const { part, at } of pieces) for (const { ends, sides } of shape(part).lines) {
     const [a, b, c, d] = [...ends, ...sides].map((v) => { const p = project(place(at, v), camera); return [p[0] * scale + ox, p[1] * scale + oy, p[2]]; });
     if (c) {

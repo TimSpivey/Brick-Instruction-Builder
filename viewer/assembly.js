@@ -9,7 +9,7 @@ import { axes, isShaft, upright, slides } from './axles.js';
 import { closeup } from './closeup.js';
 import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
-import { pluggedPairs } from './plugs.js';
+import { pluggedPairs, standsOn, overPin } from './plugs.js';
 import { fits } from './fits.js';
 
 const skip = (v) => v === RED || v === UNSURE;
@@ -42,7 +42,7 @@ function sprite(piece, q, camera, frame) {
 }
 // Separate shapes in a picture, or its red arrows.
 function shapes({ w, h, labels }, wanted, least) {
-  const seen = new Uint8Array(w * h), list = [];
+  const seen = new Uint16Array(w * h), list = [];
   for (let s = 0; s < w * h; s++) {
     if (seen[s] || !wanted(labels[s])) continue;
     const dots = [s]; seen[s] = 1;
@@ -58,7 +58,7 @@ function shapes({ w, h, labels }, wanted, least) {
   return list;
 }
 // An arrow's head holds most of its ink, so it points to the end nearest its middle of mass, even with the tip hidden.
-const cutOut = (picture, blob) => { const labels = new Uint8Array(picture.labels.length); for (const i of blob.dots) labels[i] = picture.labels[i]; return { ...picture, labels }; };
+const cutOut = (picture, blob) => { const labels = new Uint16Array(picture.labels.length); for (const i of blob.dots) labels[i] = picture.labels[i]; return { ...picture, labels }; };
 function arrow({ dots, box }, w) {
   const down = dots.reduce((sum, i) => sum + Math.floor(i / w) + 0.5, 0) / dots.length > (box[1] + box[3]) / 2;
   // An upright arrow of which only the head is in sight is wide too, but it does not lean.
@@ -69,7 +69,7 @@ function arrow({ dots, box }, w) {
 }
 // Which piece, turned how, a separate shape shows.
 function recognise(picture, blob, pieces, camera) {
-  const own = new Uint8Array(picture.w * picture.h), points = blob.dots.map((i) => [i % picture.w, Math.floor(i / picture.w)]), [l, t, r, b] = solidBox(points);
+  const own = new Uint16Array(picture.w * picture.h), points = blob.dots.map((i) => [i % picture.w, Math.floor(i / picture.w)]), [l, t, r, b] = solidBox(points);
   const size = points.filter(([x, y]) => x >= l && x < r && y >= t && y < b).length;
   for (const i of blob.dots) own[i] = 1;
   const list = [];
@@ -143,6 +143,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         const miss = arrows.map((a) => Math.min(...points.map(([x]) => Math.abs(x - a.x))) / camera.scale), far = arrows.map((a) => Math.min(...points.map(([x, y]) => Math.hypot(x - a.x, y - a.tip))) / camera.scale);
         return { ...o, missed: miss.filter((m) => m > 3).length, far: far.reduce((x, y) => x + y, 0) / far.length };
       }).sort((x, y) => x.missed - y.missed || x.far - y.far);
+      if ((!spots.length || spots[0].missed) && down && ontoPin(moving, arrows, origin)) return;
       if (!spots.length || spots[0].missed) throw new Error(`Box picture ${n + 1}: no spot fits the arrows for ${name(best.piece)}`);
       use(best.piece, turned(best.q, spots[0].move));
       log(`Box ${n + 1}: ${arrows.length} arrow${arrows.length > 1 ? 's' : ''} ${down ? 'down' : 'up'}, ${name(best.piece)}, turn ${best.q}, ${level} at ${spots[0].move.join(',')}, agreement ${best.score.toFixed(3)}, next piece ${lead(list, best)}; ${spots.length} spot${spots.length > 1 ? 's' : ''} fit`);
@@ -214,7 +215,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         const view = lay(picture, built, camera, colours(), new Set()).camera, page = { ...camera, flat: 0, x: view.x, y: view.y }, [, middleY] = project(middle(built), page), level = view.y + middleY * camera.scale;
         const rows = blobs.map((b) => ({ b, y: (b.box[1] + b.box[3]) / 2 })).sort((a, b) => Math.abs(a.y - level) - Math.abs(b.y - level)).slice(1);
         const frames = [1, -1].map((s) => ({ at: [0, 0, 0, 1, 0, 0, 0, s, 0, 0, 0, s] })), named = rows.map(({ b, y }) => {
-          const own = new Uint8Array(picture.w * picture.h);
+          const own = new Uint16Array(picture.w * picture.h);
           for (const i of b.dots) own[i] = picture.labels[i];
           const list = recogniseLifted({ ...b, own }, picture, page, left.map((p) => [{ ...p, at: upright(p.part) }]), frames).filter((o) => o.frame);
           // Either end can be up; the lines tell which.
@@ -244,7 +245,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         const ways = blobs.map((goal, k) => {
           const standing = built.length ? null : recognise(picture, goal, left, camera)[0];
           const model = standing ? [{ ...standing.piece, at: turned(standing.q) }] : built, view = standing ?? lay(picture, built, camera, colours(), new Set()).camera, moving = blobs[1 - k];
-          const own = new Uint8Array(picture.w * picture.h);
+          const own = new Uint16Array(picture.w * picture.h);
           for (const i of moving.dots) own[i] = picture.labels[i];
           const rest = left.filter((p) => p !== standing?.piece), page = { ...camera, flat: 0, x: view.x, y: view.y };
           const seen = rest.length ? recogniseLifted({ ...moving, own }, picture, page, rest.map((p) => [{ ...p, at: turned(0) }]), framesOf(model)).find((o) => o.frame) : null;
@@ -314,6 +315,41 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
     }
     inPlace();
     // In place already: what the pieces so far do not explain is new.
+    // A piece can go over a pin with a hollow stud, and what carries the pin can stand on a pin itself, already in place without a word.
+    function ontoPin(moving, arrows, origin) {
+      const list = [], stands = [null, ...left.filter((p, i) => left.findIndex((o) => o.element === p.element) === i).flatMap((p) => standsOn(built, p.part).map((at) => ({ ...p, at, from: p })))];
+      const own = new Uint16Array(picture.w * picture.h);
+      for (const i of moving.dots) own[i] = 1;
+      for (const under of stands) for (const piece of left.filter((p) => p !== under?.from)) for (const { foot, tip, at } of overPin(under ? [...built, under] : built, piece.part)) {
+        const x = origin.x + project(foot, camera)[0] * camera.scale, off = Math.min(...arrows.map((a) => Math.abs(a.x - x))) / camera.scale;
+        // The arrow ends at the top of the pin.
+        const short = Math.abs(origin.y + project(tip, camera)[1] * camera.scale - arrows[0].tip) / camera.scale;
+        if (off > 3 || short > 12) continue;
+        // Drawn in place, and then lifted to where the shape is.
+        const flat = [{ part: piece.part, at: [0, 0, 0, ...at.slice(3)] }], reach = 200, page = { ...camera, flat: 0, x: reach, y: reach }, { labels, depth } = layer(flat, page, 2 * reach, 2 * reach), lines = outlines(flat, page, 2 * reach, 2 * reach, depth), dots = [];
+        labels.forEach((v, i) => { if (v) dots.push([i % (2 * reach) - reach, Math.floor(i / (2 * reach)) - reach, lines[i]]); });
+        const box = [0, 1].flatMap((k) => [dots.reduce((m, d) => Math.min(m, d[k]), Infinity), dots.reduce((m, d) => Math.max(m, d[k]), -Infinity)]), cx = Math.round((moving.box[0] + moving.box[2] - box[0] - box[1]) / 2), cy = Math.round((moving.box[1] + moving.box[3] - box[2] - box[3]) / 2);
+        let score = -1;
+        for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+          let on = 0, edge = 0, met = 0;
+          for (const [px, py, l] of dots) {
+            const X = px + cx + dx, Y = py + cy + dy, i = Y * picture.w + X;
+            if (X < 0 || Y < 0 || X >= picture.w || Y >= picture.h) continue;
+            if (own[i]) on++;
+            // Black pieces are printed with pale lines, all others with dark ones.
+            if (l) { edge++; if ((picture.labels[i] === DARK) !== (piece.colour === 0)) met++; }
+          }
+          score = Math.max(score, on / (dots.length + moving.dots.length - on) + met / Math.max(1, edge) - short / 40);
+        }
+        list.push({ under, piece, at, score, off });
+      }
+      const best = list.sort((a, b) => b.score - a.score)[0];
+      if (!best || best.score < 0.9) return false;
+      if (best.under) { const { from, ...stand } = best.under; use(from, stand.at); }
+      use(best.piece, best.at);
+      log(`Box ${n + 1}: ${best.under ? `${name(best.under)} stands on a pin, and ` : ''}${name(best.piece)} goes over a pin, agreement ${best.score.toFixed(3)}, next ${list.slice(1, 4).map((o) => o.score.toFixed(3)).join(', ') || 'none'}`);
+      return true;
+    }
     function intoOpening(blobs, arrows) {
       const pairs = built.length ? left.flatMap((host) => built.map((guest) => ({ host, guest })).concat(built.map((b) => ({ host: b, guest: host, onto: true })))) : left.flatMap((host) => left.filter((p) => p !== host).map((guest) => ({ host, guest })));
       const ways = [], onLines = new Map();
@@ -375,7 +411,11 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       for (let by = 0; by < 3; by++) core = core.map((v, i) => (v && core[i - 1] && core[i + 1] && core[i - picture.w] && core[i + picture.w] ? 1 : 0));
       const [largest] = shapes({ ...picture, labels: core }, (v) => v, least / 6).sort((a, b) => b.dots.length - a.dots.length);
       if (!largest || (some && left.length < 2)) return;
+      if (!left.length && largest.dots.length < 0.01 * picture.labels.filter((v) => v).length) return;
       if (!left.length) throw new Error(`Box picture ${n + 1} shows more than the pieces listed`);
+      // What is uncovered has none of the colors still to come: the drawing only differs a little there.
+      const coming = new Set(left.map((p) => p.label));
+      if (built.length > 1 && !clear.size && largest.dots.filter((i) => coming.has(picture.labels[i])).length < 0.15 * largest.dots.length) return;
       const total = open.reduce((x, y) => x + y, 0), options = [], alike = clear.size ? (p) => `${p.part} ${p.label}` : (p) => p.element;
       for (const piece of new Map(left.map((p) => [alike(p), p])).values()) for (let q = 0; q < 4; q++) {
         for (const o of joinSpotsOn(built, [{ ...piece, at: turned(q) }])) {
@@ -403,33 +443,54 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       // The new piece can hide most of what was there, so that it is hard to find. Then the shape as a whole tells more:
       // each way to add a piece is drawn, set on the printed shape by its outer edges, and compared.
       if (drawn[0].score < 0.6 && !clear.size) {
-        const main = shapes(picture, (v) => v && !skip(v), least).sort((a, b) => b.dots.length - a.dots.length)[0], [l, t, r, b] = main.box, own = new Uint8Array(picture.w * picture.h);
+        const main = shapes(picture, (v) => v && !skip(v), least).sort((a, b) => b.dots.length - a.dots.length)[0], [l, t, r, b] = main.box, own = new Uint16Array(picture.w * picture.h);
         for (const i of main.dots) own[i] = 1;
-        const { w, h } = picture, whole = options.map((o) => {
-          const model = [...built, { part: o.piece.part, at: landing(o.q, o.move, o.frame) }], of = [...colours(), o.piece.label], view0 = { ...camera, x: w, y: h }, W = 2 * w, H = 2 * h;
+        const { w, h } = picture, asWhole = (o, reach = 2, noLines = false) => {
+          const model = [...built, { part: o.piece.part, at: o.at ?? landing(o.q, o.move, o.frame) }], of = [...colours(), o.piece.label], view0 = { ...camera, x: w, y: h }, W = 2 * w, H = 2 * h;
           const labels = draw(model, view0, W, H), box = [W, H, 0, 0];
           labels.forEach((v, i) => { if (!v) return; const x = i % W, y = Math.floor(i / W); box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1); });
           if (Math.abs(box[2] - box[0] - r + l) > 0.15 * (r - l) + 4 || Math.abs(box[3] - box[1] - b + t) > 0.15 * (b - t) + 4) return { ...o, score: 0 };
           const cx = Math.round((box[0] + box[2] - l - r) / 2), cy = Math.round((box[1] + box[3] - t - b) / 2);
           let score = 0;
-          for (const dx of [cx - 2, cx, cx + 2]) for (const dy of [cy - 2, cy, cy + 2]) {
+          for (const dx of [cx - reach, cx, cx + reach]) for (const dy of [cy - reach, cy, cy + reach]) {
             let same = 0, all = 0;
             for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
               const i = y * w + x, a = own[i] ? picture.labels[i] : 0, X = x + dx, Y = y + dy, v = X >= 0 && Y >= 0 && X < W && Y < H ? labels[Y * W + X] : 0, c = v === DARK ? DARK : of[v];
-              if ((!a && !c) || skip(picture.labels[i])) continue;
+              if ((!a && !c) || skip(picture.labels[i]) || (noLines && a === DARK && c && c !== DARK)) continue;
               all++; if (a === c) same++;
             }
             score = Math.max(score, same / all);
           }
           return { ...o, score };
-        }).sort((x, y) => y.score - x.score || x.q - y.q);
+        }, whole = options.map((o) => asWhole(o)).sort((x, y) => y.score - x.score || x.q - y.q);
         if (whole[0].score > drawn[0].score) drawn.splice(0, drawn.length, ...whole.slice(0, 8));
+        // Held by one stud only, a piece can be turned to any angle (step 107).
+        if (drawn[0].score < 0.6) {
+          const turnedBy = (o, deg) => {
+            const [x, z] = o.on.at, a = deg * Math.PI / 180, c = Math.cos(a), t = Math.sin(a), at = landing(o.q, o.move);
+            return { ...o, deg, at: combine([x - c * x - t * z, 0, z + t * x - c * z, c, 0, t, 0, 1, 0, -t, 0, c], at) };
+          };
+          const single = options.filter((o) => !o.frame && o.q === 0).flatMap((o) => [...o.covers, ...o.holds].map((on) => ({ ...o, on }))), free = single.flatMap((o) => Array.from({ length: 24 }, (_, k) => k * 15).filter((d) => d % 90).map((d) => asWhole(turnedBy(o, d), 2, true))).sort((x, y) => y.score - x.score);
+          for (const by of [7.5, 3.75]) for (const o of free.slice(0, 3)) for (const d of [-by, by]) free.push(asWhole(turnedBy(o, o.deg + d), 1, true));
+          free.sort((x, y) => y.score - x.score);
+          const square = Math.max(...drawn.slice(0, 4).map((o) => asWhole(o, 2, true).score)), other = free.find((o) => Math.abs(((o.deg - free[0].deg + 540) % 360) - 180) > 30 || String(o.move) + o.on.at !== String(free[0].move) + free[0].on.at);
+          log(`Box ${n + 1}: turned freely on one stud ${free[0]?.score.toFixed(3)} at ${free[0]?.deg} degrees, another way ${other?.score.toFixed(3)}, square ${square.toFixed(3)}`);
+          if (free[0]?.score > square + 0.08) drawn.splice(0, drawn.length, ...free.slice(0, 8));
+        }
       }
       const best = drawn[0], where = (o) => `${o.piece.element} turn ${o.q} at ${o.move.join(',')}`;
-      use({ ...best.piece, shown: { n, camera: view.camera } }, landing(best.q, best.move, best.frame));
+      use({ ...best.piece, shown: { n, camera: view.camera }, ...(best.on && best.at ? { pivot: best.on.at } : {}) }, best.at ?? landing(best.q, best.move, best.frame));
       left = left.filter((p) => p !== best.piece);
       log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, ${best.level} at ${best.move.join(',')}, agreement ${best.score.toFixed(3)}; ${drawn.length} of ${options.length} drawn${drawn[1] ? `, next ${where(drawn[1])} ${drawn[1].score.toFixed(3)}` : ''}`);
     } }
   });
+  // The same piece again and again, with exactly as many free studs beside it as there are pieces left: they fill up those studs.
+  if (left.length && left.every((p) => p.element === left[0].element) && built.some((p) => p.element === left[0].element && p.at[7] > 0.999)) {
+    const twin = built.find((p) => p.element === left[0].element && p.at[7] > 0.999), free = joinSpots(bodies(), [body(twin.part, twin.at.slice().fill(0, 0, 3))]).filter((o) => o.level === 'on top' && Math.abs(o.move[1] - twin.at[1]) < 0.1 && o.covers.length === 1);
+    if (free.length === left.length) {
+      log(`${name(left[0])}: ${left.length} left for the ${free.length} free studs beside it, at ${free.map((o) => o.move.join(',')).join(' and ')}`);
+      for (const o of free) use(left[0], [...o.move, ...twin.at.slice(3)]);
+    } else log(`${name(left[0])}: ${left.length} left, ${free.length} free studs beside it`);
+  }
   return { built, left }; // more pieces than the box shows can be loose, or the same assembly again
 }

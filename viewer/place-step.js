@@ -248,7 +248,9 @@ if (step > 1) {
       photos.push(image);
       const picture = label(image, edgeColour(image), palette, null, true, true);
       if (redLabel) redPieces(picture, redLabel, 0, (pieces.some((p) => paletteOf.get(p.colour) === redLabel) ? 60 : 120) * SCALE * SCALE);
-      if (clear.size) fillClear(picture, [...clear][0], new Set(pieces.map((p) => paletteOf.get(p.colour))));
+      // White is as pale as the page, so white pieces are gaps in the picture as well.
+      const white = pieces.some((p) => p.colour === 15) ? paletteOf.get(15) : 0;
+      if (clear.size || white) fillClear(picture, [...clear][0] ?? white, new Set(pieces.map((p) => paletteOf.get(p.colour))), clear.size ? white : 0, image.data);
       return picture;
     });
     const begun = performance.now(), drawn = work.drawings;
@@ -339,7 +341,7 @@ if (check) {
 }
 // Two pieces drawn apart, with an arrow that runs through one along the other.
 function startOnAxle() {
-  const { w, h, labels } = whole, seen = new Uint8Array(w * h), found = [], before0 = new Uint8Array(labels);
+  const { w, h, labels } = whole, seen = new Uint16Array(w * h), found = [], before0 = new Uint16Array(labels);
   for (let s = 0; s < w * h; s++) {
     if (seen[s] || !labels[s] || labels[s] === RED || labels[s] === UNSURE) continue;
     const dots = [s], box = [w, h, 0, 0]; seen[s] = 1;
@@ -348,7 +350,7 @@ function startOnAxle() {
       box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
       for (const j of [i - 1, i + 1, i - w, i + w]) if (labels[j] && !seen[j] && labels[j] !== RED && labels[j] !== UNSURE) { seen[j] = 1; dots.push(j); }
     }
-    if (dots.length > 60 * SCALE * SCALE) found.push({ dots, box, own: Uint8Array.from(labels, () => 0), before: before0 });
+    if (dots.length > 60 * SCALE * SCALE) found.push({ dots, box, own: Uint16Array.from(labels, () => 0), before: before0 });
   }
   if (found.length !== 1 + units.length) throw new Error(`${found.length} shapes on the page for ${1 + units.length} pieces on an axle`);
   for (const b of found) for (const i of b.dots) b.own[i] = labels[i];
@@ -500,6 +502,40 @@ function followLine(camera) {
   }
   return list.map((o) => ({ ...o, camera }));
 }
+// An assembly held by one stud can stand at any angle (the mushrooms of steps 107 to 115). When its own pieces are turned against each other,
+// one of them is most likely square to the model, so those angles come first.
+function followTurned(camera, u, sofar) {
+  const area = Math.round(1.4 * SCALE * large.f), seen = [], unit = units[u], yaw = (at) => ((Math.atan2(at[5], at[3]) * 180 / Math.PI) % 90 + 90) % 90;
+  const about = ([x, z], deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), t = Math.sin(a); return [x - c * x - t * z, 0, z + t * x - c * z, c, 0, t, 0, 1, 0, -t, 0, c]; };
+  // `by` turns the piece that stands at an angle in the box a little further on its stud, as the box shows that angle only roughly.
+  const loose = unit.find((p) => p.pivot);
+  const look = (deg, by = 0) => {
+    deg = ((deg % 90) + 90) % 90;
+    if (seen.some((s) => Math.abs(s.deg - deg) < 0.5 && s.by === by)) return;
+    const own = by ? unit.map((p) => (p === loose ? { ...p, at: combine(about(p.pivot, by), p.at) } : p)) : unit;
+    const a = deg * Math.PI / 180, c = Math.cos(a), t = Math.sin(a), spun = units.map((v, i) => (i === u ? own.map((p) => ({ ...p, at: combine([0, 0, 0, c, 0, t, 0, 1, 0, -t, 0, c], p.at) })) : v));
+    const { list, tried } = placeUnits({ target: large, camera, built, units: spun, line: area });
+    tries += tried;
+    if (list.length) seen.push({ deg, by, spun, list });
+  };
+  const order = () => seen.sort((x, y) => y.list[0].rank - x.list[0].rank);
+  if (loose) {
+    look(0);
+    const square = (by) => look(-yaw(loose.at) - by, by);
+    for (const by of [-7.5, -3.75, 0, 3.75, 7.5]) square(by);
+    for (const step of [1.875, 0.9375]) { const { by, deg } = order()[0]; if (deg) for (const d of [-step, step]) square(by + d); }
+  }
+  if (!(order()[0]?.list[0].follows > 0.75)) {
+    for (let d = 0; d < 90; d += 15) look(d);
+    for (const by of [7.5, 3.75]) for (const s of order().slice(0, 2)) for (const d of [-by, by]) look(s.deg + d);
+  }
+  const [first] = order();
+  if (!first) return null;
+  console.log(`  Turned ${first.deg.toFixed(1)} degrees${loose ? ` (${first.by} more between its pieces)` : ''}: red line ${first.list[0].follows.toFixed(3)}, rank ${first.list[0].rank.toFixed(3)}; before ${sofar?.follows.toFixed(3) ?? 'nothing'}; other angles ${seen.slice(1, 4).map((s) => `${s.deg.toFixed(1)} ${s.list[0].rank.toFixed(3)}`).join(', ')}`);
+  if (sofar && first.list[0].rank < sofar.rank + 0.1) return null;
+  units = first.spun;
+  return first.list.map((o) => ({ ...o, camera }));
+}
 // A hinge is tried in every position it can swing to: first roughly, then by single degrees.
 function followHinge(camera, u) {
   const unit = units[u], area = Math.round(1.4 * SCALE * large.f), seen = [];
@@ -524,7 +560,7 @@ function followHinge(camera, u) {
 const grow = (m, w, by) => { for (let n = 0; n < by; n++) m = m.map((v, i) => (v || m[i - 1] || m[i + 1] || m[i - w] || m[i + w] ? 1 : 0)); return m; };
 const thin = (m, w, by) => { for (let n = 0; n < by; n++) m = m.map((v, i) => (v && m[i - 1] && m[i + 1] && m[i - w] && m[i + w] ? 1 : 0)); return m; };
 function patch(marks, w, h) {
-  const core = thin(grow(thin(marks, w, 1), w, 3), w, 2), seen = new Uint8Array(w * h);
+  const core = thin(grow(thin(marks, w, 1), w, 3), w, 2), seen = new Uint16Array(w * h);
   let main = [];
   for (let s = 0; s < core.length; s++) {
     if (!core[s] || seen[s]) continue;
@@ -532,7 +568,7 @@ function patch(marks, w, h) {
     for (let n = 0; n < group.length; n++) for (const j of [group[n] - 1, group[n] + 1, group[n] - w, group[n] + w]) if (core[j] && !seen[j]) { seen[j] = 1; group.push(j); }
     if (group.length > main.length) main = group;
   }
-  const on = new Uint8Array(w * h), box = [w, h, 0, 0];
+  const on = new Uint16Array(w * h), box = [w, h, 0, 0];
   for (const i of main) { const x = i % w, y = Math.floor(i / w); on[i] = 1; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1); }
   return { on, box };
 }
@@ -595,7 +631,7 @@ if (!threaded && (!view || (view.score < GOOD - (line ? 0.1 : 0) && !view.lined)
 console.log(`Already built, alone: ${angles(view)}`);
 if (line && !threaded) view.camera = settled(view.camera, built); // an axle alone has too few lines to measure by
 if (viewFile) {
-  fs.writeFileSync(viewFile, JSON.stringify({ camera: toWhole(view.camera), score: view.score, w: whole.w, h: whole.h, box: whole.box, colours: [...paletteOf], labels: Buffer.from(whole.labels).toString('base64') }));
+  fs.writeFileSync(viewFile, JSON.stringify({ camera: toWhole(view.camera), score: view.score, w: whole.w, h: whole.h, box: whole.box, colours: [...paletteOf], labels: Buffer.from(whole.labels.buffer, whole.labels.byteOffset, whole.labels.byteLength).toString('base64') }));
   process.exit(0);
 }
 const lifted = blobs.map((blob) => {
@@ -631,6 +667,11 @@ if (!line && (!options.length || options[0].score < GOOD)) {
   if (!slow) { console.log(`Quick placing does not fit the page (${options[0]?.score.toFixed(3) ?? 'nothing joins'}), so looking from every side`); }
   slow = true; options = thoroughPlace(view.camera);
 }
+if (line && !joins && !chained && !units.some(hingeOf) && !(options[0]?.follows > 0.75)) for (const [u, unit] of units.entries()) {
+  if (unit.length < 2 || options[0]?.follows > 0.75) continue;
+  const turnedTo = followTurned(options[0]?.camera ?? view.camera, u, options[0]);
+  if (turnedTo) options = turnedTo;
+}
 if (!options.length) throw new Error('Nothing can join here');
 // Answers that cover the same ground, such as two tiles side by side one way or the other, differ only in the lines between their faces.
 let byLines = null;
@@ -651,7 +692,7 @@ if (line && options[1]?.rank > options[0].rank - 0.05) {
 }
 // Stickers and prints can hold red too (step 90): specks and filled patches, where the red line is thin and goes around something.
 if (line && !joins && !chained && options[0].follows < 0.75 && !units.some(hingeOf)) {
-  const { w, h, labels } = large, seen = new Uint8Array(w * h), drop = [];
+  const { w, h, labels } = large, seen = new Uint16Array(w * h), drop = [];
   let all = 0;
   for (let s = 0; s < w * h; s++) {
     if (labels[s] !== RED || seen[s]) continue;
@@ -760,7 +801,9 @@ if (line && step > 2) {
   const waits = (n) => (fs.existsSync(stepFile(n)) ? fs.readFileSync(stepFile(n), 'utf8').match(/^0 !APART (.*)$/m)?.[1].trim().split(' ').map(Number) ?? [] : []);
   const was = waits(step - 2).length > waits(step - 1).length ? waits(step - 2).at(-1) : step - 2, started = waits(step - 1).length > waits(step - 2).length;
   const earlier = started ? 0 : fs.existsSync(stepFile(was)) ? countPieces(stepFile(was)) : built.length;
-  const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150 && s.p.colour !== 0); // black pieces are printed with white lines, which says little
+  // Dark brown on brown prints as one color, so such a piece cannot be told from what it sits in.
+  const alike = (p) => built.slice(earlier).some((o) => o.label !== p.label && p.label !== DARK && o.label !== DARK && Math.hypot(...palette[p.label - 1].map((v, k) => v - palette[o.label - 1][k])) < 60);
+  const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150 && s.p.colour !== 0 && !alike(s.p)); // black pieces are printed with white lines, which says little
   if (seen.length) console.log(`The step before, seen on this page: ${seen.map((s) => `${s.p.element} ${s.score.toFixed(2)}${s.score < 0.4 ? ' LOOKS WRONG' : ''}`).join(', ')}`);
   // Leaves and flowers on a single stud only need the right stud and about the right direction.
   const loose = (p) => isChain(parts[p.element].part) || p.at[7] > 0.999 && body(p.part, turned(0)).cells.length === 1;
@@ -783,7 +826,7 @@ function byNextPicture(list) {
   const file = path.join(os.tmpdir(), `step-${step + 1}-view-${process.pid}.json`);
   execFileSync(process.execPath, [fileURLToPath(import.meta.url), set, booklet, String(step + 1), '--dry', '--base', String(joins ? apart0Before : step - 1), '--view', file], { stdio: 'ignore' });
   const v = JSON.parse(fs.readFileSync(file, 'utf8')); fs.rmSync(file);
-  const page = Buffer.from(v.labels, 'base64'), label = new Map(v.colours), k = 0.5, w = Math.ceil(v.w * k), h = Math.ceil(v.h * k), camera = { ...v.camera, scale: v.camera.scale * k, x: v.camera.x * k, y: v.camera.y * k };
+  const page = new Uint16Array(Uint8Array.from(Buffer.from(v.labels, 'base64')).buffer), label = new Map(v.colours), k = 0.5, w = Math.ceil(v.w * k), h = Math.ceil(v.h * k), camera = { ...v.camera, scale: v.camera.scale * k, x: v.camera.x * k, y: v.camera.y * k };
   const seenAt = (i) => page[Math.floor(Math.floor(i / w) / k) * v.w + Math.floor((i % w) / k)];
   const drawn = list.map((o) => draw(o.model, camera, w, h).map((n) => (n && n !== DARK ? label.get(o.model[n - 1].colour) ?? 250 : n)));
   const right = list.map(() => 0);
@@ -858,7 +901,7 @@ if (pictures) {
 // With every new piece drawn lifted off, its arrows gave the place, and there is no red line around it to go by.
 // Pieces turned freely had their red line compared before they were turned, so that is done again.
 if (best.freely) {
-  const camera = toWhole(best.camera), { w, h } = whole, mine = new Uint8Array(w * h);
+  const camera = toWhole(best.camera), { w, h } = whole, mine = new Uint16Array(w * h);
   const { labels: ids } = layer(best.model, camera, w, h);
   ids.forEach((v, i) => { const n = v === DARK ? 0 : v; if (n > built.length) mine[i] = 1; });
   let red = 0, near = 0;

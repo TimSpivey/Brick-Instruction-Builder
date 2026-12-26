@@ -12,11 +12,11 @@ export function printed({ data: d }, back) {
   return [...count].sort((a, b) => b[1] - a[1])[0]?.[0].split(',').map(Number) ?? null; // null: nothing but black
 }
 // Each pixel becomes background, one of the piece colors, dark (stud sides and outlines) or, if asked for, the red line.
-export const RED = 254;
-export const UNSURE = 253; // pure white: the booklet's own arrows, drawn over the model
+export const RED = 65534;
+export const UNSURE = 65533; // pure white: the booklet's own arrows, drawn over the model
 const arrowInk = (r, g, b) => (r < 90 && g > 110 && g < 200 && b > 190) || (r < 70 && g > 140 && b > 60 && b < 130 && g - r > 100);
 export function label(image, back, palette, keep, line = false, all = false, beside = false) {
-  const { width: w, height: h, data: d } = image, out = new Uint8Array(w * h);
+  const { width: w, height: h, data: d } = image, out = new Uint16Array(w * h);
   const near = (i, c) => Math.hypot(d[i] - c[0], d[i + 1] - c[1], d[i + 2] - c[2]);
   for (let i = 0; i < w * h; i++) {
     if (keep && !keep(i % w, Math.floor(i / w))) continue;
@@ -59,7 +59,7 @@ export function redPieces({ w, h, labels }, piece, wide, least) {
   const all = m, step = (m, f) => m.map((v, i) => f(v, m[i - 1], m[i + 1], m[i - w], m[i + w]));
   for (let n = 0; n < wide; n++) m = step(m, (v, a, b, c, d) => (v && a && b && c && d ? 1 : 0));
   for (let n = 0; n <= wide; n++) m = step(m, (v, a, b, c, d) => (v || a || b || c || d ? 1 : 0)).map((v, i) => (v && all[i] ? 1 : 0));
-  const seen = new Uint8Array(w * h), rest = [], big = [];
+  const seen = new Uint16Array(w * h), rest = [], big = [];
   for (let s = 0; s < w * h; s++) {
     if (!m[s] || seen[s]) continue;
     const dots = [s]; seen[s] = 1;
@@ -74,19 +74,23 @@ export function redPieces({ w, h, labels }, piece, wide, least) {
   for (const dots of rest) if (side(dots) || dots.filter(near).length > 0.4 * dots.length) for (const i of dots) labels[i] = piece;
 }
 // Clear pieces show the page or odd shades through them. What lines enclose, and is no color of the step's pieces, is clear.
-export function fillClear({ w, h, labels }, clear, known) {
-  const out = new Uint8Array(w * h), todo = [];
+// `white` is the label of a white piece in the same box, and `data` the printed colors: white is as pale as the page, a tinted clear piece is not.
+export function fillClear({ w, h, labels }, clear, known, white = 0, data = null) {
+  const out = new Uint16Array(w * h), todo = [];
   // Between two arrows and what they join lies the page, not a clear piece.
   let open = labels.map((v) => (v === RED ? 1 : 0));
   for (let n = 0; n < 3; n++) open = open.map((v, i) => (v || open[i - 1] || open[i + 1] || open[i - w] || open[i + w] ? 1 : 0));
   for (let i = 0; i < w * h; i++) { const x = i % w; if ((x === 0 || x === w - 1 || i < w || i >= w * (h - 1)) && !labels[i]) { out[i] = 1; todo.push(i); } }
   while (todo.length) { const i = todo.pop(), x = i % w; for (const j of [x && i - 1, x < w - 1 && i + 1, i - w, i + w]) if (j > 0 && j < w * h && !out[j] && (!labels[j] || open[j])) { out[j] = 1; todo.push(j); } }
-  for (let i = 0; i < w * h; i++) if (!out[i] && labels[i] !== DARK && labels[i] !== RED && !known.has(labels[i])) labels[i] = clear;
+  for (let i = 0; i < w * h; i++) if (!out[i] && labels[i] !== DARK && labels[i] !== RED && (!known.has(labels[i]) || labels[i] === clear)) {
+    const [r, g, b] = white ? [0, 1, 2].map((k) => data[i * 4 + k]) : [];
+    labels[i] = white && Math.min(r, g, b) > 190 && Math.max(r, g, b) - Math.min(r, g, b) < 14 ? white : clear;
+  }
 }
 // Takes the red ring around new pieces out of a small picture and leaves the arrows. Also takes out a glow that runs to the edge.
 export function unring(picture) {
   const { w, h } = picture, labels = picture.labels.slice(), solid = (v) => v && v !== RED && v !== UNSURE;
-  const seen = new Uint8Array(w * h);
+  const seen = new Uint16Array(w * h);
   for (let s = 0; s < w * h; s++) {
     if (seen[s] || !solid(labels[s])) continue;
     const dots = [s]; let edge = false; seen[s] = 1;
@@ -106,7 +110,7 @@ export const edgeColour = ({ width: w, height: h, data: d }) => {
 // Smaller copy that trims the picture to the shape plus a margin.
 export function shrink({ w, labels, box }, size) {
   const f = Math.min(1, size / Math.max(box[2] - box[0], box[3] - box[1])), m = 4;
-  const W = Math.ceil((box[2] - box[0]) * f) + 2 * m, H = Math.ceil((box[3] - box[1]) * f) + 2 * m, out = new Uint8Array(W * H);
+  const W = Math.ceil((box[2] - box[0]) * f) + 2 * m, H = Math.ceil((box[3] - box[1]) * f) + 2 * m, out = new Uint16Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const sx = Math.floor((x - m + 0.5) / f + box[0]), sy = Math.floor((y - m + 0.5) / f + box[1]);
     if (sx >= box[0] && sx < box[2] && sy >= box[1] && sy < box[3]) out[y * W + x] = labels[sy * w + sx];
@@ -135,7 +139,7 @@ export function lay(target, model, camera, colourOf, fresh) {
     return cut * 2 < all ? same / Math.max(1, all) : 0;
   };
   let left = [];
-  for (let y = 0; y < target.h; y += 3) for (let x = 0; x < target.w; x += 3) left.push({ x, y, score: at(x, y, 61) });
+  for (let y = 0; y < target.h + (target.cut ? reach : 0); y += 3) for (let x = 0; x < target.w; x += 3) left.push({ x, y, score: at(x, y, 61) });
   left = left.sort((p, q) => q.score - p.score).slice(0, 40).map((p) => ({ ...p, score: at(p.x, p.y, 7) })).sort((p, q) => q.score - p.score).slice(0, 6);
   left = left.flatMap((p) => [-2, -1, 0, 1, 2].flatMap((dy) => [-2, -1, 0, 1, 2].map((dx) => ({ x: p.x + dx, y: p.y + dy, score: at(p.x + dx, p.y + dy, 3) })))).sort((p, q) => q.score - p.score);
   return { camera: { ...camera, x: left[0].x, y: left[0].y }, score: at(left[0].x, left[0].y, 1) };
