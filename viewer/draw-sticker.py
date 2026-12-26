@@ -5,7 +5,7 @@
 # stroke with a width, "taper" a stroke that narrows to its ends. Where shapes overlap the front one wins, so the result is
 # one flat layer in which nothing overlaps.
 #
-# It writes <name>.dat, an ordinary LDraw sticker part, <name>.blend to look at in Blender, and <name>-studio-test.ldr for
+# It writes <name>.dat, an ordinary LDraw sticker part, <name>-real-size.blend to look at in Blender, and <name>-studio-test.ldr for
 # BrickLink Studio. Studio skips triangles written in a model file and shows only parts from its library, and it turns and
 # stretches those but drops any slant. So there each triangle is cut into two right-angled ones, and each of those is the
 # library's 1-16tndis.dat, a lone right-angled triangle without an outline. Drawings hold LEGO's designs, so they and the
@@ -154,7 +154,8 @@ print(f'{title}: {len(top)} triangles on top, {len(sides)} sides, {len(flat)} sl
 
 # The same sticker as a Blender file to look at: the finished sign on a plain block, and below it the shapes it was drawn
 # from, one object each, before the overlaps were cut away.
-SIZE = 0.05
+# Real size: an LDraw unit is 0.4 mm, and the scene counts in millimetres.
+SIZE = 0.4
 RGB = {0: '05131D', 4: 'C91A09', 19: 'E4CD9E'}
 for old in list(bpy.data.objects):
     bpy.data.objects.remove(old)
@@ -203,30 +204,36 @@ w, h = art['width'] / 2 + 1.84, height * scale / 2 + 0.41
 low, high = [(-w, -h), (w, -h), (w, h), (-w, h)], []
 add('Block under it', [(on['colour'], [(*q, -0.02) for q in low]), (on['colour'], [(*q, -8) for q in reversed(low)])]
     + [(on['colour'], [(*a, -8), (*b, -8), (*b, -0.02), (*a, -0.02)]) for a, b in zip(low, low[1:] + low[:1])], sign)
+for thing in sign.objects:
+    thing.location.z = 8 * SIZE
 drawn, down = group('Shapes it was drawn from'), Vector((0, -height * scale - 9))
 for i, (c, poly) in enumerate(layers):
     pts = [place(p) + down for p in poly]
     if sum(a.cross(b) for a, b in zip(pts, pts[1:] + pts[:1])) < 0:
         pts.reverse()
-    add(f'{i:02d} shape', [(c, [(*q, 0.02 * i) for q in pts])], drawn)
+    add(f'{i:02d} shape', [(c, [(*q, 0.05 + 0.02 * i) for q in pts])], drawn)
 
 middle = Vector((0, down.y / 2 * SIZE, 0))
 camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera'))
 camera.data.type, camera.data.ortho_scale = 'ORTHO', art['width'] * SIZE * 1.15
-camera.location = middle + Vector((0, -3, 8))
+camera.location = middle + Vector((0, -30, 80))
 camera.rotation_euler = (middle - camera.location).to_track_quat('-Z', 'Y').to_euler()
 sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN'))
 sun.data.energy, sun.rotation_euler = 3, (0.5, 0.3, 0)
+sun.location = (0, 0, 60)
 for o in (camera, sun):
     bpy.context.scene.collection.objects.link(o)
 bpy.data.collections.remove(stage)
 scene = bpy.context.scene
 scene.camera = camera
+sun.hide_set(True)
+scene.unit_settings.system, scene.unit_settings.scale_length, scene.unit_settings.length_unit = 'METRIC', 0.001, 'MILLIMETERS'
 scene.render.resolution_x, scene.render.resolution_y = 1600, 1000
 scene.view_settings.view_transform = 'Standard'
 for screen in bpy.data.screens:
     for space in (s for a in screen.areas for s in a.spaces if s.type == 'VIEW_3D'):
         space.shading.type, space.shading.color_type = 'SOLID', 'MATERIAL'
-        space.overlay.show_floor = space.overlay.show_axis_x = space.overlay.show_axis_y = False
+        space.overlay.show_floor = space.overlay.show_axis_x = space.overlay.show_axis_y = True
+        space.clip_start, space.clip_end = 0.1, 1000
         space.region_3d.view_perspective = 'CAMERA'
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(folder, f'{name}.blend')), compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(folder, f'{name}-real-size.blend')), compress=True)
