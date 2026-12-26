@@ -1,0 +1,340 @@
+{
+ "301001": {
+  "number": "3010",
+  "part": "3010",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "4114319": {
+  "number": "3001",
+  "part": "3001",
+  "colour": 19,
+  "exact": true,
+  "why": ""
+ },
+ "4118782": {
+  "number": "3710",
+  "part": "3710",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "4162916": {
+  "number": "970c05",
+  "part": "73200b",
+  "colour": 272,
+  "exact": false,
+  "why": "Plain legs in one color"
+ },
+ "4173332": {
+  "number": "3666",
+  "part": "3666",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "4211395": {
+  "number": "3020",
+  "part": "3020",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4226995": {
+  "number": "3829c01",
+  "part": "3829c01",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "4261908": {
+  "number": "30031",
+  "part": "30031",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "4298609": {
+  "number": "2446",
+  "part": "2446",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "4298619": {
+  "number": "2446",
+  "part": "2446",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "4528488": {
+  "number": "3069b",
+  "part": "3069b",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "4619323": {
+  "number": "92402",
+  "part": "92402",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6047220": {
+  "number": "15068",
+  "part": "15068",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6064174": {
+  "number": "50861",
+  "part": "50861",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6103985": {
+  "number": "2431",
+  "part": "2431",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6142695": {
+  "number": "18653",
+  "part": "18653",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6146299": {
+  "number": "60594",
+  "part": "60594",
+  "colour": 71,
+  "exact": true,
+  "why": ""
+ },
+ "6153335": {
+  "number": "3626cpr1966",
+  "part": "3626c",
+  "colour": 14,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6167576": {
+  "number": "4006",
+  "part": "4006",
+  "colour": 315,
+  "exact": true,
+  "why": ""
+ },
+ "6196221": {
+  "number": "33909",
+  "part": "33909",
+  "colour": 70,
+  "exact": true,
+  "why": ""
+ },
+ "6233955": {
+  "number": "3622",
+  "part": "3622",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6236213": {
+  "number": "3899",
+  "part": "3899",
+  "colour": 315,
+  "exact": true,
+  "why": ""
+ },
+ "6249091": {
+  "number": "41740",
+  "part": "41740",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6251378": {
+  "number": "13731",
+  "part": "13731",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6260609": {
+  "number": "55981",
+  "part": "55981",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6261355": {
+  "number": "88072",
+  "part": "88072",
+  "colour": 72,
+  "exact": true,
+  "why": ""
+ },
+ "6270320": {
+  "number": "3626cpr2948",
+  "part": "3626c",
+  "colour": 14,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6298539": {
+  "number": "18896",
+  "part": "18896",
+  "colour": 0,
+  "exact": true,
+  "why": ""
+ },
+ "6329698": {
+  "number": "3069bpr0189",
+  "part": "3069b",
+  "colour": 0,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6347287": {
+  "number": "60470b",
+  "part": "60470b",
+  "colour": 15,
+  "exact": true,
+  "why": ""
+ },
+ "6390385": {
+  "number": "44301b",
+  "part": "44301b",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "6409770": {
+  "number": "2646",
+  "part": "2646",
+  "colour": 0,
+  "exact": true,
+  "why": "Unofficial LDraw part, so BrickLink Studio may not have it",
+  "unofficial": true
+ },
+ "6413492": {
+  "number": "50862",
+  "part": "50862",
+  "colour": 315,
+  "exact": true,
+  "why": ""
+ },
+ "6420630": {
+  "number": "36037",
+  "part": "36037",
+  "colour": 308,
+  "exact": true,
+  "why": ""
+ },
+ "6493285": {
+  "number": "11212",
+  "part": "11212",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "6509833": {
+  "number": "5630",
+  "part": "5630",
+  "colour": 0,
+  "exact": true,
+  "why": "Unofficial LDraw part, so BrickLink Studio may not have it",
+  "unofficial": true
+ },
+ "6510187": {
+  "number": "2431",
+  "part": "2431",
+  "colour": 57,
+  "exact": true,
+  "why": ""
+ },
+ "6514220": {
+  "number": "3069b",
+  "part": "3069b",
+  "colour": 36,
+  "exact": true,
+  "why": ""
+ },
+ "6514223": {
+  "number": "3069b",
+  "part": "3069b",
+  "colour": 47,
+  "exact": true,
+  "why": ""
+ },
+ "6524435": {
+  "number": "18937c01",
+  "part": "65094",
+  "colour": 72,
+  "exact": false,
+  "why": "Matched on the mold number only"
+ },
+ "6536141": {
+  "number": "86996",
+  "part": "86996",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6572735": {
+  "number": "7126",
+  "part": "7126",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6579952": {
+  "number": "87079pr9826",
+  "part": "87079",
+  "colour": 25,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6580413": {
+  "number": "64453",
+  "part": "64453",
+  "colour": 47,
+  "exact": true,
+  "why": ""
+ },
+ "6586073": {
+  "number": "3034",
+  "part": "3034",
+  "colour": 25,
+  "exact": true,
+  "why": ""
+ },
+ "6590507": {
+  "number": "61484",
+  "part": "61484",
+  "colour": 272,
+  "exact": true,
+  "why": ""
+ },
+ "6591495": {
+  "number": "18895pr0004",
+  "part": "18895",
+  "colour": 25,
+  "exact": false,
+  "why": "Right shape, but without its printing"
+ },
+ "6591507": {
+  "number": "973c34h27pr0001",
+  "part": "76382",
+  "colour": 1,
+  "exact": false,
+  "why": "Plain body in one color, without its printing or arm and hand colors"
+ }
+}

@@ -15,7 +15,10 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '..');
 // LEGO's own file numbers for each set's booklets. Add a line here for a new set.
-const BOOKLETS = { 76467: ['6619357', '6619358', '6619359', '6619360'] };
+const BOOKLETS = {
+  76467: ['6619357', '6619358', '6619359', '6619360'],
+  60491: ['6617253', '6617254'],
+};
 
 const set = process.argv[2] ?? '76467';
 if (!Object.hasOwn(BOOKLETS, set)) { console.error(`No booklets are listed for set ${set}. Add them at the top of get-downloads.js.`); process.exit(1); }

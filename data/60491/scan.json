@@ -1,0 +1,305 @@
+{
+ "set": "60491",
+ "booklets": [
+  {
+   "booklet": "6617253.pdf",
+   "steps": [
+    {
+     "step": 1,
+     "regions": [
+      {
+       "page": 1,
+       "rect": [
+        0,
+        0,
+        340.2,
+        259.5
+       ]
+      },
+      {
+       "page": 2,
+       "rect": [
+        0,
+        0,
+        340.2,
+        259.5
+       ]
+      }
+     ]
+    }
+   ],
+   "pieces": []
+  },
+  {
+   "booklet": "6617254.pdf",
+   "steps": [
+    {
+     "step": 2,
+     "regions": [
+      {
+       "page": 1,
+       "rect": [
+        0,
+        0,
+        552.8,
+        330.3
+       ]
+      },
+      {
+       "page": 2,
+       "rect": [
+        0,
+        0,
+        552.8,
+        330.3
+       ]
+      }
+     ]
+    }
+   ],
+   "pieces": []
+  }
+ ],
+ "inventory": [
+  {
+   "element": "301001",
+   "quantity": 1,
+   "picture": "301001.png"
+  },
+  {
+   "element": "4298609",
+   "quantity": 1,
+   "picture": "4298609.png"
+  },
+  {
+   "element": "6047220",
+   "quantity": 2,
+   "picture": "6047220.png"
+  },
+  {
+   "element": "6249091",
+   "quantity": 2,
+   "picture": "6249091.png"
+  },
+  {
+   "element": "6260609",
+   "quantity": 4,
+   "picture": "6260609.png"
+  },
+  {
+   "element": "6347287",
+   "quantity": 1,
+   "picture": "6347287.png"
+  },
+  {
+   "element": "4298619",
+   "quantity": 1,
+   "picture": "4298619.png"
+  },
+  {
+   "element": "4619323",
+   "quantity": 4,
+   "picture": "4619323.png"
+  },
+  {
+   "element": "6064174",
+   "quantity": 4,
+   "picture": "6064174.png"
+  },
+  {
+   "element": "6298539",
+   "quantity": 2,
+   "picture": "6298539.png"
+  },
+  {
+   "element": "6409770",
+   "quantity": 1,
+   "picture": "6409770.png"
+  },
+  {
+   "element": "4118782",
+   "quantity": 2,
+   "picture": "4118782.png"
+  },
+  {
+   "element": "6390385",
+   "quantity": 2,
+   "picture": "6390385.png"
+  },
+  {
+   "element": "6509833",
+   "quantity": 1,
+   "picture": "6509833.png"
+  },
+  {
+   "element": "6514220",
+   "quantity": 2,
+   "picture": "6514220.png"
+  },
+  {
+   "element": "6514223",
+   "quantity": 3,
+   "picture": "6514223.png"
+  },
+  {
+   "element": "6580413",
+   "quantity": 1,
+   "picture": "6580413.png"
+  },
+  {
+   "element": "4114319",
+   "quantity": 2,
+   "picture": "4114319.png"
+  },
+  {
+   "element": "6153335",
+   "quantity": 1,
+   "picture": "6153335.png"
+  },
+  {
+   "element": "6270320",
+   "quantity": 1,
+   "picture": "6270320.png"
+  },
+  {
+   "element": "6329698",
+   "quantity": 1,
+   "picture": "6329698.png"
+  },
+  {
+   "element": "6591507",
+   "quantity": 2,
+   "picture": "6591507.png"
+  },
+  {
+   "element": "6579952",
+   "quantity": 1,
+   "picture": "6579952.png"
+  },
+  {
+   "element": "6493285",
+   "quantity": 2,
+   "picture": "6493285.png"
+  },
+  {
+   "element": "4173332",
+   "quantity": 1,
+   "picture": "4173332.png"
+  },
+  {
+   "element": "6591495",
+   "quantity": 2,
+   "picture": "6591495.png"
+  },
+  {
+   "element": "6586073",
+   "quantity": 4,
+   "picture": "6586073.png"
+  },
+  {
+   "element": "6536141",
+   "quantity": 2,
+   "picture": "6536141.png"
+  },
+  {
+   "element": "6572735",
+   "quantity": 2,
+   "picture": "6572735.png"
+  },
+  {
+   "element": "4528488",
+   "quantity": 2,
+   "picture": "4528488.png"
+  },
+  {
+   "element": "4162916",
+   "quantity": 1,
+   "picture": "4162916.png"
+  },
+  {
+   "element": "6233955",
+   "quantity": 2,
+   "picture": "6233955.png"
+  },
+  {
+   "element": "6142695",
+   "quantity": 2,
+   "picture": "6142695.png"
+  },
+  {
+   "element": "6103985",
+   "quantity": 5,
+   "picture": "6103985.png"
+  },
+  {
+   "element": "6590507",
+   "quantity": 1,
+   "picture": "6590507.png"
+  },
+  {
+   "element": "6251378",
+   "quantity": 2,
+   "picture": "6251378.png"
+  },
+  {
+   "element": "6510187",
+   "quantity": 1,
+   "picture": "6510187.png"
+  },
+  {
+   "element": "6196221",
+   "quantity": 1,
+   "picture": "6196221.png"
+  },
+  {
+   "element": "6524435",
+   "quantity": 1,
+   "picture": "6524435.png"
+  },
+  {
+   "element": "4226995",
+   "quantity": 1,
+   "picture": "4226995.png"
+  },
+  {
+   "element": "4211395",
+   "quantity": 1,
+   "picture": "4211395.png"
+  },
+  {
+   "element": "6146299",
+   "quantity": 1,
+   "picture": "6146299.png"
+  },
+  {
+   "element": "6261355",
+   "quantity": 2,
+   "picture": "6261355.png"
+  },
+  {
+   "element": "4261908",
+   "quantity": 2,
+   "picture": "4261908.png"
+  },
+  {
+   "element": "6420630",
+   "quantity": 1,
+   "picture": "6420630.png"
+  },
+  {
+   "element": "6413492",
+   "quantity": 4,
+   "picture": "6413492.png"
+  },
+  {
+   "element": "6167576",
+   "quantity": 1,
+   "picture": "6167576.png"
+  },
+  {
+   "element": "6236213",
+   "quantity": 1,
+   "picture": "6236213.png"
+  }
+ ]
+}
