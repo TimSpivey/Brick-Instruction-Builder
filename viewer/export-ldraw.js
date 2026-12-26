@@ -13,6 +13,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { strips, modelNames } from './public/decal-shape.js';
 import { compare, normalize, readPlacements, splitSections, stepFiles } from './placements.js';
 
@@ -120,38 +121,51 @@ async function finish(name, out, model, set, booklet) {
   return { name, text: await addDecals(sections, text, set, booklet), pieces: pieces.length };
 }
 
+// One flat strip of a picture, as BrickLink Studio's own printed parts have it: PE_TEX_INFO holds the strip's picture, and
+// PE_TEX_PATH says which of the lines after it, counted from 0, names the part it goes on. That is recttex.dat from
+// Studio's library, a square that is stretched into place. Studio skips triangles written in the file itself.
+export async function decalLines(decal, picture) {
+  const image = await loadImage(picture), edges = strips(decal), number = (v) => String(Math.round(v * 1e4) / 1e4 + 0);
+  return edges.slice(1).map((b, i) => {
+    const a = edges[i], minus = (p, q) => p.map((v, k) => v - q[k]);
+    const across = minus(b.top, a.top).map((v) => v / 2), up = minus(a.top, a.bottom).map((v) => v / 2), middle = b.top.map((v, k) => (v + a.bottom[k]) / 2);
+    const into = [0, 1, 2].map((k) => up[(k + 1) % 3] * across[(k + 2) % 3] - up[(k + 2) % 3] * across[(k + 1) % 3]), size = Math.hypot(...into);
+    const left = a.u * image.width, width = (b.u - a.u) * image.width;
+    let png = picture;
+    if (edges.length > 2) {
+      const canvas = createCanvas(Math.ceil(width) * 2, image.height * 2);
+      canvas.getContext('2d').drawImage(image, left, 0, width, image.height, 0, 0, canvas.width, canvas.height);
+      png = canvas.toBuffer('image/png');
+    }
+    return { png, line: `1 16 ${[...middle, ...[0, 1, 2].flatMap((k) => [across[k], into[k] / size, up[k]])].map(number).join(' ')} recttex.dat` };
+  });
+}
+
 // Gives each piece with a print or sticker (see cut-decals.js) a part of its own in the file, holding the plain part and
-// the picture. BrickLink Studio's own printed parts work the same way: PE_TEX_INFO holds the picture for the part named
-// on the next line, whose triangles say behind their corners which spot of the picture goes there. Other LDraw programs
-// show the piece without it. This runs after the check in finish(), so the pieces are known to be right.
+// the picture. Other LDraw programs show the piece without the picture. This runs after the check in finish(), so the
+// pieces are known to be right.
 async function addDecals(sections, text, set, booklet) {
   const folder = path.join(ROOT, 'data', set), list = JSON.parse(await fsp.readFile(path.join(folder, 'decals.json'), 'utf8').catch((e) => { if (e.code === 'ENOENT') return '[]'; throw e; }));
   const added = new Map();
   for (const decal of list) {
     const picture = await fsp.readFile(path.join(folder, 'pieces', 'decals', decal.image)).catch(() => null), models = modelNames(decal, booklet);
     if (!picture) continue;
-    const words = decal.on.piece.split(' '), part = words.pop(), label = decal.image.replace(/\.png$/i, ''), name = `${part.replace(/\.dat$/i, '')}${label.replace(/[^a-z0-9]/gi, '')}.dat`, sheet = name.replace('.dat', 'face.dat');
+    const words = decal.on.piece.split(' '), part = words.pop(), label = decal.image.replace(/\.png$/i, ''), name = `${part.replace(/\.dat$/i, '')}${label.replace(/[^a-z0-9]/gi, '')}.dat`;
     for (const section of sections) {
       if (models && !models.includes(section.name)) continue;
       section.lines = section.lines.map((line) => {
         if (line.trim().split(/\s+/).join(' ') !== decal.on.piece) return line;
-        added.set(name, { decal, part, label, sheet, picture });
+        added.set(name, { decal, part, label, picture });
         return [...words, name].join(' ');
       });
     }
   }
   if (!added.size) return text;
-  const number = (v) => String(Math.round(v * 1e4) / 1e4 + 0), at = (p) => p.map(number).join(' ');
-  const out = sections.flatMap((s) => [`0 FILE ${s.name}`, ...s.lines.filter((l) => !/^\s*0 FILE /.test(l))]);
-  for (const [name, { decal, part, label, sheet, picture }] of added) {
-    const lines = strips(decal), same = '0 0 0 1 0 0 0 1 0 0 0 1', about = `${part.replace(/\.dat$/i, '')} with ${label} picture`;
-    out.push('', `0 FILE ${name}`, `0 ${about}`, `0 Name: ${name}`, '0 Author: Brick Instruction Builder', '0 !LDRAW_ORG Unofficial_Part', '0 BFC CERTIFY CCW',
-      '0 PE_TEX_PATH 0', `0 PE_TEX_INFO ${picture.toString('base64')}`, `1 16 ${same} ${sheet}`, `1 16 ${same} ${part}`,
-      '', `0 FILE ${sheet}`, `0 ${about}: where the picture goes`, `0 Name: ${sheet}`, '0 Author: Brick Instruction Builder', '0 BFC CERTIFY CCW');
-    for (let i = 1; i < lines.length; i++) {
-      const a = lines[i - 1], b = lines[i], [ua, ub] = [a.u, b.u].map(number);
-      out.push(`3 16 ${at(a.top)} ${at(a.bottom)} ${at(b.bottom)} ${ua} 1 ${ua} 0 ${ub} 0`, `3 16 ${at(a.top)} ${at(b.bottom)} ${at(b.top)} ${ua} 1 ${ub} 0 ${ub} 1`);
-    }
+  const out = sections.flatMap((s) => [`0 FILE ${s.name}`, ...s.lines]);
+  for (const [name, { decal, part, label, picture }] of added) {
+    const parts = await decalLines(decal, picture);
+    out.push('', `0 FILE ${name}`, `0 ${part.replace(/\.dat$/i, '')} with ${label} picture`, `0 Name: ${name}`, '0 Author: Brick Instruction Builder', '0 !LDRAW_ORG Unofficial_Part', '0 BFC CERTIFY CCW',
+      ...parts.flatMap(({ png }, i) => [`0 PE_TEX_PATH ${i}`, `0 PE_TEX_INFO ${png.toString('base64')}`]), ...parts.map((p) => p.line), `1 16 0 0 0 1 0 0 0 1 0 0 0 1 ${part}`);
   }
   return out.join('\r\n') + '\r\n';
 }
