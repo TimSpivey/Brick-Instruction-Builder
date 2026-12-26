@@ -380,6 +380,7 @@ function byEnds(blob, list, unit) {
 const blobs = threaded ? startOnAxle() : step > 1 ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])]) : []; // new pieces drawn apart from the model
 // About two pixels per point, however large the model gets.
 const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = whole.labels.includes(RED);
+large.cut = Boolean(rect) && rect[3] > region.rect[3] - 1; // the picture runs off the bottom of the page
 if (step > 1 && !line) throw new Error('No red line around a new piece in this picture');
 // Without a red line, the new piece may hide what is already built wherever its color shows.
 const hides = (t) => { t.hides = t.labels.map((v) => (!line && freshLabels.has(v) ? 1 : 0)); return t; };
@@ -615,7 +616,7 @@ if (joins && !lifted.length) throw new Error('Cannot find the model that joins o
 function hungChain(camera) {
   const list = hangChain(built, units[0][0], camera, large), kept = [];
   for (const o of list) {
-    console.log(`  Chain from ${o.model[0].at.slice(0, 3).join(',')} to ${o.model.at(-1).at.slice(0, 3).join(',')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}`);
+    console.log(`  Chain, studs ${o.up > 0 ? 'up' : 'down'}, from ${o.model[0].at.slice(0, 3).join(',')} to ${o.model.at(-1).at.slice(0, 3).join(',')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, lines on the rings ${o.lines.toFixed(3)}`);
     const start = o.model[0].at.slice(0, 3), unit = o.model.map((p) => ({ ...p, at: [...p.at.slice(0, 3).map((v, k) => v - start[k]), ...p.at.slice(3)] }));
     kept.push({ ...judge({ model: [...built, ...o.model], follows: o.follows }, camera), rank: o.rank, unit, placed: [{ unit: kept.length, q: 0, move: start, level: 'hanging', covers: [], holds: [] }] });
   }

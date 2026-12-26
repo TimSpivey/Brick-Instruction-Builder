@@ -123,14 +123,16 @@ export function lay(target, model, camera, colourOf, fresh) {
   const size = 2 * reach, labels = draw(model, { ...camera, x: reach, y: reach }, size, size), dots = [];
   labels.forEach((l, i) => { if (l) dots.push([i % size - reach, Math.floor(i / size) - reach, l === DARK ? DARK : colourOf[l]]); });
   const at = (x, y, every) => {
-    let same = 0, all = 0;
+    let same = 0, all = 0, cut = 0;
     for (let n = 0; n < dots.length; n += every) {
+      // A picture can run off the bottom of the page. What is cut off there says nothing.
+      if (target.cut && y + dots[n][1] >= target.h) { cut++; continue; }
       const [dx, dy, b] = dots[n], X = x + dx, Y = y + dy, a = X >= 0 && Y >= 0 && X < target.w && Y < target.h ? target.labels[Y * target.w + X] : 0;
       if (a === RED || a === UNSURE) continue;
       // The new piece's color over something else may be the new piece hiding it, so that counts half.
       all++; if (a === b) same++; else if (fresh.has(a)) same += 0.5;
     }
-    return all ? same / all : 0;
+    return cut * 2 < all ? same / Math.max(1, all) : 0;
   };
   let left = [];
   for (let y = 0; y < target.h; y += 3) for (let x = 0; x < target.w; x += 3) left.push({ x, y, score: at(x, y, 61) });

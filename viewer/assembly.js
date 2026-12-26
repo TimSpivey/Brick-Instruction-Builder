@@ -10,6 +10,7 @@ import { closeup } from './closeup.js';
 import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
 import { pluggedPairs } from './plugs.js';
+import { fits } from './fits.js';
 
 const skip = (v) => v === RED || v === UNSURE;
 // The box around a shape, leaving out thin bits such as the pale edge an arrow leaves behind.
@@ -57,6 +58,7 @@ function shapes({ w, h, labels }, wanted, least) {
   return list;
 }
 // An arrow's head holds most of its ink, so it points to the end nearest its middle of mass, even with the tip hidden.
+const cutOut = (picture, blob) => { const labels = new Uint8Array(picture.labels.length); for (const i of blob.dots) labels[i] = picture.labels[i]; return { ...picture, labels }; };
 function arrow({ dots, box }, w) {
   const down = dots.reduce((sum, i) => sum + Math.floor(i / w) + 0.5, 0) / dots.length > (box[1] + box[3]) / 2;
   // An upright arrow of which only the head is in sight is wide too, but it does not lean.
@@ -235,6 +237,8 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         }
         return;
       }
+      // Arrows at a slant, to an opening: a pane goes into a door leaf, or a leaf with all that is on it into its frame.
+      if (blobs.length === 2 && arrows.length && arrows.every((a) => a.leans) && intoOpening(blobs, arrows)) return;
       // Arrows at a slant: a piece is slid onto studs on the side. Either shape can be the one that stays.
       if (blobs.length === 2 && arrows.every((a) => a.leans && a.box[2] - a.box[0] > 0.4 * (a.box[3] - a.box[1]))) {
         const ways = blobs.map((goal, k) => {
@@ -251,6 +255,17 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         let [spot, second] = seats;
         // Studs that point away from us are hidden, and so are the ends of the arrows. Then the one place that takes a stud for each arrow is it.
         const away = seen.frame && project([seen.frame[4], seen.frame[7], seen.frame[10]].map((v) => -v), { ...camera, flat: 0 })[2] < -0.1;
+        // Some arrows lean a little differently than the studs do. Then the place where the arrow's tip ends is it.
+        if (!spot && !away && seen.frame) {
+          const [mx, my] = [(moving.box[0] + moving.box[2]) / 2, (moving.box[1] + moving.box[3]) / 2];
+          const tips = arrows.map(({ box: [l, t, r, b] }) => [[l, t], [l, b], [r, t], [r, b]].sort((a, b) => Math.hypot(b[0] - mx, b[1] - my) - Math.hypot(a[0] - mx, a[1] - my))[0]);
+          const near = joinSpotsOn(model, moved([{ ...piece, at: turned(0) }], seen.q, [0, 0, 0])).filter((o) => String(o.frame) === String(seen.frame) && o.covers.length && !o.holds.length).map((o) => {
+            const [x, y] = project(place(o.frame, o.move), page);
+            return { ...o, q: seen.q, aside: 0, miss: Math.min(...tips.map(([tx, ty]) => Math.hypot(page.x + x * page.scale - tx, page.y + y * page.scale - ty))) / page.scale };
+          }).sort((a, b) => a.miss - b.miss);
+          log(`Box ${n + 1}: the arrow does not run along the studs; its tip ends ${near[0]?.miss.toFixed(1) ?? 'far'} off a stud, next ${near[1]?.miss.toFixed(1) ?? 'none'}`);
+          if (near[0]?.miss < 8) [spot, second] = near;
+        }
         if (away && (!spot || spot.miss > 8 || (second && second.miss - spot.miss < 3))) {
           const full = joinSpotsOn(model, moved([{ ...piece, at: turned(0) }], seen.q, [0, 0, 0])).filter((o) => String(o.frame) === String(seen.frame) && o.covers.length === arrows.length && !o.holds.length);
           log(`Box ${n + 1}: the studs point away; ${full.length} place${full.length === 1 ? '' : 's'} on ${arrows.length} of them`);
@@ -299,6 +314,57 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
     }
     inPlace();
     // In place already: what the pieces so far do not explain is new.
+    function intoOpening(blobs, arrows) {
+      const pairs = built.length ? left.flatMap((host) => built.map((guest) => ({ host, guest })).concat(built.map((b) => ({ host: b, guest: host, onto: true })))) : left.flatMap((host) => left.filter((p) => p !== host).map((guest) => ({ host, guest })));
+      const ways = [], onLines = new Map();
+      // How much of its own lines is printed, once it is moved the last few pixels onto them.
+      const drawnLines = (piece, h) => {
+        const key = `${piece.element} ${h.q} ${h.x} ${h.y}`;
+        if (!onLines.has(key)) {
+          let best = -1;
+          for (let x = h.x - 6; x <= h.x + 6; x += 2) for (let y = h.y - 6; y <= h.y + 6; y += 2) best = Math.max(best, outlined([], { ...piece, at: turned(h.q) }, { ...camera, x, y }, picture));
+          onLines.set(key, best);
+        }
+        return onLines.get(key);
+      };
+      for (const { host, guest, onto } of pairs) for (const fit of fits(host.part, guest.part)) for (const [k, goal] of blobs.entries()) {
+        // The host and the guest each show how they are turned. A pane looks the same from both sides, so only its host counts.
+        const other = blobs[1 - k], hosts = onto ? null : recognise(picture, goal, [host], camera);
+        if (onto || fit.kind === 'pane') {
+          // Its color can be hard to tell from that of the host, so its size says whether it is the pane.
+          const sizes = [0, 1, 2, 3].map((q) => sprite(guest, q, camera).box), wide = other.box[2] - other.box[0], high = other.box[3] - other.box[1];
+          const like = Math.max(...sizes.map(([l, t, r, b]) => Math.min(wide / (r - l), (r - l) / wide) * Math.min(high / (b - t), (b - t) / high)));
+          if (like < 0.8) continue;
+          if (onto) ways.push({ host, guest, fit, onto, q: null, score: 0.5 + like });
+          else for (const h of hosts.filter((o, i) => o.score > 0.4 && hosts.findIndex((x) => x.q === o.q) === i)) ways.push({ host, guest, fit, q: h.q, score: h.score + like + drawnLines(host, h) });
+        } else for (const h of hosts.filter((o, i) => hosts.findIndex((x) => x.q === o.q) === i)) {
+          const g = built.length ? lay(cutOut(picture, other), built, camera, colours(), new Set()).score : recognise(picture, other, [guest], camera).find((o) => o.q === (h.q + fit.q) % 4)?.score ?? 0;
+if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit, q: h.q, score: h.score + g + drawnLines(host, h) }); continue; }
+          if (h.score < 0.2 || g < 0.4) continue;
+          // The leaf is drawn as it hangs: closed, or swung open a quarter turn towards the side of the frame with the holes.
+          const leaf = [guest.at[3], guest.at[9]], frame = turned(h.q), side = Math.sign(fit.at[2]) || 1, out = [frame[5] * side, frame[11] * side], own = combine(frame, fit.at);
+          const closed = Math.abs(own[3] - leaf[0]) + Math.abs(own[9] - leaf[1]) < 0.1, open = Math.abs(out[0] - leaf[0]) + Math.abs(out[1] - leaf[1]) < 0.1;
+          if (!closed && !open) continue;
+          // The arrows end at the holes that the pins go in.
+          const mx = (other.box[0] + other.box[2]) / 2, my = (other.box[1] + other.box[3]) / 2, tips = arrows.map(({ box: [l, t, r, b] }) => (Math.abs(l - mx) > Math.abs(r - mx) ? l : r));
+          const [x] = project(own.slice(0, 3), camera), miss = tips.reduce((sum, t) => sum + Math.abs(h.x + x * camera.scale - t), 0) / tips.length / camera.scale;
+          // What is built keeps its turn, so the frame is turned to where the leaf closes.
+          const q = [0, 1, 2, 3].find((q) => String(combine(turned(q), fit.at).slice(3).map(Math.round)) === String(guest.at.slice(3).map(Math.round)));
+          ways.push({ host, guest, fit, q, score: h.score + g + drawnLines(host, h) - miss / 40, told: `${open ? 'drawn open' : 'closed'}, arrows end ${miss.toFixed(1)} off` });
+        }
+      }
+      const best = ways.sort((a, b) => b.score - a.score)[0];
+      if (!best || best.score < 0.8) return false;
+      const { host, guest, fit, onto, q } = best;
+      if (onto) use(guest, combine(host.at, fit.at));
+      else if (built.length) {
+        const seat = combine(turned(q), fit.at);
+        use(host, [...guest.at.slice(0, 3).map((v, k) => v - seat[k]), ...turned(q).slice(3)]);
+      } else { use(host, turned(q)); use(guest, combine(turned(q), fit.at)); }
+      const next = ways.find((o) => o !== best && (o.host !== host || o.guest !== guest || o.q !== q || o.fit !== fit));
+      log(`Box ${n + 1}: ${name(guest)} goes into the opening of ${name(host)}${q === null ? '' : `, turn ${q}`}${best.told ? `, ${best.told}` : ''}, agreement ${best.score.toFixed(3)}, next best ${next?.score.toFixed(3) ?? 'none'}`);
+      return true;
+    }
     function inPlace(some = false) { for (;;) {
       // Several clear pieces can be new at once, so then the first piece with a color of its own shows where the model is.
       const anchor = clear.size && !clear.has(built[0].label) && startOf(picture, { dots: Array.from(picture.labels.keys()).filter((i) => picture.labels[i]) }, [built[0]], camera, clear).find((o) => String(turned(o.q)) === String(built[0].at));
