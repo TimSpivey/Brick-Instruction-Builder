@@ -8,6 +8,7 @@
 # "on" says what it goes on: a flat "part" and its "colour", and for the outside of a quarter cylinder like 30987.dat also
 # "curve": its radius, how far the sticker's middle is from the middle of the wall ("shift", along the curve) and where its
 # top comes ("top"). Such a sticker is cut where the wall's flat faces meet and lies on them; its own middle is the cylinder's axis.
+# For a flat sticker that is not on the top of its piece, "at" is its place and turn there, as in an LDraw line.
 #
 # It writes <name>.dat, an ordinary LDraw sticker part, <name>-real-size.blend to look at in Blender, and <name>.io for
 # BrickLink Studio, with the sticker on its piece. Studio skips triangles written in a model file, but an .io file is a zip
@@ -161,7 +162,7 @@ part += [f'{len(p)} {c} ' + ' '.join(row(*q) for q in p) for c, p in solid]
 
 on = art['on']
 model = '\ufeff' + '\r\n'.join([f'0 FILE {name}', '0 Untitled Model', f'0 Name:  {name}', '0 Author:  ', '0 CustomBrick',
-                                 *(f'1 {on["colour"]} 0 {y} 0 1 0 0 0 1 0 0 0 1 {file}' for file, y in ((on['part'], 0), (f'{name}.dat', curve['top'] if curve else 0))), '0 STEP', '0 NOFILE', ''])
+                                 *(f'1 {colour} {place} {file}' for colour, file, place in ((on['colour'], on['part'], '0 0 0 1 0 0 0 1 0 0 0 1'), (on['colour'], f'{name}.dat', on.get('at', f'0 {curve["top"] if curve else 0} 0 1 0 0 0 1 0 0 0 1')))), '0 STEP', '0 NOFILE', ''])
 
 os.makedirs(folder, exist_ok=True)
 text = '\r\n'.join(part) + '\r\n'
