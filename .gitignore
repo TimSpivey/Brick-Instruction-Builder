@@ -29,3 +29,7 @@ __pycache__/
 /earlier-attempt/jobs/*/
 /earlier-attempt/fixtures/*.pdf
 /earlier-attempt/fixtures/*.PDF
+
+# Recordings for the click sounds
+/animate/*.mp4
+/animate/*.wav

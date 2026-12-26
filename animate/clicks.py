@@ -1,10 +1,11 @@
 """Click sounds for an animation, made from its list of landings, as a wav file of the same length.
 
-One and the same click everywhere, as Tim wants it: a short tick when a brick touches, a sharper snap when it seats, and
+A mix of recorded clicks, as Tim wants it. Without recordings, one made click: a short tick when a brick touches, a sharper snap when it seats, and
 the plastic ringing for a few hundredths of a second."""
-import wave
+import json, os, random, wave
 import numpy as np
 RATE = 48000
+SOUNDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'exports', 'animation', 'sounds')   # recorded clicks, see cut-sounds.py
 
 def click():
     rnd = np.random.default_rng(76467); t = np.arange(int(RATE * .25)) / RATE
@@ -18,12 +19,24 @@ def click():
         n = int(late * RATE); room[n:n + len(s)] += s * loud
     return room / np.abs(room).max() * .45
 
-def write(landings, seconds, path):
-    """landings: dicts with time and kind. The kind 'first' has nothing to click onto yet, so it is silent."""
-    out = np.zeros(int(seconds * RATE) + RATE); sound = click()
-    heard = [l['time'] for l in landings if l['kind'] != 'first']
+def recorded(folder):
+    """The recorded clicks that <folder>\\mix.json names, each with the moment of its snap."""
+    out = []
+    for name in json.load(open(os.path.join(folder, 'mix.json'), encoding='utf8')):
+        with wave.open(os.path.join(folder, name + '.wav')) as w: x = np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, w.getnchannels()) / 32768
+        out.append((name, x, int(np.abs(x).max(axis=1).argmax())))
+    return out
+
+def write(landings, seconds, path, folder=SOUNDS):
+    """landings: dicts with time and kind. The kind 'first' has nothing to click onto yet, so it is silent. Recorded clicks
+    are mixed, never one of the last three again; without them it is the made click everywhere."""
+    out = np.zeros((int(seconds * RATE) + RATE, 2)); rnd = random.Random(76467); last = []; used = []
+    sounds = recorded(folder) if os.path.exists(os.path.join(folder, 'mix.json')) else [('made', np.repeat(click()[:, None], 2, axis=1), int(.014 * RATE))]
+    heard = sorted(l['time'] for l in landings if l['kind'] != 'first')
     for time in heard:   # softer only where clicks run into each other
-        n = int(time * RATE); out[n:n + len(sound)] += sound / sum(abs(o - time) < .06 for o in heard) ** .7
-    out = np.repeat(np.tanh(out[:int(seconds * RATE)])[:, None], 2, axis=1)
+        name, x, snap = rnd.choice([s for s in sounds if s[0] not in last] or sounds); last = (last + [name])[-min(3, len(sounds) - 1):] if len(sounds) > 1 else []; used.append(name)
+        n = int(time * RATE) - snap; x = x[max(0, -n):]; n = max(0, n); out[n:n + len(x)] += .6 * x / sum(abs(o - time) < .06 for o in heard) ** .7
+    out = np.tanh(out[:int(seconds * RATE)])
     with wave.open(path, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(RATE); w.writeframes((out * 32767).astype('<i2').tobytes())
+    return used
