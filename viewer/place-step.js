@@ -7,7 +7,8 @@
 // Step 1 has no red line, so there the shape of the new color tells where the second piece goes.
 // A step with a box of small pictures is built there first (assembly.js), then attached as if it were one piece.
 // --trial places a step as if its booklet had no outline around new pieces, compares that with the step's saved model, and writes nothing.
-// Usage: node place-step.js <set> <booklet> <step> [--trial] [--dry] [--replace] [--accept] [--check [--all]] [--thorough] [--pictures <folder>]
+// Usage: node place-step.js <set> <booklet> <step> [--trial] [--dry] [--compare] [--replace] [--accept] [--check [--all]] [--thorough] [--pictures <folder>]
+// --compare, with --dry, compares the answer with the step's saved model.
 // --accept writes a doubtful answer, --check only looks again at a step that has been written.
 // Limits for now: studs up, joined by studs, and at most one box per step.
 import fs from 'node:fs';
@@ -18,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { shape, place, combine, inverse, turned, draw, layer, partLines, fit, project, middle, work, DARK } from './ldraw-shape.js';
-import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed, turnSigns, redFaces, paintedArrows, fillWhite, fillStickers, redArrows } from './page-labels.js';
+import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed, turnSigns, redFaces, paintedArrows, fillWhite, fillStickers, redArrows, arrowHeads } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, framesOf, useHalves } from './joints.js';
 import { buildAssembly } from './assembly.js';
@@ -632,6 +633,7 @@ if (plain) for (const b of [...boxes, ...coverings]) { const [l, t, r, d] = b.ma
 whole.redPiece = redLabel;
 if (redLabel && step > 1) redPieces(whole, redLabel, 4, 12 * SCALE * SCALE);
 for (const i of painted) if (whole.labels[i] === redLabel) whole.labels[i] = RED; // these are arrows for certain
+if (plain && redLabel) arrowHeads(whole, redLabel, SCALE);
 // Where an arrow crosses a red line, their mixed colors leave gaps in the line.
 if (painted.length) {
   const { w, labels } = whole, red = (i) => labels[i] === RED, gaps = new Set();
@@ -1525,9 +1527,9 @@ if (best.freely) {
   console.log(`After turning freely: red line ${best.follows.toFixed(3)}, agreement ${best.score.toFixed(3)}`);
 }
 // What slid along an axle was recognised by itself, and stood in line with that axle.
-const doubt = matches ? best.fresh < (best.alone ? 0.5 : 0.7) ? 'does not match the page well enough' : best.close ? 'has a rival that fits about as well' : null : tilts.length && best.score < 0.4 ? 'does not match the page well enough' : pulledPeg ? (pulledPeg.sure ? null : 'does not match the page well enough') : threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < (begins && built[0].label === DARK && lifted.every((l) => l.seen.score > 0.6) || lifted.every((l) => l.seen.score > 0.7) ? 0.4 : 0.5) ? // black pieces are printed with white lines, which count as wrong
+const doubt = matches ? best.fresh < (best.alone ? 0.5 : 0.7) ? 'does not match the page well enough' : best.close ? 'has a rival that fits about as well' : best.miss > 7.5 ? 'puts the lifted piece where its arrows do not end' : null : tilts.length && best.score < 0.4 ? 'does not match the page well enough' : pulledPeg ? (pulledPeg.sure ? null : 'does not match the page well enough') : threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < (begins && built[0].label === DARK && lifted.every((l) => l.seen.score > 0.6) || lifted.every((l) => l.seen.score > 0.7) ? 0.4 : 0.5) ? // black pieces are printed with white lines, which count as wrong
    'does not match the page well enough' : null) : line && (best.score < GOOD - (view.camera.over ? 0.08 : 0) && !farAhead ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
-if (matches && flags.includes('--trial')) {
+if (matches && (flags.includes('--trial') || flags.includes('--compare'))) {
   const mine = best.model.slice(built.length), kept = built.length;
   load(stepFile(step)); // built is now the saved model of this step
   const key = (p) => solid(p), saved = built.slice(kept).map(key), off = mine.filter((p) => { const k = saved.indexOf(key(p)); if (k >= 0) saved.splice(k, 1); return k < 0; });

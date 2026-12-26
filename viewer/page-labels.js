@@ -98,6 +98,30 @@ export function redPieces({ w, h, labels }, piece, wide, least) {
   const side = (dots) => { const [l, r, t] = span(dots); return big.some((o) => Math.abs(o[0] - l) < 8 && Math.abs(o[1] - r) < 8 && t > o[2] && t < o[3] + 8); };
   for (const dots of rest) if (side(dots) || dots.filter(near).length > 0.4 * dots.length) for (const i of dots) labels[i] = piece;
 }
+// The head of an arrow is as wide as a narrow piece. Where the model has red pieces it was taken for one, and only the thin shaft was left as an arrow.
+// So what lies at the end of a shaft and is no larger than a head goes back to the arrow. `pt`: pixels in a point of the page.
+export function arrowHeads({ w, h, labels }, piece, pt) {
+  const seen = new Uint8Array(w * h), flood = (start, ok, most) => { const dots = start.filter((i) => ok(i)); dots.forEach((i) => { seen[i] = 1; }); for (let n = 0; n < dots.length && dots.length <= most; n++) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const j = dots[n] + y * w + x; if (ok(j)) { seen[j] = 1; dots.push(j); } } return dots; };
+  const heads = [];
+  for (let s = 0; s < w * h; s++) {
+    if (labels[s] !== RED || seen[s]) continue;
+    const dots = flood([s], (j) => labels[j] === RED && !seen[j], Infinity), xy = dots.map((i) => [i % w, Math.floor(i / w)]), m = [0, 1].map((k) => xy.reduce((a, p) => a + p[k], 0) / xy.length);
+    let xx = 0, yy = 0, both = 0; for (const [x, y] of xy) { xx += (x - m[0]) ** 2; yy += (y - m[1]) ** 2; both += (x - m[0]) * (y - m[1]); }
+    const a = Math.atan2(2 * both, xx - yy) / 2, d = [Math.cos(a), Math.sin(a)], along = ([x, y]) => (x - m[0]) * d[0] + (y - m[1]) * d[1], aside = ([x, y]) => Math.abs((y - m[1]) * d[0] - (x - m[0]) * d[1]), t = xy.map(along), low = Math.min(...t), high = Math.max(...t);
+    if (high - low < 4 * pt || Math.max(...xy.map(aside)) > 1.5 * pt) continue; // not a shaft
+    for (const end of [low, high]) {
+      const at = [m[0] + d[0] * end, m[1] + d[1] * end].map(Math.round), start = [];
+      for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (labels[(at[1] + y) * w + at[0] + x] === piece) start.push((at[1] + y) * w + at[0] + x);
+      const head = flood(start, (j) => labels[j] === piece && !seen[j], 120 * pt * pt), shape = head.map((i) => [i % w, Math.floor(i / w)]);
+      for (const i of head) seen[i] = 0;
+      if (!head.length || head.length > 120 * pt * pt) continue;
+      const reach = shape.map(along), half = Math.max(...shape.map(aside)), length = Math.max(...reach) - Math.min(...reach);
+      if (half > 1.5 * pt && half < 5 * pt && length > 4 * pt && length < 18 * pt) heads.push(head);
+    }
+  }
+  for (const i of heads.flat()) labels[i] = RED;
+  return heads.length;
+}
 // Clear pieces show the page or odd shades through them. What lines enclose, and is no color of the step's pieces, is clear.
 // `white` is the label of a white piece in the same box, and `data` the printed colors: white is as pale as the page, a tinted clear piece is not.
 export function fillClear({ w, h, labels }, clear, known, white = 0, data = null) {

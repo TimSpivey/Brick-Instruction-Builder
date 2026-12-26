@@ -170,7 +170,12 @@ const clear = (model, unit) => unit.every((a) => pin(a.part) || model.every((b) 
 
 // All ways to add the units, best first. `whole` is the large picture for the last look, and toWhole and toSmall go between the two.
 export function placeOnPage({ page, whole, camera, toWhole, built, units, shown: closeups = [], some = false, rests }) {
-  const e = evidence(page, 1), { w, h } = e, level = { ...camera, flat: 0 }, aim = camera.aim ? project(camera.aim, level)[2] : 0, pointed = arrows(e, camera.scale);
+  const e = evidence(page, 1), { w, h } = e, level = { ...camera, flat: 0 }, aim = camera.aim ? project(camera.aim, level)[2] : 0, pointed = pointers();
+  // The arrows are read from the large picture, as their thin shafts get lost in the small one.
+  function pointers() {
+    const big = toWhole(camera), f = big.scale / camera.scale;
+    return arrows(whole, big.scale).map((a) => ({ ...a, tip: [camera.x + (a.tip[0] - big.x) / f, camera.y + (a.tip[1] - big.y) / f], long: a.long / f }));
+  }
   const kindOf = (u) => u.map((p) => [p.part, p.label, ...p.at].join()).join(';'), sprites = new Map();
   function sprite(unit, q, move, frame) {
     const tilt = frame && [0, 0, 0, ...frame.slice(3)], heart = place(landing(q, move, tilt), unit[0].at.slice(0, 3)), size1 = Math.round(50 / (1 - (camera.flat ?? 0) * (project(heart, level)[2] - aim))) / 50;
@@ -198,17 +203,29 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
   };
   const worthOf = (labels) => Float32Array.from(labels, (v, i) => good(e, v, i));
   const first = sketch(built, camera, w, h, 1);
+  // How far the arrows end from where a lifted piece goes, in LDraw units. Every arrow that starts at the piece counts.
+  // The model may hide the end of an arrow, but the longer the hidden part would be, the less likely that is.
+  function missOf(p, depth) {
+    const by = p.lift, long = Math.hypot(...by), [sx, sy] = project(by.map((v) => v / long), level), flat = Math.hypot(sx, sy), dots = p.pieces.flatMap((m) => { const b = body(m.part, turned(0)); return [...b.cells.map((c) => c.slice(0, 3)), ...b.studs].map((c) => place(m.at, c)); });
+    const onPage = (v) => { const [x, y, z] = project(v, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale, z]; }, ends = dots.map(onPage), starts = dots.map((v) => onPage(v.map((c, k) => c + by[k])));
+    const across = (a, [x, y]) => Math.abs((x - a.tip[0]) * a.way[1] - (y - a.tip[1]) * a.way[0]) / camera.scale;
+    const mine = pointed.filter((a) => (-a.way[0] * sx - a.way[1] * sy) / flat > 0.97 && starts.some((s) => across(a, s) < 6 && Math.hypot(s[0] - a.tip[0] + a.way[0] * a.long, s[1] - a.tip[1] + a.way[1] * a.long) < 25 * camera.scale));
+    if (!mine.length) return null;
+    return mine.map((a) => Math.min(...ends.map((s) => { const t = ((s[0] - a.tip[0]) * a.way[0] + (s[1] - a.tip[1]) * a.way[1]) / camera.scale, i = Math.round(s[1]) * w + Math.round(s[0]), hidden = t > 0 && t < 80 && s[0] >= 0 && s[1] >= 0 && s[0] < w && s[1] < h && depth[i] > s[2] + 2; return hidden ? across(a, s) + t / 10 : Math.hypot(t, across(a, s)); }))).reduce((x, v) => x + v, 0) / mine.length;
+  }
   let states = [{ labels: first.labels, depth: first.depth, worth: worthOf(first.labels), gain: 0, placed: [], model: built, left: units.map((_, i) => i) }], tried = 0;
   const ended = []; // with `some`, not every unit has to be there
   // A piece can be drawn lifted off, with arrows that end where it goes.
-  function raised(unit, q, o) {
+  function raised(unit, q, o, state) {
     if (!pointed.length) return [];
     const up = rests ? [0, -1, 0] : o.way ? o.way.map((v) => -v) : o.frame ? [-o.frame[4], -o.frame[7], -o.frame[10]] : [0, -1, 0], side = o.level === 'underneath' ? -1 : 1, off = up.map((v) => v * side), [sx, sy] = project(off, level), long = Math.hypot(sx, sy);
     if (long < 0.3) return [];
-    const spots = o.way || rests ? [rests ? moved(unit, q, o.move, o.frame)[0].at.slice(0, 3) : o.mouth].map((p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; }) : moved(unit, q, o.move, o.frame).flatMap((p) => { const b = body(p.part, turned(0)); return (side > 0 ? b.cells.map((c) => c.slice(0, 3)) : b.studs).map((c) => project(place(p.at, c), camera)); }).map(([x, y]) => [camera.x + x * camera.scale, camera.y + y * camera.scale]);
-    const mine = pointed.filter((a) => (-a.way[0] * sx - a.way[1] * sy) / long > 0.97 && spots.some(([x, y]) => rests ? Math.abs(x - a.tip[0]) < 30 * camera.scale : o.way ? Math.abs((x - a.tip[0]) * a.way[1] - (y - a.tip[1]) * a.way[0]) < 4 * camera.scale && Math.hypot(x - a.tip[0], y - a.tip[1]) < 40 * camera.scale : Math.hypot(x - a.tip[0], y - a.tip[1]) < 9 * camera.scale));
+    const spots = o.way || rests ? [rests ? moved(unit, q, o.move, o.frame)[0].at.slice(0, 3) : o.mouth].map((p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; }) : moved(unit, q, o.move, o.frame).flatMap((p) => { const b = body(p.part, turned(0)); return (side > 0 ? b.cells.map((c) => c.slice(0, 3)) : b.studs).map((c) => project(place(p.at, c), camera)); }).map(([x, y, z]) => [camera.x + x * camera.scale, camera.y + y * camera.scale, z]);
+    // An arrow to the far side of the model stops where the model hides the rest of it.
+    const past = (a) => { if (o.way || rests) return 0; let far = Infinity; for (const [x, y, z] of spots) { const t = (x - a.tip[0]) * a.way[0] + (y - a.tip[1]) * a.way[1], i = Math.round(y) * w + Math.round(x); if (t > 0 && t < 80 * camera.scale && Math.abs((x - a.tip[0]) * a.way[1] - (y - a.tip[1]) * a.way[0]) < 3.5 * camera.scale && x >= 0 && y >= 0 && x < w && y < h && state.depth[i] > z + 2) far = Math.min(far, t); } return far; };
+    const mine = pointed.filter((a) => (-a.way[0] * sx - a.way[1] * sy) / long > 0.97 && spots.some(([x, y]) => rests ? Math.abs(x - a.tip[0]) < 30 * camera.scale : o.way ? Math.abs((x - a.tip[0]) * a.way[1] - (y - a.tip[1]) * a.way[0]) < 4 * camera.scale && Math.hypot(x - a.tip[0], y - a.tip[1]) < 40 * camera.scale : Math.hypot(x - a.tip[0], y - a.tip[1]) < 9 * camera.scale) || (-a.way[0] * sx - a.way[1] * sy) / long > 0.97 && past(a) < Infinity);
     if (!mine.length) return [];
-    const least = Math.min(...mine.map((a) => a.long)) / camera.scale / long;
+    const least = Math.min(...mine.map((a) => a.long + (o.way || rests || spots.some(([x, y]) => Math.hypot(x - a.tip[0], y - a.tip[1]) < 9 * camera.scale) ? 0 : past(a)))) / camera.scale / long;
     return Array.from({ length: rests ? 60 : 24 }, (_, k) => least + (k - 3) * 2).filter((d) => d > 8).map((d) => ({ by: off.map((v) => v * d), arrows: mine.length }));
   }
   for (let round = 0; round < units.length; round++) {
@@ -223,7 +240,7 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
           const shift = o.frame ? place(o.frame, o.move) : o.move, s = sprite(unit, q, o.frame ? place(inverse([0, 0, 0, ...o.frame.slice(3)]), shift) : shift, o.frame), spot = at(s, shift);
           tried++;
           next.push({ from: state, u, q, o, s, spot, gain: state.gain + gainOf(s, spot, state, 7) });
-          for (const r of [...raised(unit, q, o), ...(o.host === undefined ? [] : raised(unit, q, { ...o, way: [0, 1, 0] }))]) { const high = at(s, shift.map((v, k) => v + r.by[k])); next.push({ from: state, u, q, o, s, spot: high, lift: r.by, gain: state.gain + gainOf(s, high, state, 7) }); }
+          for (const r of [...raised(unit, q, o, state), ...(o.host === undefined ? [] : raised(unit, q, { ...o, way: [0, 1, 0] }, state))]) { const high = at(s, shift.map((v, k) => v + r.by[k])); next.push({ from: state, u, q, o, s, spot: high, lift: r.by, gain: state.gain + gainOf(s, high, state, 7) }); }
         }
       }
     }
@@ -253,15 +270,18 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
   const told = (s) => closeups.every((way) => s.placed.some((p) => p.pieces.some((m) => facing(m) === way))) ? 1 : 0;
   states = [...ended, ...states];
   if (!states.length) return { list: [], tried };
-  const list = states.map((s) => {
+  let list = states.map((s) => {
     const model = shown(s), centre = middle(model), key = centre.map(Math.round).join();
     if (!views.has(key)) {
       const from = toWhole({ ...camera, aim: centre }), fit = settle(whole, from, model);
       views.set(key, fit.share > 0.5 && Math.abs(fit.camera.around - from.around) < 2 && Math.abs(fit.camera.up - from.up) < 2 ? fit.camera : from);
     }
     const c = views.get(key), drawn = sketch(model, c, whole.w, whole.h, 2).labels;
-    return { ...s, view: c, drawn, rank: total(big, drawn), told: told(s) };
+    return { ...s, view: c, drawn, rank: total(big, drawn), told: told(s), miss: Math.max(...s.placed.map((p) => (p.lift && !p.way && !rests ? missOf(p, first.depth) ?? -1 : -1))) };
   }).sort((a, b) => b.rank - a.rank);
+  // A piece far away and one close by can look the same on the page. Among answers that explain it about as well, the arrows have to end where the lifted piece goes.
+  const least = Math.min(...list.filter((o) => o.miss >= 0 && o.rank > list[0].rank - 0.03 * Math.abs(list[0].rank)).map((o) => o.miss));
+  if (list.some((o) => o.miss > least + 1.5)) { list = list.filter((o) => !(o.miss > least + 1.5)); console.log(`  Arrows end ${least.toFixed(1)} units from where the lifted piece goes; answers where they end farther off are left out`); }
   if (closeups.length) { const near = list.filter((o) => o.told && o.rank > list[0].rank - 1000)[0]; if (near && !list[0].told) list.unshift(...list.splice(list.indexOf(near), 1));
     // The box may show it from another side, because its turn cannot be seen on the model. Then the answer that is the same on both sides of the model is taken.
     if (!list[0].told) {

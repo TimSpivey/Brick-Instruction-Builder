@@ -206,6 +206,7 @@ function unknownPiece(set, scan, booklet, step) {
 function plainly({ output, errors, code }, step, index) {
   const refused = [...output.matchAll(/^NOT WRITTEN: (.*)$/gm)].map((m) => m[1]);
   if (refused.length) return refused.map((r) => (r.includes('does not match') ? 'I found a place for the new pieces, but it does not look enough like the picture.'
+    : r.includes('arrows do not end') ? 'A piece is drawn lifted off the model, and I cannot find the place its arrows point to.'
     : r.includes('rival') ? 'Two places for the new pieces fit the picture about equally well, and I cannot tell which is right.'
       : /this picture does not show/.test(r) ? `Step ${step - 1} looks wrong: this picture does not show ${r.match(/show (\S+)/)[1]} where that step has it. Look at step ${step - 1} first.` : r)).join(' ');
   const [, type, text] = errors.match(/^(?:Uncaught )?(\w*Error)(?: \[\w+\])?: (.*)$/m) ?? [];
