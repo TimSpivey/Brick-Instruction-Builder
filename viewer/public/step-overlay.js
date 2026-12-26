@@ -24,7 +24,7 @@ export function createOverlay(svg, { onStep, onPiece, onChange }) {
         if (region.page !== view.page) continue;
         const node = make('rect', { class: 'step' }, svg);
         place(node, region.rect);
-        make('title', {}, node).textContent = `Open step ${step.step}`;
+        make('title', {}, node).textContent = Number.isInteger(step.step) ? `Open step ${step.step}` : `Open ${step.step}`;
         node.addEventListener('click', () => onStep(step.step));
       }
     };

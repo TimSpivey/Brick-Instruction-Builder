@@ -5,6 +5,34 @@
    "booklet": "6557570.pdf",
    "steps": [
     {
+     "step": "Minifigure 1",
+     "regions": [
+      {
+       "page": 7,
+       "rect": [
+        0,
+        0,
+        216.8,
+        265.1
+       ]
+      }
+     ]
+    },
+    {
+     "step": "Minifigure 2",
+     "regions": [
+      {
+       "page": 7,
+       "rect": [
+        216.8,
+        0,
+        382.7,
+        265.1
+       ]
+      }
+     ]
+    },
+    {
      "step": 1,
      "regions": [
       {

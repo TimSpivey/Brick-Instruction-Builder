@@ -30,6 +30,7 @@ const checks = createChecks({
 }, modelView);
 // "Booklet 2": where a booklet comes in its set.
 const bookletName = (path, paths = files.booklets.map((b) => b.path)) => `Booklet ${paths.filter((p) => p.split('/')[0] === path.split('/')[0]).indexOf(path) + 1}`;
+const stepName = (step) => (Number.isInteger(step) ? `Step ${step}` : step);
 const activeStep = () => steps.find((s) => s.step === state.step) ?? null;
 
 function saveState() {
@@ -105,13 +106,13 @@ async function showPage(page) {
 // ---- Step ----
 function showStepTools() {
   const step = activeStep();
-  $('step').value = step?.step ?? '';
+  $('step').value = Number.isInteger(step?.step) ? step.step : ''; // a minifigure's steps have names
   $('step-tools').hidden = !step;
   $('split').classList.toggle('with-step', !!step);
   if (!step) return;
   const pages = step.regions.map((r) => r.page);
   // A step over several pages gets a button for each of them.
-  $('step-pages').replaceChildren(`Step ${step.step} on page${pages.length > 1 ? 's' : ''} `, ...(pages.length < 2 ? pages : pages.map((page) => {
+  $('step-pages').replaceChildren(`${stepName(step.step)} on page${pages.length > 1 ? 's' : ''} `, ...(pages.length < 2 ? pages : pages.map((page) => {
     const button = Object.assign(document.createElement('button'), { textContent: page, onclick: () => showPage(page) });
     button.setAttribute('aria-pressed', page === state.page);
     return button;
@@ -194,7 +195,7 @@ async function showModel() {
   const again = !!file && !!shown?.startsWith(file.path + '|');
   shown = key;
   if (!again) checks.show(null);
-  $('model-title').textContent = `${bookletName(state.booklet)}, step ${state.step}`;
+  $('model-title').textContent = `${bookletName(state.booklet)}, ${stepName(state.step).replace('Step', 'step')}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
   $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = !file;
@@ -292,7 +293,7 @@ async function refreshFiles() {
   if (!paths.length) $('page-message').textContent = 'No PDF found in the booklets folder.';
   else if (first) {
     const known = paths.includes(saved.get('booklet'));
-    openBooklet(known ? saved.get('booklet') : paths[0], Number(saved.get('page')) || 1, Number(saved.get('step')) || null);
+    openBooklet(known ? saved.get('booklet') : paths[0], Number(saved.get('page')) || 1, Number(saved.get('step')) || saved.get('step'));
   } else if (!paths.includes(state.booklet)) openBooklet(paths[0]);
   const models = JSON.stringify(files.models);
   if (models !== built && !first) checks.load(); // a model changed, so its check may no longer hold
