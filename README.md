@@ -40,6 +40,7 @@ Run these inside `viewer\`:
 - `node export-ldraw.js <set> <booklet.pdf> [step] [--all]` writes the LDraw file described under Export to `exports\<set>\`.
 - `node cut-decals.js <set>` cuts the prints and stickers listed in `data\<set>\decals.json` out of the booklets and a scan of the sticker sheet in `stickers\`. The viewer and the exports then show them on their pieces. The pictures are LEGO's artwork, so they stay out of this repository.
 - `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
+- `node overlaps.js <set> <booklet.pdf> [step] [--joins]` lists pieces whose plastic goes into each other, and how deep. With `--joins` it only looks between booklets.
 
 ## Checking a step
 
