@@ -1,0 +1,57 @@
+0 Step 18 of 6617258.pdf
+0 Name: step-018.ldr
+0 // Placed by place-step.js: agreement 0.924, next best 0.905
+0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera
+0 !PRINTED 19 -34.76 35.40 0.80178 283.15 223.87 0.000273
+0 // !APART steps whose models are not shown here, and are joined later
+0 !APART 8
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 4282.dat
+0 STEP
+1 484 120 -8 0 1 0 0 0 1 0 0 0 1 3020.dat
+0 STEP
+1 484 -120 -8 0 1 0 0 0 1 0 0 0 1 3020.dat
+0 STEP
+1 0 -40 -16 0 1 0 0 0 1 0 0 0 1 60212.dat
+0 STEP
+1 0 40 -16 0 1 0 0 0 1 0 0 0 1 60212.dat
+0 STEP
+1 378 40 -16 0 0 0 1 0 1 0 -1 0 0 87079.dat
+0 STEP
+1 378 -40 -16 0 0 0 1 0 1 0 -1 0 0 87079.dat
+0 STEP
+1 19 90 -16 0 0 0 1 0 1 0 -1 0 0 3710.dat
+0 STEP
+1 71 -120 -16 0 0 0 1 0 1 0 -1 0 0 40687.dat
+0 STEP
+1 71 120 -16 0 0 0 1 0 1 0 -1 0 0 40687.dat
+0 STEP
+1 19 -150 -16 0 0 0 1 0 1 0 -1 0 0 3710.dat
+0 STEP
+1 19 -90 -16 0 0 0 1 0 1 0 -1 0 0 3710.dat
+0 STEP
+1 19 150 -16 0 0 0 1 0 1 0 -1 0 0 3710.dat
+0 STEP
+1 27 120 -24 -10 1 0 0 0 1 0 0 0 1 41740.dat
+0 STEP
+1 27 120 -24 10 1 0 0 0 1 0 0 0 1 41740.dat
+0 STEP
+1 0 120 -40 -40 1 0 0 0 1 0 0 0 1 3387.dat
+0 STEP
+1 0 120 -40 40 -1 0 0 0 1 0 0 0 -1 3387.dat
+0 STEP
+1 72 -40 -24 0 1 0 0 0 1 0 0 0 1 64799.dat
+0 STEP
+1 72 40 -24 0 1 0 0 0 1 0 0 0 1 64799.dat
+0 STEP
+1 0 -170 -24 0 0 0 1 0 1 0 -1 0 0 79180.dat
+0 STEP
+1 191 -100 -24 0 1 0 0 0 1 0 0 0 1 3068b.dat
+0 STEP
+1 0 -120 -40 40 -1 0 0 0 1 0 0 0 -1 3387.dat
+0 STEP
+1 0 -120 -40 -40 1 0 0 0 1 0 0 0 1 3387.dat
+0 STEP
+1 15 -190 -24 30 0 0 1 0 1 0 -1 0 0 2357.dat
+0 STEP
+1 15 -190 -24 -30 1 0 0 0 1 0 0 0 1 2357.dat
+0 STEP

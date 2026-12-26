@@ -1,0 +1,17 @@
+0 Step 10 of 6617258.pdf
+0 Name: step-010.ldr
+0 // Placed by place-step.js: agreement 0.907, next best 0.892
+0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera
+0 !PRINTED 12 -34.80 35.63 0.80251 267.13 227.07 0.000120
+0 // !APART steps whose models are not shown here, and are joined later
+0 !APART 8
+1 72 0 0 0 1 0 0 0 1 0 0 0 1 4282.dat
+0 STEP
+1 484 120 -8 0 1 0 0 0 1 0 0 0 1 3020.dat
+0 STEP
+1 484 -120 -8 0 1 0 0 0 1 0 0 0 1 3020.dat
+0 STEP
+1 0 -40 -16 0 1 0 0 0 1 0 0 0 1 60212.dat
+0 STEP
+1 0 40 -16 0 1 0 0 0 1 0 0 0 1 60212.dat
+0 STEP

@@ -1,0 +1,12 @@
+0 Step 84 of 6617258.pdf
+0 Name: step-084.ldr
+0 // Placed by hand for the blind test
+0 !PRINTED 89 -145 35 0.80629 156.67 230.82 0.000264
+1 14 0 0 0 1 0 0 0 1 0 0 0 1 7452.dat
+0 STEP
+1 71 30 -16 10 0 0 -1 0 1 0 1 0 0 73109.dat
+0 STEP
+1 71 -30 -16 10 0 0 1 0 1 0 -1 0 0 73109.dat
+0 STEP
+1 0 0 -24 10 1 0 0 0 1 0 0 0 1 71752.dat
+0 STEP
