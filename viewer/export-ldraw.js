@@ -124,7 +124,7 @@ async function finish(name, out, model, set, booklet, format) {
   if (!format) return { name, text: await addDecals(sections, text, set, booklet), pieces: pieces.length };
   const done = await addDrawn(sections, text, set, booklet, format === 'io');
   if (format === 'io') return { name: name.replace(/\.ldr$/, '.io'), zip: forStudio(await addDecals(sections, done.text, set, booklet, done.waiting), done.drawn, pieces.length), pieces: pieces.length, files: done.drawn.length };
-  const { data, files, missing } = await zipWithParts(name, done.text, done.drawn, await aboutZip(set, done.text, done.waiting.map((d) => d.image.replace(/\.png$/i, ''))));
+  const { data, files, missing } = await zipWithParts(name, done.text, done.drawn, await aboutZip(set, done.text, done.waiting.map((d) => d.image.replace(/\.png$/i, '')), done.enhanced));
   if (missing.length) throw cannot(`The LDraw library does not have ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ' and more' : ''}`);
   return { name: name.replace(/\.ldr$/, '-with-parts.zip'), zip: data, pieces: pieces.length, files };
 }
@@ -149,27 +149,41 @@ export async function decalLines(decal, picture) {
   });
 }
 
-// For the zip and for Studio: stickers drawn as LDraw parts of their own, each on a line after its piece. "drawn" in decals.json lists them:
+// For the zip and for Studio: stickers drawn as LDraw parts of their own. For Studio each is on a
+// line after its piece. In the zip the piece becomes a part with a name of its own that holds the plain piece and its stickers,
+// so that any program shows them together and anyone can tell it from the plain one. "drawn" in decals.json lists them:
 // { file, at }, with "at" the twelve numbers of an LDraw line, seen from the piece. "waiting" are the prints and
 // stickers without one. In the zip those are left out, because a picture takes a part from Studio's own library.
-async function addDrawn(sections, text, set, booklet, ownColour) {
-  const { list, folder } = await readDecals(set), files = new Map(), waiting = new Set();
+async function addDrawn(sections, text, set, booklet, asLines) {
+  const { list, folder } = await readDecals(set), files = new Map(), waiting = new Set(), enhanced = new Map();
   for (const decal of list) {
     const models = modelNames(decal, booklet), stickers = [];
-    for (const { file, at } of decal.drawn ?? []) stickers.push({ file, at: at.trim().split(/\s+/).map(Number), data: await fsp.readFile(path.join(folder, 'stickers', file)).catch(() => null) });
+    for (const { file, at } of decal.drawn ?? []) stickers.push({ file, at, data: await fsp.readFile(path.join(folder, 'stickers', file)).catch(() => null) });
     const ready = stickers.length && stickers.every((s) => s.data);
     for (const section of sections) {
       if (models && !models.includes(section.name)) continue;
       section.lines = section.lines.flatMap((line) => {
         if (line.trim().split(/\s+/).join(' ') !== decal.on.piece) return [line];
         if (!ready) { waiting.add(decal); return [line]; }
-        const piece = decal.on.piece.split(' ').slice(2, 14).map(Number);
-        return [line, ...stickers.map(({ file, at, data }) => { files.set(file, data); return `1 ${ownColour ? decal.on.piece.split(' ')[1] : 16} ${within(piece, at).join(' ')} ${file}`; })];
+        for (const { file, data } of stickers) files.set(file, data);
+        const words = decal.on.piece.split(' '), piece = words.slice(2, 14).map(Number), part = words[14];
+        if (asLines) return [line, ...stickers.map(({ file, at }) => `1 ${words[1]} ${within(piece, at).join(' ')} ${file}`)];
+        // LDraw numbers these <part>dNN. Those numbers are given out by the LDraw library, and many are taken, so the set's number is in it.
+        const name = `${part.replace(/\.dat$/i, '')}-${set}d${decal.image.match(/\d[\d-]*/)?.[0] ?? decal.image.replace(/\.png$/i, '')}.dat`.toLowerCase();
+        enhanced.set(name, { part, stickers });
+        return [`${words.slice(0, 14).join(' ')} ${name}`];
       });
     }
   }
+  for (const [name, { part, stickers }] of enhanced) {
+    const title = (text) => text.match(/^\s*0\s+(.*)/)[1].trim(), plain = title(await fsp.readFile(path.join(ROOT, 'ldraw', 'parts', part), 'utf8'));
+    const shows = stickers.map((s) => title(s.data.toString('utf8')).replace(/^Sticker\s+[\d.]+ x\s+[\d.]+\s+(?:Formed\s+)?with\s+/, ''));
+    enhanced.get(name).title = `${plain} with ${shows.join(' and ')} Sticker${stickers.length > 1 ? 's' : ''}`;
+    files.set(name, Buffer.from([`0 ${enhanced.get(name).title}`, `0 Name: ${name}`, '0 Author: Brick Instruction Builder', '0 !LDRAW_ORG Unofficial_Shortcut', '', '0 BFC CERTIFY CCW', '',
+      '0 !CATEGORY Sticker Shortcut', `0 !KEYWORDS Set ${set}`, '', `1 16 0 0 0 1 0 0 0 1 0 0 0 1 ${part}`, ...stickers.map(({ file, at }) => `1 16 ${at} ${file}`), ''].join('\r\n')));
+  }
   const all = files.size ? sections.flatMap((s) => [`0 FILE ${s.name}`, ...s.lines]).join('\r\n') + '\r\n' : text;
-  return { text: all, drawn: [...files].map(([name, data]) => ({ name, data })), waiting: [...waiting] };
+  return { text: all, drawn: [...files].map(([name, data]) => ({ name, data })), waiting: [...waiting], enhanced };
 }
 // A file as BrickLink Studio saves it: a zip with the model, and the drawn stickers as parts of its own. In a plain LDraw
 // file Studio skips the triangles they are made of.
@@ -179,7 +193,8 @@ function forStudio(text, drawn, pieces) {
     ['errorPartList.err', '[]'], ['.info', JSON.stringify({ version: '2.25.11_3', total_parts: pieces + drawn.length, parts_db_version: 200 })]].map(([name, data]) => [name, Buffer.from(data)])));
 }
 // Where something lies that is placed "at" within a piece. Both are x y z and the nine numbers of the turn, row by row.
-function within(piece, at) {
+function within(piece, place) {
+  const at = place.trim().split(/\s+/).map(Number);
   const row = (r, v) => [0, 1, 2].reduce((sum, k) => sum + piece[3 + r * 3 + k] * v[k], 0), column = (c) => [at[3 + c], at[6 + c], at[9 + c]];
   const turned = [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => row(r, column(c))));
   return [...[0, 1, 2].map((r) => piece[r] + row(r, at)), ...turned].map((v) => Math.round(v * 1e6) / 1e6 + 0);
@@ -191,14 +206,16 @@ async function readDecals(set) {
 const readJson = (file, none) => fsp.readFile(file, 'utf8').then(JSON.parse, (e) => { if (e.code === 'ENOENT') return none; throw e; });
 
 // The note in the zip: what is not quite the real piece, and what is missing.
-async function aboutZip(set, text, left) {
+async function aboutZip(set, text, left, enhanced) {
   const folder = path.join(ROOT, 'data', set), found = { ...await readJson(path.join(folder, 'parts.json'), {}), ...(await readJson(path.join(folder, 'pieces.json'), {})).parts };
-  const used = new Set([...text.matchAll(/^\s*1\s+(\d+)\s+(?:\S+\s+){12}(\S+?)\.dat\s*$/gim)].map((m) => `${m[1]} ${m[2].toLowerCase()}`));
+  const used = new Set([...text.matchAll(/^\s*1\s+(\d+)\s+(?:\S+\s+){12}(\S+?)\.dat\s*$/gim)].map((m) => `${m[1]} ${(enhanced.get(`${m[2].toLowerCase()}.dat`)?.part ?? m[2]).replace(/\.dat$/i, '').toLowerCase()}`));
   const standIns = Object.entries(found).filter(([, p]) => !p.exact && p.why && used.has(`${p.colour} ${p.part}`)).map(([element, p]) => `- ${p.number} (LEGO ID ${element}): ${p.part}.dat is used. ${p.why}.`);
   if ([...used].some((u) => /\b30104k0\d$/.test(u))) standIns.push('- 92338 (chain): built from the single links 30104k01.dat and 30104k02.dat, so that it can hang.');
   return ['The .ldr file is the model. The folders beside it are laid out like an LDraw library and hold every file it uses,',
     'with their original names and contents. To use them without the zip, unpack everything into one folder.', '',
     ...(standIns.length ? ['Parts that stand in for a slightly different piece:', ...standIns] : ['No part stands in for a different piece.']), '',
+    ...(enhanced.size ? ['Enhanced parts: the plain part with its drawn stickers on it. Use the plain part instead to leave the stickers off.',
+      ...[...enhanced].map(([name, { part, title }]) => `- ${name} is ${part} enhanced: ${title}.`), ''] : []),
     ...(left.length ? [`Left out, because they are not drawn as LDraw shapes yet: ${left.join(', ')}. Their pieces are plain.`, ''] : []),
     'The parts come from the LDraw Parts Library (https://library.ldraw.org). See CAreadme.txt for their license.', ''].join('\r\n');
 }

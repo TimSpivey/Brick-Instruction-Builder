@@ -61,7 +61,7 @@ Open a step in the viewer. Both buttons save to your downloads, in the format pi
 
 The booklet sometimes starts a separate build and joins it later. **Export All Steps** saves one file for each build until they are joined, named by its steps. From then on the joined build is a submodel with its own steps. The last steps of booklets 2 to 4 hold everything built so far in one file.
 
-The zip has the model at the top, and beside it every part file it uses, unchanged, in the usual LDraw folders (`parts\`, `parts\s\`, `p\` and so on), plus the LDraw colors and the parts' license. `README.txt` in the zip lists the parts that stand in for a slightly different piece. Stickers are in it once they are drawn as LDraw parts (`drawn` in `decals.json`); until then their pieces are plain.
+The zip has the model at the top, and beside it every part file it uses, unchanged, in the usual LDraw folders (`parts\`, `parts\s\`, `p\` and so on), plus the LDraw colors and the parts' license. `README.txt` in the zip lists the parts that stand in for a slightly different piece. A piece with drawn stickers (`drawn` in `decals.json`) is a part of its own there, such as `2431-76467d12.dat`: the plain part, the set and the sticker's number. It holds the plain part and the sticker, and `README.txt` lists which plain part each one enhances. Stickers that are not drawn yet are left out.
 
 Every export is read back and compared with the step's model before it is saved.
 
