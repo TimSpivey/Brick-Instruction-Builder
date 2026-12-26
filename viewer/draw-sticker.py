@@ -5,13 +5,11 @@
 # stroke with a width, "taper" a stroke that narrows to its ends. Where shapes overlap the front one wins, so the result is
 # one flat layer in which nothing overlaps.
 #
-# It writes <name>.dat, an ordinary LDraw sticker part, <name>-real-size.blend to look at in Blender, and <name>-studio-test.ldr for
-# BrickLink Studio. Studio skips triangles written in a model file and shows only parts from its library; it turns and
-# stretches those but drops any slant, and it swaps shapes that belong to a circle, down to the lone triangles, for finer
-# curved ones. What does come through whole is slopetexnull.dat, a plain square without an outline. So there the sticker is
-# built from rectangles: strokes as they were drawn, anything else in thin strips, each colour change a little higher than
-# the one before. Drawings hold LEGO's designs, so they and the results stay out of the repository.
-import bpy, bmesh, json, math, os, sys
+# It writes <name>.dat, an ordinary LDraw sticker part, <name>-real-size.blend to look at in Blender, and <name>.io for
+# BrickLink Studio, with the sticker on its piece. Studio skips triangles written in a model file, but an .io file is a zip
+# that can carry parts of its own in CustomParts, and those it shows as they are. Drawings hold LEGO's designs, so they and
+# the results stay out of the repository.
+import bpy, bmesh, json, math, os, sys, zipfile
 from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
 
@@ -120,97 +118,19 @@ part += [f'3 {c} ' + ' '.join(row(q.x, -THICK, q.y) for q in p) for c, p in top]
 part += [f'3 16 ' + ' '.join(row(q.x, 0, q.y) for q in reversed(p)) for _, p in top]
 part += [f'4 {c} {row(a.x, 0, a.y)} {row(b.x, 0, b.y)} {row(b.x, -THICK, b.y)} {row(a.x, -THICK, a.y)}' for c, a, b in sides]
 
-def rectangle(colour, middle, along, across, up):
-    """along and across run from the middle to the edges; up is the way it faces"""
-    if up.dot(across.cross(along)) > 0:
-        across = -across
-    numbers = (*middle, *(v[k] for k in range(3) for v in (along, -up, across)))
-    return f'1 {colour} ' + ' '.join(f'{v:.6f}'.rstrip('0').rstrip('.') for v in numbers) + ' slopetexnull.dat'
-
-
-def flat(colour, middle, along, across, level):
-    m = place(middle)
-    return rectangle(colour, Vector((m.x, -level, m.y)), Vector((along.x, 0, -along.y)) * scale, Vector((across.x, 0, -across.y)) * scale, Vector((0, -1, 0)))
-
-
-def bar(colour, a, b, w, level):
-    along = (b - a) / 2
-    return flat(colour, (a + b) / 2, along, Vector((-along.y, along.x)).normalized() * (w / 2), level)
-
-
-def crossings(poly, y):
-    xs = sorted(a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y) for a, b in zip(poly, poly[1:] + poly[:1]) if (a.y > y) != (b.y > y))
-    return list(zip(xs[::2], xs[1::2]))
-
-
-# Level strips of a shape, kept inside the sticker's outline. Neighbours that come out alike become one.
-def strips(colour, poly, level, step=0.5):
-    out, open_ = [], []
-    low, high = max(0, min(p.y for p in poly)), min(height, max(p.y for p in poly))
-    count = max(1, math.ceil((high - low) / step))
-    tall = (high - low) / count
-    for i in range(count + 1):
-        y, now = low + tall * i, []
-        if i < count:
-            for x0, x1 in crossings(poly, y + tall / 2):
-                for e0, e1 in crossings(outline, y + tall / 2):
-                    if min(x1, e1) - max(x0, e0) > 0.05:
-                        now.append((max(x0, e0), min(x1, e1)))
-        kept = []
-        for run in open_:
-            same = next((n for n in now if abs(n[0] - run[0]) < 0.15 and abs(n[1] - run[1]) < 0.15), None)
-            if same:
-                now.remove(same)
-                kept.append(run)
-            else:
-                x0, x1, start = run
-                out.append(flat(colour, Vector(((x0 + x1) / 2, (start + y) / 2)), Vector(((x1 - x0) / 2, 0)), Vector((0, (y - start) / 2 + 0.05)), level))
-        open_ = kept + [(x0, x1, y) for x0, x1 in now]
-    return out
-
-
-# A stroke is one rectangle for each stretch, drawn out at the bends until the outer edges meet.
-def bars(colour, points, w, level, taper):
-    pts, out = [Vector(p) for p in points], []
-    if taper:
-        length = sum((b - a).length for a, b in zip(pts, pts[1:]))
-        done = 0
-        for a, b in zip(pts, pts[1:]):
-            n = max(2, round((b - a).length / 2))
-            for i in range(n):
-                p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
-                t = (done + (b - a).length * (i + 0.5) / n) / length
-                over = (q - p).normalized() * 0.15
-                out.append(bar(colour, p - over, q + over, w * min(1, 0.3 + 2.8 * min(t, 1 - t)), level))
-            done += (b - a).length
-        return out
-    ways = [(b - a).normalized() for a, b in zip(pts, pts[1:])]
-    reach = [0] + [w / 2 * math.tan(a.angle(b) / 2) for a, b in zip(ways, ways[1:])] + [0]
-    if any(a.angle(b) > math.radians(89) for a, b in zip(ways, ways[1:])):
-        return None
-    return [bar(colour, a - v * reach[i], b + v * reach[i + 1], w, level) for i, (a, b, v) in enumerate(zip(pts, pts[1:], ways))]
-
-
-test, on = f'{name}-studio-test.ldr', art['on']
-studio = [f'0 FILE {test}', f'0 {title}, drawn, for BrickLink Studio', f'0 Name: {test}', '0 Author: Brick Instruction Builder',
-          f'1 {on["colour"]} 0 0 0 1 0 0 0 1 0 0 0 1 {name}-on-piece.dat', '',
-          f'0 FILE {name}-on-piece.dat', *head(f'{name}-on-piece.dat', f'{title} on its piece'),
-          f'1 16 0 0 0 1 0 0 0 1 0 0 0 1 {on["part"]}']
-level = THICK
-studio += strips(art['colour'], outline, level)
-for i, s in enumerate(art['shapes']):
-    if s['colour'] != (art['shapes'][i - 1]['colour'] if i else art['colour']):
-        level += 0.04
-    made = None if 'poly' in s else bars(s['colour'], s.get('line') or s['taper'], s['w'], level, 'taper' in s)
-    studio += made or strips(s['colour'], layers[i + 1][1], level)
-for c, a, b in sides:
-    a, b = Vector((a.x, 0, a.y)), Vector((b.x, 0, b.y))
-    studio.append(rectangle(c, (a + b) / 2 + Vector((0, -level / 2, 0)), (b - a) / 2, Vector((0, level / 2, 0)), Vector((b.z - a.z, 0, a.x - b.x)).normalized()))
+on = art['on']
+model = '\ufeff' + '\r\n'.join([f'0 FILE {name}', '0 Untitled Model', f'0 Name:  {name}', '0 Author:  ', '0 CustomBrick',
+                                 *(f'1 {on["colour"]} 0 0 0 1 0 0 0 1 0 0 0 1 {file}' for file in (on['part'], f'{name}.dat')), '0 STEP', '0 NOFILE', ''])
 
 os.makedirs(folder, exist_ok=True)
-for file, lines in ((f'{name}.dat', part), (test, studio)):
-    with open(os.path.join(folder, file), 'w', encoding='utf8', newline='') as out:
-        out.write('\r\n'.join(lines) + '\r\n')
+text = '\r\n'.join(part) + '\r\n'
+with open(os.path.join(folder, f'{name}.dat'), 'w', encoding='utf8', newline='') as out:
+    out.write(text)
+# Studio 2.26 opened a file packed like this. The part is in both places because it is not known which one Studio reads.
+with zipfile.ZipFile(os.path.join(folder, f'{name}.io'), 'w', zipfile.ZIP_DEFLATED) as pack:
+    for file, content in (('model.ldr', model), ('model2.ldr', model), (f'CustomParts/parts/{name}.dat', text), (f'CustomParts/{name}.dat', text),
+                          ('errorPartList.err', '[]'), ('.info', json.dumps({'version': '2.25.11_3', 'total_parts': 2, 'parts_db_version': 200}))):
+        pack.writestr(file, content)
 print(f'{title}: {len(top)} triangles on top, {len(sides)} sides, {len(slivers)} slivers left out')
 
 # The same sticker as a Blender file to look at: the finished sign on a plain block, and below it the shapes it was drawn
