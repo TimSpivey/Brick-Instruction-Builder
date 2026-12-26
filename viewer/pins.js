@@ -9,7 +9,9 @@ export function pin(part) {
   const collar = points.filter((p) => p[0] > a + 4 && p[0] < b - 4 && Math.hypot(p[1], p[2]) > 7).map((p) => p[0]);
   // Half a pin has a stud instead of its other end, and its collar right behind that (step 16 of booklet 2).
   const wide = points.filter((p) => Math.hypot(p[1], p[2]) > 7).map((p) => p[0]), half = points.length && b - a > 20 && b - a <= 30 && wide.length && points.every((p) => Math.hypot(p[1], p[2]) < 9) && (Math.min(...wide) > b - 7 ? { ends: [a], span: [a, b], collar: Math.max(...wide) } : Math.max(...wide) < a + 7 ? { ends: [b], span: [a, b], collar: Math.min(...wide) } : null);
-  const found = half ? half : points.length && b - a > 30 && points.every((p) => Math.hypot(p[1], p[2]) < 9) && collar.length ? { ends: [a, b], span: [a, b], collar: (Math.min(...collar) + Math.max(...collar)) / 2 } : null;
+  // A pin with a ball at its other end: only the pin goes into a hole.
+  const ball = points.length && /towball/i.test(shape(part).title) && b > 15 ? { ends: [b], span: [a, b], collar: 0 } : null;
+  const found = ball ? ball : half ? half : points.length && b - a > 30 && points.every((p) => Math.hypot(p[1], p[2]) < 9) && collar.length ? { ends: [a, b], span: [a, b], collar: (Math.min(...collar) + Math.max(...collar)) / 2 } : null;
   known.set(part, found);
   return found;
 }
@@ -50,7 +52,7 @@ export function pinSpots(model, unit) {
     const deep = slots(tip, 20).find((d) => !taken(tip, busy, d));
     if (deep === undefined) return;
     const seat = hole.at.map((v, k) => v + hole.dir[k] * deep), move = seat.map((v, k) => Math.round((v - tip.at[k]) * sign * 100) / 100 || 0);
-    if (!list.some((o) => String(o.move) === String(move))) list.push({ move, way: hole.dir.map((v) => v * sign), deep });
+    if (!list.some((o) => String(o.move) === String(move))) list.push({ move, way: hole.dir.map((v) => v * sign), deep, at: (sign > 0 ? hole : tip).at });
   };
   for (const t of freeTips(unit)) for (const h of freeHoles(model)) add(t, h, 1, own);
   for (const t of freeTips(model)) for (const h of freeHoles(unit)) add(t, h, -1, there);

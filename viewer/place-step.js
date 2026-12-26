@@ -36,7 +36,7 @@ import { swivelOn } from './swivel.js';
 import { freeTips, pinSpots, pin, pinned, long, threadSpots, outOfLine } from './pins.js';
 import { foldsOn, tiltsOn } from './fold.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
-import { findView, evidence, placeOnPage, solid } from './page-match.js';
+import { findView, evidence, placeOnPage, solid, pictured, facing, boxModel } from './page-match.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [set, booklet, stepText, ...flags] = process.argv.slice(2);
@@ -60,8 +60,11 @@ const regions = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${
 let [region] = regions;
 const inRegion = ([l, t, r, b]) => (l + r) / 2 > region.rect[0] && (l + r) / 2 < region.rect[2] && (t + b) / 2 > region.rect[1] && (t + b) / 2 < region.rect[3];
 let callouts = scan.pieces.filter((p) => p.page === region.page && inRegion(p.rect));
+// --without <element,element>: goes on without pieces that the parts library does not have, or that hang from those.
+const without = flags.includes('--without') ? flags[flags.indexOf('--without') + 1].split(',') : [];
 let pieces = callouts.flatMap((c) => {
   const element = fixed.elements?.[c.picture] ?? c.element;
+  if (without.includes(element)) return [];
   if (!parts[element]) throw new Error(`No LDraw part for ${element}`);
   return Array(c.quantity).fill({ element, picture: c.picture, part: parts[element].part, colour: parts[element].colour });
 });
@@ -76,6 +79,7 @@ const stepFile = (n) => path.join(ROOT, 'models', set, path.basename(booklet, '.
 const countPieces = (file) => { const [first, ...rest] = fs.readFileSync(file, 'utf8').split(/^(?=0 FILE )/m), count = (t) => [...t.matchAll(/^1 .* (\S+)$/gm)].reduce((n, [, f]) => n + (f.endsWith('.dat') ? 1 : count(rest.find((r) => r.startsWith(`0 FILE ${f}`)))), 0); return count(first); };
 const fresh = pieces.at(-1);
 let apart0Before = null, joins = null; // the pieces of a finished model that this step joins to the one that waits
+const stuck = new Set(); // elements that get a sticker, so their color on the page says little
 let folds = [], tilts = [], begins = false, threaded = false, apart0 = []; // steps whose models wait to be joined later, while something else is built apart from them
 let built = [{ ...pieces[0], at: turned(0) }], before = null, printedAt = null, wasOver = false, wasRoll;
 const load = (file) => {
@@ -92,6 +96,7 @@ const load = (file) => {
   });
   built = read(main);
   apart0 = text.match(/^0 !APART (.*)$/m)?.[1].trim().split(' ').map(Number) ?? [];
+  for (const e of text.match(/^0 !STICKERS (.*)$/m)?.[1].trim().split(' ') ?? []) stuck.add(e);
   printedAt = text.match(/^0 !PRINTED \S+ \S+ \S+ \S+ (\S+) (\S+)(?: (\S+))?/m)?.slice(1).map((v) => Number(v ?? 0));
   before = text.match(/^0 !PRINTED \S+ (\S+) (\S+) (\S+)/m)?.slice(1).map(Number); // around, up, points per unit
   wasOver = /^0 !PRINTED .* over\b/m.test(text); // seen from below
@@ -107,6 +112,12 @@ const load = (file) => {
 // --base <step> --view <file>: only finds how that step's model stands on this step's page, and writes it down (used to look ahead).
 const option = (name) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : null), viewFile = option('--view');
 if (step > 1) load(stepFile(check ? step : Number(option('--base') ?? step - 1)));
+if (without.length && !pieces.length && step > 1) {
+  const rows = fs.readFileSync(stepFile(step - 1), 'utf8').replaceAll(`Step ${step - 1} of`, `Step ${step} of`).replaceAll(path.basename(stepFile(step - 1)), path.basename(stepFile(step)));
+  if (!flags.includes('--dry')) fs.writeFileSync(stepFile(step), rows.replace(/^(?=1 )/m, without.map((e) => `0 // Left out: ${e} (${parts[e]?.number ?? 'unknown'})\n`).join('')));
+  console.log(`Wrote ${path.relative(ROOT, stepFile(step))}: the same as step ${step - 1}, as all its pieces are left out`);
+  process.exit(0);
+}
 if (step > 1 && !check && !pieces.length) {
   if (!apart0.length) throw new Error(`Step ${step} has no new pieces, and no model waits to be joined`);
   joins = built.map(({ assembly, ...p }) => p);
@@ -292,6 +303,7 @@ const pixels = canvas.getContext('2d').getImageData(L, T, R - L, B - T);
 
 // New pieces are placed as units: a loose piece on its own, or a boxed assembly of several that moves as one.
 let units = joins ? [joins] : (step === 1 ? [fresh] : pieces).map((p) => [{ ...p, at: turned(0) }]), rect = null, boxes = [];
+const closeups = []; // pictures in boxes that show one of the new pieces by itself
 // A pole with pieces turned freely about it: its own pictures only say what goes where, and the model's picture tells the angles.
 const onPole = benched && onThePole(pieces.map((p) => p));
 if (onPole) {
@@ -313,7 +325,12 @@ if (onPole) {
   const whites = rest.filter((p) => p.colour === 15), tiles = whites.length > 0 && whites.every((p) => !shape(p.part).studs.length);
   const crops = benched.map((image) => { const raw = label(image, edgeColour(image), palette, null, true, true); if (tiles) { fillWhite(raw, image.data, edgeColour(image), paletteOf.get(15), Math.round(SCALE * 0.8), () => true); fillStickers(raw, paletteOf.get(15)); } const picture = unring(raw); if (see.size) fillClear(picture, [...see][0], new Set(rest.map((p) => paletteOf.get(p.colour))), 0, image.data); if (image.turned) picture.turned = true; return picture; });
   const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));
-  const { built: made, left } = buildAssembly(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views, see);
+  // --assembly <file.ldr>: how the pieces go together, for what cannot be read from the pictures yet, such as a lid on hinges.
+  const given = option('--assembly') && fs.readFileSync(option('--assembly'), 'utf8');
+  if (given) for (const e of given.match(/^0 !STICKERS (.*)$/m)?.[1].trim().split(' ') ?? []) stuck.add(e);
+  const quick = given ? { score: 1, left: [], made: [...given.matchAll(/^1 (\d+) ((?:\S+ ){12})(\S+?)\.dat\s*$/gm)].map(([, colour, at, part]) => ({ ...rest.find((p) => p.part === part && p.colour === Number(colour)), at: at.trim().split(' ').map(Number) })) } : plain ? boxModel(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: PARTS_VIEW[0], up: PARTS_VIEW[1], scale: before[2] * SCALE }) : null;
+  if (quick) console.log(`  Pictures: ${quick.made.map((p) => `${p.part} ${p.at.slice(0, 3).join(',')}`).join('; ')}, explains ${quick.score.toFixed(3)} of the last one`);
+  const { built: made, left } = quick?.score > 0.7 ? { built: quick.made, left: quick.left } : buildAssembly(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views, see);
   for (const { pane, frame } of panes) {
     const at = made.find((p) => p.element === frame.element && !p.glazed);
     if (!at) throw new Error(`No frame left for ${pane.element}`);
@@ -326,7 +343,8 @@ if (onPole) {
 }
 if (step > 1) {
   const height = page.getViewport({ scale: 1 }).height, holds = (a, b) => b !== a && b[0] > a[0] - 1 && b[1] > a[1] - 1 && b[2] < a[2] + 1 && b[3] < a[3] + 1;
-  const every = (await findPictures(page, height, pdfjs.OPS)).images.filter(inRegion), big = every.filter((r) => (r[2] - r[0]) * (r[3] - r[1]) > 900);
+  const found = await findPictures(page, height, pdfjs.OPS), drawnBoxes = plain ? found.frames.filter(inRegion) : [];
+  const every = [...drawnBoxes, ...found.images.filter(inRegion)], big = every.filter((r) => (r[2] - r[0]) * (r[3] - r[1]) > (drawnBoxes.some((b) => holds(b, r)) ? 200 : 900));
   const similar = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 3);
   const single = big.filter((r, i) => !big.slice(0, i).some((o) => similar(o, r)));
   const centre = (c) => [(c.rect[0] + c.rect[2]) / 2, (c.rect[1] + c.rect[3]) / 2], over = (r, [x, y]) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
@@ -347,7 +365,7 @@ if (step > 1) {
   // A frame wholly above the parts box shows, in pale colors, what the next few steps are about to build (step 130).
   const top = Math.min(...callouts.map((c) => c.rect[1])), preview = others.filter((r) => partsBoxes.some((b) => r[3] < b[1] + 2 && Math.abs(r[0] - b[0]) < 5 && Math.abs(r[2] - b[2]) < 5) && r[3] < top);
   for (const p of preview) { console.log('  A preview of what comes next, above the parts, left alone'); others.splice(0, others.length, ...others.filter((r) => r !== p && !holds(p, r))); }
-  const framed = others.filter((r) => fill(r) > 0.15 && lined(r)).sort((a, b) => size(b) - size(a)), box = framed[0], assemblies = benched ? units.slice(0, twice) : [];
+  const framed = others.filter((r) => fill(r) > 0.15 && (drawnBoxes.includes(r) || lined(r))).sort((a, b) => size(b) - size(a)), box = framed[0], assemblies = benched ? units.slice(0, twice) : [];
   // What was built on a page of its own is used up; a box on the next page takes the rest (step 79 of booklet 2).
   let loose = benched ? units.slice(twice).flat() : pieces;
   // Each box shows an assembly of its own, such as step 84's two branches with a flower in different places.
@@ -401,8 +419,23 @@ if (step > 1) {
       return picture;
     });
     if (redLabel && pieces.some((p) => paletteOf.get(p.colour) === redLabel) && crops.some((c, i) => paintedArrows(c, photos[i].data, SCALE))) crops.forEach((c, i) => redFaces(c, redLabel, photos[i].data));
+    // A box can show one piece by itself: from its other side, or how a sticker goes on it.
+    if (plain && crops.length) {
+      const firstAlone = pictured(crops[0], loose.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: PARTS_VIEW[0], up: PARTS_VIEW[1] });
+      const alone = pictured(crops.at(-1), loose.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: before[0], up: before[1] })[0];
+      console.log(`  Box with ${crops.length} picture${crops.length > 1 ? 's' : ''}: as one piece, ${alone?.piece.part} fits ${alone?.score.toFixed(3)}; the first ${firstAlone.map((o) => `${o.piece.part} ${o.score.toFixed(3)} scale ${(o.scale / SCALE).toFixed(3)}`)}, the model ${before[2]}`);
+      // One piece in two pictures: first plain, then with a sticker on it.
+      if (loose.length === 1 && crops.length > 1) { stuck.add(loose[0].element); console.log(`  ${loose[0].element} gets a sticker`); }
+      if (loose.length === 1 || alone?.score > 0.7) { if (crops.length === 1) closeups.push({ crop: crops[0], element: alone.piece.element }); continue; }
+    }
     const begun = performance.now(), drawn = work.drawings;
-    const { built: made, left } = buildAssembly(crops, loose.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views, clear);
+    // "2x" in the box: only a half of the pieces goes into each one.
+    const times = plain ? Number((await page.getTextContent()).items.find((t) => /^\dx$/.test(t.str.trim()) && over(box, [t.transform[4], height - t.transform[5]]))?.str.trim()[0] ?? 1) : 1;
+    const share = [...Map.groupBy(loose, (p) => p.element).values()].flatMap((same) => (same.length % times ? [] : same.slice(0, same.length / times)));
+    const quick = plain ? boxModel(crops, share.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: PARTS_VIEW[0], up: PARTS_VIEW[1], scale: before[2] * SCALE }) : null;
+    if (quick) console.log(`  Box${times > 1 ? `, ${times} times` : ''}: ${quick.made.map((p) => `${p.part} ${p.at.slice(0, 3).join(',')}`).join('; ')}, explains ${quick.score.toFixed(3)} of its picture`);
+    if (quick?.score > 0.7) { const all = [...loose]; for (const p of quick.made) all.splice(all.findIndex((o) => o.element === p.element), 1); quick.left = all; }
+    const { built: made, left } = quick?.score > 0.7 ? { built: quick.made, left: quick.left } : buildAssembly(crops, loose.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views, clear);
     // The same piece with different prints: each spot gets the element whose picture in the parts box looks most like it.
     for (const [, same] of Map.groupBy(made.filter((p) => p.shown), (p) => `${p.part} ${p.colour}`)) {
       if (new Set(same.map((p) => p.element)).size < 2) continue;
@@ -476,6 +509,14 @@ if (step > 1) {
 }
 units = units.map((u) => u.map((p) => ({ ...p, label: paletteOf.get(p.colour) })));
 for (const p of built) p.label = paletteOf.get(p.colour);
+// A gray, white or tan piece with bright spots in its picture has a print, which says as little as a sticker does.
+const printedOn = new Map([...pictureOf].map(([element, { pixels: { data: d }, back }]) => {
+  const all = [];
+  for (let i = 0; i < d.length; i += 4) { const c = [d[i], d[i + 1], d[i + 2]], m = (c[0] + c[1] + c[2]) / 3; if (Math.max(...c) >= 70 && Math.hypot(...c.map((v, k) => v - back[k])) >= 40) all.push([c[0] - m, c[1] - m]); }
+  const own = [0, 1].map((k) => all.map((v) => v[k]).sort((a, b) => a - b)[all.length >> 1] ?? 0);
+  return [element, Math.hypot(...own) < 25 && all.filter((v) => Math.hypot(v[0] - own[0], v[1] - own[1]) > 35).length > 0.02 * all.length];
+}));
+for (const p of [...built, ...units.flat()]) if (stuck.has(p.element) || plain && printedOn.get(p.element)) p.sticker = true;
 const group = units.flat();
 const colourOf = [0, ...built.map((p) => p.label)];
 const freshLabels = new Set(group.map((p) => paletteOf.get(p.colour)));
@@ -581,6 +622,8 @@ const painted = redArrows(pixels, [...built, ...units.flat()].map((p) => palette
 if (painted.length) console.log(`  ${painted.length} pixels of green or blue arrows`);
 const whole = label(pixels, edgeColour(pixels), palette, inside, step > 1 || opens, false, painted.length && !joins ? 'ringed' : !!joins);
 if ([...built, ...units.flat()].some((p) => p.colour === 15)) fillWhite(whole, pixels.data, edgeColour(pixels), paletteOf.get(15), Math.round(SCALE * 0.8), inside);
+// A box can lie over a part of the model. What is behind it is not known.
+if (plain) for (const b of boxes) { const [l, t, r, d] = b.map((v, k) => Math.round((v + (k < 2 ? -1.5 : 1.5)) * SCALE) - (k % 2 ? T : L)); for (let y = Math.max(0, t); y < Math.min(whole.h, d); y++) for (let x = Math.max(0, l); x < Math.min(whole.w, r); x++) whole.labels[y * whole.w + x] = UNSURE; }
 whole.redPiece = redLabel;
 if (redLabel && step > 1) redPieces(whole, redLabel, 4, 12 * SCALE * SCALE);
 for (const i of painted) if (whole.labels[i] === redLabel) whole.labels[i] = RED; // these are arrows for certain
@@ -649,10 +692,11 @@ if (settles) {
   labels.forEach((v, i) => { if (framed ? i % w < l || i % w > r : v === RED) labels[i] = framed ? RED : 0; });
 }
 if (plain && flags.includes('--trial')) whole.labels.forEach((v, i) => { if (v === RED) whole.labels[i] = UNSURE; });
-const blobs = settles || plain && !joins ? [] : threaded ? startOnAxle() : step > 1 || opens ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])], begins ? units.length : 0, new Set(begins ? units.flat().map((p) => p.label).filter((v) => v !== DARK && v !== built[0].label) : [])) : []; // new pieces drawn apart from the model
+const blobs = settles || plain ? [] : threaded ? startOnAxle() : step > 1 || opens ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])], begins ? units.length : 0, new Set(begins ? units.flat().map((p) => p.label).filter((v) => v !== DARK && v !== built[0].label) : [])) : []; // new pieces drawn apart from the model
 // About two pixels per point, however large the model gets.
-const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = !settles && !(plain && !joins) && whole.labels.includes(RED), matches = plain && !joins && !settles && !threaded && !onPole; // matches: the page tells by itself what is new
+const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = !settles && !plain && whole.labels.includes(RED), matches = plain && !settles && !threaded && !onPole; // matches: the page tells by itself what is new
 large.cut = Boolean(rect) && rect[3] > region.rect[3] - 1; // the picture runs off the bottom of the page
+if (large.cut && plain) for (const p of [{ ...whole, from: Math.floor(whole.box[3]) - 2 }, { ...large, from: large.h - 6 }]) for (let i = p.from * p.w; i < p.labels.length; i++) p.labels[i] = UNSURE;
 if (step > 1 && !line && !settles && !matches) throw new Error('No red line around a new piece in this picture');
 // Without a red line, the new piece may hide what is already built wherever its color shows.
 const hides = (t) => { t.hides = t.labels.map((v) => (!line && freshLabels.has(v) ? 1 : 0)); return t; };
@@ -942,11 +986,23 @@ function matchedView() {
     console.log(`  ${signs.length ? 'A sign to turn the model' : 'It hardly fits'}: as it was ${list[0].score.toFixed(3)}, turned ${others.slice(0, 3).map((o) => `${((o.camera.around - around + 540) % 360 - 180).toFixed(1)} ${o.score.toFixed(3)}`).join(', ')}`);
     if (others[0].score > list[0].score + (signs.length ? 0 : 0.15)) list = others;
   }
+  // Not every turn is one of the usual ones, and a turned model can be seen from a bit higher or lower as well.
+  if (list[0].score < 0.45 && list[0].camera.around !== around) {
+    const from = list.slice(0, 2).map((o) => o.camera), near = (c, by, ups) => by.flatMap((d) => ups.map((u) => ({ ...c, around: c.around + d, up: c.up + u })));
+    const rough = findView(e, built, from.flatMap((c) => near(c, [-7.5, 0, 7.5], [-6, 0, 6])))[0], fine = findView(e, built, near(rough.camera, [-4, -2, 0, 2, 4], [-3, 0, 3]))[0];
+    console.log(`  Closer: ${rough.camera.around.toFixed(1)}/${rough.camera.up.toFixed(1)} ${rough.score.toFixed(3)}, ${fine.camera.around.toFixed(1)}/${fine.camera.up.toFixed(1)} ${fine.score.toFixed(3)}`);
+    if (fine.score > list[0].score) list = [fine];
+  }
   list[0].camera.around = ((list[0].camera.around + 540) % 360) - 180;
   return list[0];
 }
 function matched() {
-  const look = () => placeOnPage({ page: large, whole, camera: view.camera, toWhole, built, units });
+  const look = () => placeOnPage({ page: large, whole, camera: view.camera, toWhole, built, units, shown });
+  const shown = closeups.flatMap(({ crop, element }) => {
+    const ways = pictured(crop, units.flat().filter((p) => p.element === element), view.camera), clear = ways.length > 1 && ways[0].score - ways[1].score > 0.1;
+    console.log(`  The piece in the box: ${ways.slice(0, 3).map((o) => `turn ${o.q} ${o.score.toFixed(3)}`).join(', ')}`);
+    return clear ? [facing(ways[0].piece)] : [];
+  });
   let { list, tried } = look();
   if (!(list[0]?.fresh > 0.7)) {
     useHalves(true);
@@ -956,8 +1012,11 @@ function matched() {
   tries = tried;
   // Another answer counts when it shows something else, and explains that about as well.
   // Limits from set 76467 with its outline hidden (--trial): wrong answers led by at most 620 there.
-  const rival = list.slice(1).find((o) => o.lead < 0.4 && o.lead * o.differ < 1000);
-  if (list[0]) { list[0].close = Boolean(rival); list[0].alone = list.slice(1).every((o) => o.lead > 0.4 && o.lead * o.differ > 3000); /* a sticker spoils the fit, but no other place comes near */ list[0].margin = list.slice(1).map((o) => `${o.differ}*${o.lead.toFixed(2)}`).slice(0, 6).join(' '); }
+  const others = list.slice(1).filter((o) => !(list[0].told && !o.told)), close = others.filter((o) => o.lead < 0.4 && o.lead * o.differ < 800);
+  // The best answer also counts when it is the same on both sides of the model and none of the close ones is.
+  const rival = close.find((o) => o.lead <= 0.1 || o.even >= list[0].even);
+  if (close.length && !rival) console.log('  A close second is less even on both sides of the model');
+  if (list[0]) { list[0].close = Boolean(rival); list[0].alone = others.every((o) => o.lead > 0.4 && o.lead * o.differ > 3000); /* a sticker spoils the fit, but no other place comes near */ list[0].margin = list.slice(1).map((o) => `${o.differ}*${o.lead.toFixed(2)}`).slice(0, 6).join(' '); }
   list.slice(0, 3).forEach((o, i) => console.log(`  ${i + 1}. page explained ${o.score.toFixed(3)}${i ? `, ${o.differ} pixels differ, behind by ${o.lead.toFixed(2)} on them` : `, new pieces ${o.fresh.toFixed(3)}`}: ${o.placed.map((p) => `${units[p.unit].map((m) => m.part).join('+')} turn ${p.q} ${p.lift ? 'lifted ' : ''}${p.level} ${p.move.join(',')}${p.frame ? ' tilted' : ''}`).join('; ')}`));
   return list.map((o) => ({ ...o, camera: toLarge(o.view), colours: o.score, follows: null, placed: o.placed.map(({ pieces, ...p }) => p) }));
 }
@@ -1054,7 +1113,7 @@ const lifted = (pulledPeg ? [] : blobs).map((blob) => {
   units.splice(best.unit, 1);
   return { blob, seen: best, unit };
 });
-if (joins && !lifted.length && !settles && !line) throw new Error('Cannot find the model that joins on the page');
+if (joins && !lifted.length && !settles && !line && !matches) throw new Error('Cannot find the model that joins on the page');
 function hungChain(camera) {
   const list = hangChain(built, units[0][0], camera, large), kept = [];
   for (const o of list) {
@@ -1319,7 +1378,7 @@ if ((line || matches) && step > 2) {
   const earlier = started ? 0 : fs.existsSync(stepFile(was)) ? countPieces(stepFile(was)) : built.length;
   // Dark brown on brown prints as one color, so such a piece cannot be told from what it sits in.
   const alike = (p) => built.slice(earlier).some((o) => o.label !== p.label && p.label !== DARK && o.label !== DARK && Math.hypot(...palette[p.label - 1].map((v, k) => v - palette[o.label - 1][k])) < 60);
-  const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150 && s.p.colour !== 0 && !alike(s.p)); // black pieces are printed with white lines, which says little
+  const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150 && s.p.colour !== 0 && !s.p.sticker && !alike(s.p)); // black pieces are printed with white lines, which says little
   if (seen.length) console.log(`The step before, seen on this page: ${seen.map((s) => `${s.p.element} ${s.score.toFixed(2)}${s.score < 0.4 ? ' LOOKS WRONG' : ''}`).join(', ')}`);
   // Leaves and flowers on a single stud only need the right stud and about the right direction.
   const loose = (p) => isChain(parts[p.element].part) || p.at[7] > 0.999 && body(p.part, turned(0)).cells.length === 1;
@@ -1492,6 +1551,8 @@ if (!dry) {
     '0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera',
     `0 !PRINTED ${region.page} ${c.around.toFixed(2)} ${c.up.toFixed(2)} ${(c.scale / SCALE).toFixed(5)} ${x.toFixed(2)} ${y.toFixed(2)} ${(c.flat ?? 0).toFixed(6)}${c.over ? ' over' : ''}${c.roll !== undefined ? ` roll ${c.roll.toFixed(2)}` : ''}`,
     ...(apart0.length ? ['0 // !APART steps whose models are not shown here, and are joined later', `0 !APART ${apart0.join(' ')}`] : []),
+    ...(stuck.size ? ['0 // !STICKERS pieces that get a sticker', `0 !STICKERS ${[...stuck].join(' ')}`] : []),
+    ...without.map((e) => `0 // Left out: ${e} (${parts[e]?.number ?? 'unknown'})`),
     ...rows, ...[...inner].flatMap(([file, list]) => [`0 FILE ${file}`, `0 Assembly from ${file.replace(/^step-0*(\d+)-.*/, 'step $1')} of ${booklet}`, `0 Name: ${file}`, ...list.flatMap((p) => [row(p, p.assembly.own), '0 STEP'])]), ''].join('\n'));
   console.log(`Wrote ${path.relative(ROOT, file)}`);
 }

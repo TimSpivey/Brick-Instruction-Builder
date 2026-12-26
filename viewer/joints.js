@@ -32,7 +32,9 @@ function cells(part) {
     // A stud that reaches in from beside, as on a jumper, is not the top of this square.
     const beside = studs.find((s) => Math.hypot(s[0] - x, s[2] - z) < 19 && Math.abs(high - s[1] + 4) < 1);
     if (beside) high = beside[1];
-    if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? bottom : Math.round(low), z, stud ? stud[1] : Math.round(high), stud ? 0 : least - high]);
+    // A clip beside a plate can hang a bit lower than the plate itself, which still rests on its own underside.
+    const own = bottom > 8.4 && bottom < 10.1 && Math.abs(low - 8) < 0.1 ? 8 : bottom;
+    if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? own : Math.round(low), z, stud ? stud[1] : Math.round(high), stud ? 0 : least - high]);
   }
   // How much the top and the underside slope within a square: curved pieces can lie closely on top of each other.
   for (const c of list) c[5] = Math.max(0, ...list.filter((o) => Math.hypot(o[0] - c[0], o[2] - c[2]) < 21).map((o) => Math.abs(o[1] - c[1])));
