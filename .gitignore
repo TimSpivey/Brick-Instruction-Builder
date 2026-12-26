@@ -1,6 +1,7 @@
 # This repository is public. Do not add LEGO's booklets or pictures cut out of them.
 /booklets/
 /data/*/pieces/
+/stickers/
 
 # Large downloads: get-downloads.cmd fetches them again
 /ldraw/
