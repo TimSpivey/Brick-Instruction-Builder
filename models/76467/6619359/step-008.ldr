@@ -82,7 +82,7 @@
 0 Name: step-007-assembly-2.ldr
 1 378 0 0 0 0 0 -1 0 1 0 1 0 0 60592.dat
 0 STEP
-1 47 0.5 1 0 0 0 1 0 1 0 -1 0 0 60601.dat
+1 47 -0.5 1 0 0 0 -1 0 1 0 1 0 0 60601.dat
 0 STEP
 0 FILE step-007-assembly-3.ldr
 0 Assembly from step 7 of 6619359.pdf
