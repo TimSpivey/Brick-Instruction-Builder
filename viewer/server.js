@@ -342,6 +342,17 @@ function send(res, status, type, body) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(body);
 }
+// The prints and stickers of a set (see cut-decals.js) that have a picture on this PC, for a model file of that set.
+async function readDecals(full) {
+  const [set, booklet] = path.relative(MODELS, full).split(path.sep), folder = path.join(DATA, set);
+  const list = await readJson(path.join(folder, 'decals.json'), []);
+  return list.filter((d) => fs.existsSync(path.join(folder, 'pieces', 'decals', d.image))).map(({ image, on, face }) => {
+    const own = on.booklet.replace(/\.pdf$/i, '');
+    // Later booklets hold the earlier ones' submodels with the booklet's number in front.
+    return { url: `/data/${set}/pieces/decals/${image}`, model: own === booklet ? on.model : `${own}-${on.model}`, piece: on.piece, face };
+  });
+}
+
 const sendJson = (res, value) => send(res, 200, 'application/json', JSON.stringify(value));
 
 async function handle(req, res) {
@@ -364,7 +375,7 @@ async function handle(req, res) {
     const full = inside(MODELS, url.searchParams.get('path') ?? '');
     if (!full || !fs.existsSync(full)) return send(res, 404, 'text/plain', 'Model not found');
     const packed = await packModel(await fsp.readFile(full, 'utf8'), full), pieces = await readPlacements(full);
-    return sendJson(res, { ...packed, pieces: await Promise.all(pieces.map(async (piece) => ({ piece, name: await pieceName(piece) }))) });
+    return sendJson(res, { ...packed, pieces: await Promise.all(pieces.map(async (piece) => ({ piece, name: await pieceName(piece) }))), decals: await readDecals(full) });
   }
   if (pathname === '/api/checks') {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';
