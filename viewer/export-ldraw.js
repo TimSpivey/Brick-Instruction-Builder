@@ -1,4 +1,4 @@
-// node export-ldraw.js <set> <booklet.pdf> [step] [--all]
+// node export-ldraw.js <set> <booklet.pdf> [step] [--all] [--zip]
 // Joins the step models of a booklet into LDraw files in exports\<set>, with one "0 STEP" between printed steps, which
 // LDraw programs read as building steps. Without --all, a step number gives the model as it stands at that step instead,
 // without the "0 STEP" lines of the steps before it. A small assembly that is new in that step keeps its own.
@@ -9,6 +9,7 @@
 // The last model of a build decides what is in the file and where. A piece belongs to the first step from which on it
 // stays where it is. Each file is read back and must hold the same pieces as that model, or nothing is exported.
 // Submodels are in the same file. It is still named .ldr, because that is the only LDraw extension Studio's manual lists.
+// With --zip each file goes into a zip with every part file it uses, for programs without a parts library.
 // The viewer's export buttons use the same code.
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -16,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { strips, modelNames } from './public/decal-shape.js';
 import { compare, normalize, readPlacements, splitSections, stepFiles } from './placements.js';
+import { zipWithParts } from './zip-parts.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isPiece = (line) => /^\s*1\s/.test(line);
@@ -107,7 +109,7 @@ async function writeSubmodels(model, instead = () => null) {
 const flatten = (sub, submodels) => readPlacements(sub, [[sub, submodels.get(sub)], ...submodels].map(([name, lines]) => `0 FILE ${name}\n${lines.join('\n')}`).join('\n'));
 
 // Finishes a file and reads it back: it must hold the same pieces as the model.
-async function finish(name, out, model, set, booklet) {
+async function finish(name, out, model, set, booklet, zipped) {
   // The end of a model ends its last step. With a marker there too, Studio may show an empty step after it.
   for (let i = out.length - 1, open = true; i >= 0; i--) {
     if (/^0 FILE /.test(out[i])) open = true;
@@ -118,7 +120,11 @@ async function finish(name, out, model, set, booklet) {
   if (new Set(sections.map((s) => s.name)).size !== sections.length) throw cannot(`The export of step ${model.step} uses a submodel name twice`);
   const pieces = await readPlacements(name, text), { gone, fresh } = compare(model.all, pieces);
   if (gone.length || fresh.length) throw cannot(`The export does not match step ${model.step}: ${gone.length} missing, ${fresh.length} extra`);
-  return { name, text: await addDecals(sections, text, set, booklet), pieces: pieces.length };
+  if (!zipped) return { name, text: await addDecals(sections, text, set, booklet), pieces: pieces.length };
+  const done = await addDrawn(sections, text, set, booklet);
+  const { data, files, missing } = await zipWithParts(name, done.text, done.drawn, await aboutZip(set, done.text, done.left));
+  if (missing.length) throw cannot(`The LDraw library does not have ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ' and more' : ''}`);
+  return { name: name.replace(/\.ldr$/, '-with-parts.zip'), zip: data, pieces: pieces.length, files };
 }
 
 // One flat strip of a picture, as BrickLink Studio's own printed parts have it: PE_TEX_INFO holds the strip's picture, and
@@ -139,6 +145,53 @@ export async function decalLines(decal, picture) {
     }
     return { png, line: `1 16 ${[...middle, ...[0, 1, 2].flatMap((k) => [across[k], into[k] / size, up[k]])].map(number).join(' ')} recttex.dat` };
   });
+}
+
+// For the zip: stickers drawn as LDraw parts of their own, each on a line after its piece. "drawn" in decals.json lists them:
+// { file, at }, with "at" the twelve numbers of an LDraw line, seen from the piece. Pictures are not used here, because
+// that would take a part from Studio's own library.
+async function addDrawn(sections, text, set, booklet) {
+  const { list, folder } = await readDecals(set), files = new Map(), left = new Set();
+  for (const decal of list) {
+    const models = modelNames(decal, booklet), stickers = [];
+    for (const { file, at } of decal.drawn ?? []) stickers.push({ file, at: at.trim().split(/\s+/).map(Number), data: await fsp.readFile(path.join(folder, 'stickers', file)).catch(() => null) });
+    const ready = stickers.length && stickers.every((s) => s.data);
+    for (const section of sections) {
+      if (models && !models.includes(section.name)) continue;
+      section.lines = section.lines.flatMap((line) => {
+        if (line.trim().split(/\s+/).join(' ') !== decal.on.piece) return [line];
+        if (!ready) { left.add(decal.image.replace(/\.png$/i, '')); return [line]; }
+        const piece = decal.on.piece.split(' ').slice(2, 14).map(Number);
+        return [line, ...stickers.map(({ file, at, data }) => { files.set(file, data); return `1 16 ${within(piece, at).join(' ')} ${file}`; })];
+      });
+    }
+  }
+  const all = files.size ? sections.flatMap((s) => [`0 FILE ${s.name}`, ...s.lines]).join('\r\n') + '\r\n' : text;
+  return { text: all, drawn: [...files].map(([name, data]) => ({ name, data })), left: [...left] };
+}
+// Where something lies that is placed "at" within a piece. Both are x y z and the nine numbers of the turn, row by row.
+function within(piece, at) {
+  const row = (r, v) => [0, 1, 2].reduce((sum, k) => sum + piece[3 + r * 3 + k] * v[k], 0), column = (c) => [at[3 + c], at[6 + c], at[9 + c]];
+  const turned = [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => row(r, column(c))));
+  return [...[0, 1, 2].map((r) => piece[r] + row(r, at)), ...turned].map((v) => Math.round(v * 1e6) / 1e6 + 0);
+}
+async function readDecals(set) {
+  const folder = path.join(ROOT, 'data', set, 'pieces');
+  return { folder, list: await readJson(path.join(ROOT, 'data', set, 'decals.json'), []) };
+}
+const readJson = (file, none) => fsp.readFile(file, 'utf8').then(JSON.parse, (e) => { if (e.code === 'ENOENT') return none; throw e; });
+
+// The note in the zip: what is not quite the real piece, and what is missing.
+async function aboutZip(set, text, left) {
+  const folder = path.join(ROOT, 'data', set), found = { ...await readJson(path.join(folder, 'parts.json'), {}), ...(await readJson(path.join(folder, 'pieces.json'), {})).parts };
+  const used = new Set([...text.matchAll(/^\s*1\s+(\d+)\s+(?:\S+\s+){12}(\S+?)\.dat\s*$/gim)].map((m) => `${m[1]} ${m[2].toLowerCase()}`));
+  const standIns = Object.entries(found).filter(([, p]) => !p.exact && p.why && used.has(`${p.colour} ${p.part}`)).map(([element, p]) => `- ${p.number} (LEGO ID ${element}): ${p.part}.dat is used. ${p.why}.`);
+  if ([...used].some((u) => /\b30104k0\d$/.test(u))) standIns.push('- 92338 (chain): built from the single links 30104k01.dat and 30104k02.dat, so that it can hang.');
+  return ['The .ldr file is the model. The folders beside it are laid out like an LDraw library and hold every file it uses,',
+    'with their original names and contents. To use them without the zip, unpack everything into one folder.', '',
+    ...(standIns.length ? ['Parts that stand in for a slightly different piece:', ...standIns] : ['No part stands in for a different piece.']), '',
+    ...(left.length ? [`Left out, because they are not drawn as LDraw shapes yet: ${left.join(', ')}. Their pieces are plain.`, ''] : []),
+    'The parts come from the LDraw Parts Library (https://library.ldraw.org). See CAreadme.txt for their license.', ''].join('\r\n');
 }
 
 // Gives each piece with a print or sticker (see cut-decals.js) a part of its own in the file, holding the plain part and
@@ -171,35 +224,35 @@ async function addDecals(sections, text, set, booklet) {
 }
 
 // Every step up to "until", or up to the last one with a model: one file for each build that is not joined yet.
-export async function exportSteps(set, booklet, until = null) {
+export async function exportSteps(set, booklet, until = null, zipped = false) {
   const name = booklet.replace(/\.pdf$/i, ''), steps = await readSteps(set, name, until), builds = findBuilds(steps);
   return Promise.all(builds.map(async (build) => {
     const first = build.steps[0], end = build.steps.at(-1), range = first === end ? `step ${end}` : `steps ${first} to ${end}`, part = builds.length > 1 ? `-build-${build.number}` : '';
     const title = `${set}-${name}${part}-${range.replaceAll(' ', '-')}.ldr`;
-    return finish(title, await writeBuild(build, steps, title, `Set ${set}, booklet ${name}, ${range}`), steps.get(build.steps.at(-1)), set, name);
+    return finish(title, await writeBuild(build, steps, title, `Set ${set}, booklet ${name}, ${range}`), steps.get(build.steps.at(-1)), set, name, zipped);
   }));
 }
 
 // The model as it stands at one step.
-export async function exportStep(set, booklet, step) {
+export async function exportStep(set, booklet, step, zipped = false) {
   const name = booklet.replace(/\.pdf$/i, ''), steps = await readSteps(set, name, step), model = steps.get(step), title = `${set}-${name}-step-${step}.ldr`;
   const older = new Set([...steps.values()].slice(0, -1).flatMap((s) => [...s.submodels.keys()]));
   for (const [sub, lines] of model.submodels) if (older.has(sub)) model.submodels.set(sub, lines.filter((l) => !isStep(l)));
   return finish(title, [`0 FILE ${title}`, `0 Set ${set}, booklet ${name}, the model at step ${step}`, `0 Name: ${title}`, '0 Author: Brick Instruction Builder',
-    ...model.lines, '0 STEP', ...await writeSubmodels(model)], model, set, name);
+    ...model.lines, '0 STEP', ...await writeSubmodels(model)], model, set, name, zipped);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [set, booklet, step] = process.argv.slice(2).filter((a) => a !== '--all'), all = !step || process.argv.includes('--all');
+  const [set, booklet, step] = process.argv.slice(2).filter((a) => !a.startsWith('--')), zipped = process.argv.includes('--zip'), all = !step || process.argv.includes('--all');
   if (!/^\w+$/.test(set ?? '') || !/^[\w-]+(\.pdf)?$/i.test(booklet ?? '') || !/^\d*$/.test(step ?? '')) {
-    console.error('Usage: node export-ldraw.js <set> <booklet.pdf> [step] [--all]');
+    console.error('Usage: node export-ldraw.js <set> <booklet.pdf> [step] [--all] [--zip]');
     process.exit(2);
   }
-  const made = all ? await exportSteps(set, booklet, step ? Number(step) : null) : [await exportStep(set, booklet, Number(step))];
+  const made = all ? await exportSteps(set, booklet, step ? Number(step) : null, zipped) : [await exportStep(set, booklet, Number(step), zipped)];
   const folder = path.join(ROOT, 'exports', set);
   await fsp.mkdir(folder, { recursive: true });
   for (const file of made) {
-    await fsp.writeFile(path.join(folder, file.name), file.text);
-    console.log(`${path.relative(ROOT, path.join(folder, file.name))}: ${file.pieces} pieces`);
+    await fsp.writeFile(path.join(folder, file.name), file.zip ?? file.text);
+    console.log(`${path.relative(ROOT, path.join(folder, file.name))}: ${file.pieces} pieces${file.zip ? `, ${file.files} files` : ''}`);
   }
 }

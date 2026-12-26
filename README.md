@@ -37,7 +37,7 @@ Run these inside `viewer\`:
 - `node identify.js <set>` links each LEGO ID to an LDraw part.
 - `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving.
 - `node join-booklets.js <set> <booklet.pdf>` puts a finished booklet's model on what the booklets before it built, and writes the booklet's last steps. It tries every place where free studs meet, on level and leaning plates, compares each with the last page, turns a hinge under it a little if that fits better, and stops when two places fit about as well. Do the booklets in order. Add `--dry` to try it without saving, `--replace` to write the steps again, and `--quick` to look only from the side this set is printed from.
-- `node export-ldraw.js <set> <booklet.pdf> [step] [--all]` writes the LDraw file described under Export to `exports\<set>\`.
+- `node export-ldraw.js <set> <booklet.pdf> [step] [--all] [--zip]` writes the LDraw file or zip described under Export to `exports\<set>\`.
 - `node cut-decals.js <set>` cuts the prints and stickers listed in `data\<set>\decals.json` out of the booklets and a scan of the sticker sheet in `stickers\`. The viewer and the exports then show them on their pieces. The pictures are LEGO's artwork, so they stay out of this repository.
 - `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
 - `node overlaps.js <set> <booklet.pdf> [step] [--joins]` lists pieces whose plastic goes into each other, and how deep. With `--joins` it only looks between booklets.
@@ -56,6 +56,8 @@ Open a step in the viewer. Both buttons save an LDraw file (`.ldr`) to your down
 - **Export This Step** has the model as shown, without the `0 STEP` lines of the steps before it.
 
 The booklet sometimes starts a separate build and joins it later. **Export All Steps** saves one file for each build until they are joined, named by its steps. From then on the joined build is a submodel with its own steps. The last steps of booklets 2 to 4 hold everything built so far in one file.
+
+Tick **With parts (.zip)** for programs that have no LDraw parts library. Each file then comes as a zip with the model at the top, and beside it every part file it uses, unchanged, in the usual LDraw folders (`parts\`, `parts\s\`, `p\` and so on), plus the LDraw colors and the parts' license. `README.txt` in the zip lists the parts that stand in for a slightly different piece. Stickers are in it once they are drawn as LDraw parts (`drawn` in `decals.json`); until then their pieces are plain. Leave it off for BrickLink Studio.
 
 Every export is read back and compared with the step's model before it is saved.
 

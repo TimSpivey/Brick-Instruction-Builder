@@ -197,7 +197,7 @@ async function showModel() {
   $('model-title').textContent = `${bookletName(state.booklet)}, step ${state.step}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
-  $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = !file;
+  $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = $('export-zip-label').hidden = !file;
   if (!again) { $('compare-tools').hidden = true; $('print-mix').value = 0; }
   if (!file) {
     modelView.clear();
@@ -219,12 +219,12 @@ async function exportSteps(button, all) {
   button.disabled = true;
   $('model-message').textContent = '';
   try {
-    const response = await fetch(`/api/export?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}&step=${state.step}${all ? '&all' : ''}`);
+    const response = await fetch(`/api/export?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}&step=${state.step}${all ? '&all' : ''}${$('export-zip').checked ? '&zip' : ''}`);
     if (!response.ok) throw new Error(await response.text());
     const made = await response.json();
     for (const file of made) {
       const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([file.text], { type: 'text/plain' }));
+      link.href = URL.createObjectURL(file.zip ? new Blob([Uint8Array.from(atob(file.zip), (c) => c.charCodeAt(0))], { type: 'application/zip' }) : new Blob([file.text], { type: 'text/plain' }));
       link.download = file.name;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
