@@ -37,11 +37,20 @@ Run these inside `viewer\`:
 - `node scan.js <set>` finds the steps and pieces in the booklets. It never touches the corrections made by hand.
 - `node identify.js <set>` links each LEGO ID to an LDraw part.
 - `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving, or `--trial` to place a finished step as if its booklet did not outline new pieces and compare that with the saved model. Where the pictures are not enough, `--assembly <file.ldr>` gives how the pieces of a small assembly go together, `--rest "x,y,z,turn"` gives where a piece lies that nothing holds, and `--without <element>` leaves a piece out.
+- `node build-set.js <set>` does that for every step without a model, one after the other. See "Build a whole set" below.
 - `node join-booklets.js <set> <booklet.pdf>` puts a finished booklet's model on what the booklets before it built, and writes the booklet's last steps. It tries every place where free studs meet, on level and leaning plates, compares each with the last page, turns a hinge under it a little if that fits better, and stops when two places fit about as well. Do the booklets in order. Add `--dry` to try it without saving, `--replace` to write the steps again, and `--quick` to look only from the side this set is printed from.
 - `node export-ldraw.js <set> <booklet.pdf> [step] [--all] [--zip | --io]` writes the file described under Export to `exports\<set>\`.
 - `node cut-decals.js <set>` cuts the prints and stickers listed in `data\<set>\decals.json` out of the booklets and a scan of the sticker sheet in `stickers\`. The viewer and the exports then show them on their pieces. The pictures are LEGO's artwork, so they stay out of this repository.
 - `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
 - `node overlaps.js <set> <booklet.pdf> [step] [--joins]` lists pieces whose plastic goes into each other, and how deep. With `--joins` it only looks between booklets.
+
+## Build a whole set
+
+Press **Build this set** in the viewer. It reads the booklets first if that was not done yet, then builds every step that has no model, and shows each one as it is done. It goes on when you close the page, as long as the viewer's own window stays open. **Stop** ends it, and **Carry on building** starts again at the first step without a model.
+
+It stops by itself at a step it is not sure of, cannot work out or takes more than 15 minutes over, or when a piece it would build on is marked wrong, and says why. Once that step has a model, it can carry on. Models that are there already are never changed. The last lines of what went wrong are in `data\<set>\build.json`.
+
+Each booklet starts from an empty model. Setting a later booklet's model on the earlier ones is still done with `join-booklets.js`.
 
 ## Checking a step
 

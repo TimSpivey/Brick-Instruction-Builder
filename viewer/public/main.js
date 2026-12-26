@@ -2,6 +2,7 @@ import { createPageView } from './page-view.js';
 import { createModelView } from './model-view.js';
 import { createOverlay, contains } from './step-overlay.js';
 import { createChecks } from './step-checks.js';
+import { createBuildBar } from './build-bar.js';
 import { openPiece, closePieces } from './piece-window.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,15 @@ const checks = createChecks({
   save: (body) => post('/api/checks', { booklet: fileName(), ...body }),
   open: (step, booklet = fileName()) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)),
 }, modelView);
+const buildBar = createBuildBar({
+  get set() { return state.booklet && setName(); },
+  get booklet() { return fileName(); },
+  get step() { return state.step; },
+  save: (body) => post('/api/build', body),
+  open: (step, booklet) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)),
+  nameOf: (booklet) => bookletName(`${setName()}/${booklet}`).toLowerCase(),
+  scanned() { if (set?.unscanned && set.set === setName()) { set = null; openBooklet(state.booklet, state.page); } },
+});
 // "Booklet 2": where a booklet comes in its set.
 const bookletName = (path, paths = files.booklets.map((b) => b.path)) => `Booklet ${paths.filter((p) => p.split('/')[0] === path.split('/')[0]).indexOf(path) + 1}`;
 const stepName = (step) => (Number.isInteger(step) ? `Step ${step}` : step);
@@ -299,6 +309,7 @@ async function refreshFiles() {
   if (models !== built && !first) checks.load(); // a model changed, so its check may no longer hold
   built = models;
   showModel();
+  await buildBar.load();
 }
 let offline = false;
 async function poll() {

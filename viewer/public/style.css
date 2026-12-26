@@ -30,6 +30,10 @@ button:disabled { opacity: .4; cursor: default; }
 #overlay .item { fill: transparent; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; outline: none; }
 #overlay .item:hover, #overlay .item:focus-visible { fill: rgb(30 90 168 / .14); stroke: #1e5aa8; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
+#build-progress { flex: 0 1 140px; accent-color: #1e5aa8; }
+#build-text { flex: 1 1 260px; }
+#build-following { display: flex; align-items: center; gap: 6px; }
+#build-following input { height: auto; }
 #step-pages { margin-right: auto; }
 #step-pages button { margin-left: 4px; }
 #step-pages button[aria-pressed=true] { background: #1e5aa8; border-color: #1e5aa8; color: #fff; }

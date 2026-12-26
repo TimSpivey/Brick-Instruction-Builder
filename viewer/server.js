@@ -2,6 +2,7 @@
 // Reads ../booklets/<set>/*.pdf, ../models/<set>/<booklet>/step-NNN.ldr, the parts library in
 // ../ldraw and the results of scan.js and identify.js in ../data/<set>.
 // Writes only what is corrected or checked in the viewer: ../data/<set>/step-rectangles.json, pieces.json, checks.json and part-checks.json.
+// The "Build this set" button also lets build-set.js write the models that are missing.
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -10,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
+import { buildStatus, startBuild, stopBuild } from './build-set.js';
 import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -304,7 +306,12 @@ async function savePartCheck(folder, { set, element, state, note, part, colour }
     if (state) all[element] = { state, note, part, colour, at: new Date().toISOString() }; else delete all[element];
   });
 }
-const SAVE = { '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+// "Build this set": starts or stops the builder, which goes on by itself in this server.
+function changeBuild(folder, { set, action }) {
+  if (action !== 'start' && action !== 'stop') throw bad('Unknown action');
+  try { if (action === 'start') startBuild(set); else stopBuild(set); } catch (e) { throw bad(e.message); }
+}
+const SAVE = { '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
@@ -393,6 +400,11 @@ async function handle(req, res) {
   if (pathname === '/api/set') {
     const set = url.searchParams.get('set') ?? '';
     return sendJson(res, /^\w+$/.test(set) ? await readSet(set) : null);
+  }
+  if (pathname === '/api/build') {
+    const set = url.searchParams.get('set') ?? '';
+    if (!/^\w+$/.test(set)) throw bad('Unknown set');
+    return sendJson(res, await buildStatus(set));
   }
   if (pathname === '/api/model') {
     const full = inside(MODELS, url.searchParams.get('path') ?? '');
