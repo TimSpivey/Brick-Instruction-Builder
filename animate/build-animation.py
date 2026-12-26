@@ -1,4 +1,4 @@
-# Usage: blender -b --factory-startup -P animate/build-animation.py -- <set> <booklet> <first step> <last step> [--frames folder part/parts] [--join folder out.mp4] [--stills folder] [--photo out.png frame] [--blend out.blend] [--real] [--check]
+# Usage: blender -b --factory-startup -P animate/build-animation.py -- <set> <booklet> <first step> <last step> [--frames folder part/parts] [--join folder out.mp4] [--stills folder [--of steps]] [--photo out.png frame] [--blend out.blend] [--real] [--check]
 # Builds a Blender scene from the step models in models\<set>\<booklet> and animates every step from <first> to <last>.
 # What stood before <first> is there from the start. 
 # --frames renders a share of the frames as pictures, so several can run at once and a stopped render can go on; --join makes
@@ -15,6 +15,7 @@
 # LDraw: 1 unit is 0.4 mm and Y points down. Everything hangs under one empty that turns that into Blender's space,
 # where 100 LDraw units are 1.
 import bpy, sys, os, re, json, math, random, csv
+from collections import Counter
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -199,7 +200,7 @@ WORLD = Matrix(((S, 0, 0, 0), (0, 0, S, 0), (0, -S, 0, 0), (0, 0, 0, 1)))
 root = empty('Model', None, WORLD)
 
 class Build:
-    def __init__(self, number): self.number, self.items, self.root, self.steps, self.offset, self.above = number, [], None, [], Vector(), Matrix()
+    def __init__(self, number): self.number, self.items, self.root, self.steps, self.start, self.above = number, [], None, [], Matrix(), Matrix()
 
 def create(item, parent):
     if item.items is None:
@@ -242,13 +243,17 @@ for step in range(FIRST - 1, LAST + 1):
         if not mine:   # the same pieces, but something on a hinge was turned while joining
             count_of = lambda items: sorted((q.name, q.colour) for i in items for q, _ in i.pieces())
             mine = [i for i in fresh if i.items is not None and count_of(i.items) == count_of(joined.items)]
+            loose_ones = []
             if not mine:   # most of it as one assembly, the rest as loose pieces
-                spare = lambda i: [q for q in count_of(joined.items) if q not in count_of(i.items)]
-                mine = [i for i in fresh if i.items is not None and len(i.items) > 1 and not [q for q in count_of(i.items) if q not in count_of(joined.items)] and len(spare(i)) <= 2]
+                spare = lambda i: list((Counter(count_of(joined.items)) - Counter(count_of(i.items))).elements())
+                mine = [i for i in fresh if i.items is not None and len(i.items) > 1 and not Counter(count_of(i.items)) - Counter(count_of(joined.items)) and len(spare(i)) <= 2]
                 for q in spare(mine[0]) if mine else []:
                     loose = next((i for i in fresh if (i.name, i.colour) == q), None)
-                    if loose: fresh.remove(loose)
-            if mine: print(f'WARNING step {step}: the build changes shape when it is joined')
+                    if loose: fresh.remove(loose); loose_ones.append(loose)
+            if mine:
+                print(f'WARNING step {step}: the build changes shape when it is joined')
+                for l in loose_ones:   # stays hinged to the build, and turns on its pin to fit where it lands
+                    old = min((i for i in joined.items if (i.name, i.colour) == (l.name, l.colour)), key=lambda i: (mine[0].at @ i.at.translation - l.at.translation).length); l.obj, l.shown = old.obj, old.shown; kept.append(l); joined.hinged = getattr(joined, 'hinged', []) + [(old, l)]
         if not mine: raise SystemExit(f'Step {step} does not hold the build that should be joined')
         mine[0].build = joined; joined.above = mine[0].at
         if getattr(current, 'onto', False) and not current.items:
@@ -315,6 +320,19 @@ def still(items, by=Vector()):
             out.append(stands[k])
     return out
 AXES = [Vector(v) for v in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1))]
+titles = {}
+def is_pin(name):
+    if name not in titles: titles[name] = open(find(name), encoding='utf8', errors='replace').readline()
+    return re.match(r'0 [=~_]?Technic (Axle )?Pin', titles[name]) is not None
+def pins(item, before, by=Vector()):
+    """The directions of the pins that hold an item: its own, and those near it. A pin lies along its own X."""
+    lo, hi = box([item]); out = []
+    for q, at in [*item.pieces(), *[(q, Matrix.Translation(by) @ at) for b in before for q, at in b.pieces()]]:
+        if is_pin(q.name) and all(lo[k] - 12 < at.translation[k] < hi[k] + 12 for k in range(3)):
+            d = axis(at)
+            if not any(abs(d.dot(o)) > .99 for o in out): out += [d, -d]
+    return out
+def mover(item): return paths.Moving([(at, shape(q.name)) for q, at in item.pieces()])
 def ways(item, before, group, around, far=FAR, there=(), by=Vector(), hover=HOVER):
     """The stops of an item on its way in, clear of what stands before it, and of `there` when it is put together `by` away."""
     d = approach(item, before, group); turn = item.at.to_3x3(); moving = paths.Moving([(at, shape(q.name)) for q, at in item.pieces()])
@@ -323,7 +341,7 @@ def ways(item, before, group, around, far=FAR, there=(), by=Vector(), hover=HOVE
     a = math.radians(around); to = Vector((math.sin(a), 0, -math.cos(a)))   # where the camera is: come in from its side
     sides = sorted([*AXES, Vector((0, -1, 0))], key=lambda s: -s.dot(to))
     if not before: return [d * far, d * hover, Vector()]
-    stops, note = paths.find(moving, still(before) + still(there, -by), d, others, sides, far, hover)
+    stops, note = paths.find(moving, still(before) + still(there, -by), d, others, sides, far, hover, pins(item, before) + pins(item, there, -by))
     if note: notes.append((p['step'], item.name, note)); print('WAY', p['step'], item.name, note)
     if far != WAIT: item.flight = fly(item, moving, stops, still(before) + still(there, -by), sides, run)
     return stops
@@ -346,13 +364,52 @@ def fly(item, moving, stops, near, sides, run):
         if name == 'straight' or not any(moving.at(pivot, turned, by).hits(Vector(), near) for by, turned in flight): break
     item.style = name
     return flight
+def local(b, x):
+    """Where a build's empty goes, for a build that is moved by x in the space of the build it will join."""
+    return b.above.inverted() @ x @ b.above
+def carry(b, keys):
+    """keys: (frame, x), often enough to be joined by straight lines."""
+    o = b.root; o.rotation_mode = 'QUATERNION'; last = None
+    for f, x in keys:
+        o.location, q, _ = local(b, x).decompose()
+        if last and q.dot(last) < 0: q.negate()
+        o.rotation_quaternion = last = q
+        o.keyframe_insert('location', frame=f * FPS / 24); o.keyframe_insert('rotation_quaternion', frame=f * FPS / 24)
+    for c in o.animation_data.action.fcurves:
+        for k in c.keyframe_points:
+            if k.co.x >= keys[0][0] * FPS / 24 - .01: k.interpolation = 'LINEAR'
+def smooth(t, power=3): return (2 * t) ** power / 2 if t < .5 else 1 - (2 - 2 * t) ** power / 2
+def swing_in(item, before):
+    """A beam on a pin: pushed on nearly upright, then swung down, as the booklet's yellow arrows show. Returns a function
+    from (slide 0 to 1, swing 0 to 1) to a movement, and a note."""
+    loose = [old for old, _ in getattr(item.build, 'hinged', [])]
+    parts = [(at, shape(q.name)) for i in item.items for q, at in i.pieces(item.at)]; body = paths.Moving(parts); lo, hi = box([item]); middle = Vector([(a + b) / 2 for a, b in zip(lo, hi)])
+    still_ones = still(before); tried = []
+    turns = [item.at @ i.at for i in loose]
+    for q, at in [(q, at) for b in before for q, at in b.pieces()] + list(item.pieces()):
+        if not is_pin(q.name) or not all(lo[k] - 14 < at.translation[k] < hi[k] + 14 for k in range(3)): continue
+        if any((at.translation - t.translation).length < 25 for t in turns): continue   # the pin of the loose piece, at the other end
+        pivot, d = at.translation, axis(at); arm = middle - pivot; arm -= d * arm.dot(d)
+        if arm.length < 15: continue
+        near = [s for s in still_ones if all(s.lo[k] - 24 < pivot[k] < s.hi[k] + 24 for k in range(3))]
+        for angle in sorted((80, -80, 65, -65, 50, -50, 35, -35), key=lambda a: (-abs(a) if (Matrix.Rotation(math.radians(a), 3, d) @ arm).y < arm.y else 100 - abs(a))):
+            for side in (d, -d):
+                def pose(slide, down, pivot=pivot, d=d, angle=angle, side=side):
+                    return Matrix.Translation(side * 70 * (1 - slide)) @ Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(angle) * (1 - down), 4, d) @ Matrix.Translation(-pivot)
+                def hit(slide, down, but=()):
+                    x = pose(slide, down); return paths.Moving.at(body, Vector(), x.to_3x3(), x.translation).hits(Vector(), still_ones, but)
+                if not hasattr(body, 'held'): body.held = body.rest(still_ones)
+                bad = next((f'{h} while sliding on, at {k}' for k in range(0, 13) if (h := hit(k / 12, 0, near))), None) or next((f'{h} while swinging, {round(abs(angle) * (1 - k / 24))} degrees up' for k in range(0, 24) if (h := hit(1, k / 24, near if k < 20 else near + body.held))), None)
+                if not bad: return pose, f'swings {angle} degrees on its pin'
+                tried.append(bad)
+    return None, 'no swing: ' + '; '.join(sorted(set(tried), key=tried.count, reverse=True)[:3])
 def lift(b, item, stops, start, end, by=Vector()):
     """Raises a build from the table while something goes on from below."""
     if stops[-2].y < 5: return
     low = max(v.y for v in points([item])) + stops[-2].y; up = low - max(v.y for v in points(p['before'] + p['fresh'])) + 6
     if up <= 0: return
-    o = b.offset if b.root.animation_data or hasattr(b, 'parent') else Vector()
-    move(b.root, Vector(), [(start - 3, o, 'CUBIC', 'EASE_IN_OUT'), (start + 5, o + Vector((0, -up, 0)), 'CONSTANT', 'AUTO'), (end + 1, o + Vector((0, -up, 0)), 'CUBIC', 'EASE_IN_OUT'), (end + 9, o, 'CONSTANT', 'AUTO')])
+    def at(up): return local(b, Matrix.Translation(Vector((0, -up, 0))) @ b.start).translation
+    move(b.root, Vector(), [(start - 3, at(0), 'CUBIC', 'EASE_IN_OUT'), (start + 5, at(up), 'CONSTANT', 'AUTO'), (end + 1, at(up), 'CUBIC', 'EASE_IN_OUT'), (end + 9, at(0), 'CONSTANT', 'AUTO')])
     p['settle'] = 4
 def drop(item, stops, start, first):
     show(item, start); end = start + IN + SNAP; land(end, item, 'first' if first else 'piece'); o = item.obj; place = item.at.translation
@@ -373,17 +430,26 @@ def drop(item, stops, start, first):
 def points(items, above=Matrix()):
     return [above @ at @ v for i in items for p, at in i.pieces() for v in shape(p.name)[0]]
 
+def box(items):
+    p = points(items); return [min(v[k] for v in p) for k in range(3)], [max(v[k] for v in p) for k in range(3)]
+
 # Where a separate build stands while it is made: beside its place, on the side it comes in from.
 for p in plan:
     b = p['joined']
     if not b: continue
-    m = MOTIONS.get(str(p['step']), {})
-    b.offset = Vector(m.get('beside', [150, 0, -60])); b.parent = p['build']
+    m = MOTIONS.get(str(p['step']), {}); b.parent = p['build']; b.last = p
+    if 'beside' in m: b.start = Matrix.Translation(b.above.to_3x3() @ Vector(m['beside'])); continue
+    lo, hi = box([i for i in p['fresh'] if i.build]); LO, HI = box(p['before']); a = math.radians((p['printed'] or (-57.5, 35))[0])
+    side = max(AXES, key=lambda v: v.dot(Vector((math.cos(a), 0, math.sin(a)))) + .6 * v.dot(Vector((math.sin(a), 0, -math.cos(a)))))
+    k = 0 if side.x else 2; mid = Vector([(x + y) / 2 for x, y in zip(lo, hi)]); go = Vector((0, HI[1] - hi[1], 0))
+    go[k] = HI[k] + 60 - lo[k] if side[k] > 0 else LO[k] - 60 - hi[k]
+    up = -b.above.to_3x3().col[1].normalized()   # made upright, also when it leans in its place
+    b.start = Matrix.Translation(go + mid) @ up.rotation_difference(Vector((0, -1, 0))).to_matrix().to_4x4() @ Matrix.Translation(-mid)
 def space(b):
     """From a build's own space to the root, while it stands beside its place."""
     m = Matrix()
     while True:
-        m = b.above @ Matrix.Translation(b.offset) @ m
+        m = b.start @ b.above @ m
         if not hasattr(b, 'parent'): return m
         b = b.parent
 
@@ -413,6 +479,8 @@ def frame(pts, turns, up):
         for v in pts: v = v - middle; far = max(far, abs(v.dot(right)) / (TAN * .72) + v.dot(back), abs(v.dot(top)) / (TAN * 9 / 16 * .74) + v.dot(back))
     return dict(aim=WORLD.inverted() @ middle, size=far, turn=turns[0], up=up)
 TAN = 18 / 70
+for q in plan:
+    if q['joined']: carry(q['joined'], [(0, q['joined'].start)])
 shots, now = [], 6
 for p in plan:
     b, step, m = p['build'], p['step'], MOTIONS.get(str(p['step']), {})
@@ -448,13 +516,42 @@ for p in plan:
     p['start'] = begin
     for item in group:
         if item.build:   # A finished build, brought in from beside the model
-            j = item.build; r = j.root; way = Vector(m['from']) if 'from' in m else Vector((0, -1, 0))
-            show_at = now + 2
-            if m.get('slide'): stops = [(show_at, j.offset, 'CUBIC', 'EASE_IN_OUT'), (show_at + 24, way * 150, 'QUAD', 'EASE_IN_OUT'), (show_at + 40, Vector(), 'CONSTANT', 'AUTO')]
-            else: stops = [(show_at, j.offset, 'CUBIC', 'EASE_IN_OUT'), (show_at + 15, way * 75, 'CUBIC', 'EASE_IN'), (show_at + 23, Vector(), 'CONSTANT', 'AUTO')]
-            hit = paths.Moving([(at, shape(q.name)) for q, at in item.pieces()]).way([item.at.to_3x3() @ s[1] for s in stops], still(before), paths.PIN, tell=True)
-            if hit: notes.append((step, item.name, f'the finished build hits {hit}')); print('WAY', *notes[-1])
-            r.location = j.offset; move(r, Vector(), stops); now = stops[-1][0]; land(now, item, 'sub-build')
+            j = item.build; turn = item.at.to_3x3(); way = turn @ Vector(m['from']) if 'from' in m else Vector((0, -1, 0)); now += 2
+            here = j.start.translation + j.start.to_3x3() @ item.at.translation - item.at.translation; pose = None   # how far the middle has to go
+            lean = lambda k: Matrix.Translation(item.at.translation) @ j.start.to_quaternion().slerp(Matrix().to_quaternion(), k).to_matrix().to_4x4() @ Matrix.Translation(-item.at.translation)
+            body = mover(item)
+            if m.get('slide'):
+                stops, times = [here, way * 150, Vector()], [24, 16]; hit = body.way(stops, still(before), paths.PIN, body.rest(still(before)), True); note = hit and f'NO CLEAR WAY for the build, hits {hit}'
+            else:
+                up = -turn.col[1].normalized(); stops, note = paths.bring(body, still(before), here, [way, up, *AXES], pins(item, before)); times = None
+                if note:
+                    pose, told = swing_in(item, before); note = told if pose else f'{note}; {told}'
+                stops = stops or [here, way * 75, Vector()]; times = [15, 8] if len(stops) == 3 else [11] * (len(stops) - 2) + [8]
+            if note: notes.append((step, item.name, note)); print('WAY', *notes[-1])
+            keys = []
+            if pose:
+                high = Matrix.Translation(Vector((0, min(-60, box(before)[0][1] - box([item])[1][1]), 0)))
+                a, b2 = j.start, pose(0, 0); top = high @ b2; qa, qb = a.to_quaternion(), b2.to_quaternion(); c = item.at.translation
+                for k in range(25):   # up and over in a bow, turning on the way
+                    u = smooth(k / 24); q = qa.slerp(qb, u); at = (a @ c).lerp(b2 @ c, u) + Vector((0, -1, 0)) * 90 * math.sin(math.pi * u)
+                    keys.append((now + k, Matrix.Translation(at) @ q.to_matrix().to_4x4() @ Matrix.Translation(-c)))
+                now += 24
+                keys += [(now + k, pose((k / 8) ** 2, 0)) for k in range(1, 9)]; now += 8; land(now, item, 'sub-build'); now += 3
+                keys += [(now + k, pose(1, (k / 18) ** 2)) for k in range(0, 19)]
+                for old, new in getattr(j, 'hinged', []):   # the loose piece at the end keeps to the beam, then settles level
+                    o = old.obj; o.rotation_mode = 'QUATERNION'; q0 = old.at.to_quaternion(); fit = item.at.inverted() @ new.at; q1 = fit.to_quaternion()
+                    if q0.dot(q1) < 0: q1.negate()
+                    for f, at, q in ((now + 8, old.at.translation, q0), (now + 18, fit.translation, q1)):
+                        o.location, o.rotation_quaternion = at, q; o.keyframe_insert('location', frame=T(f)); o.keyframe_insert('rotation_quaternion', frame=T(f))
+                now += 18
+            else:
+                long = sum(times); f = now
+                for n, (a, b2, t) in enumerate(zip(stops, stops[1:], times)):
+                    for k in range(t + 1 if n == len(times) - 1 else t):
+                        u = (k / t) ** 2 if n == len(times) - 1 and not m.get('slide') else smooth(k / t, 2 if n else 3); keys.append((f + k, Matrix.Translation(a.lerp(b2, u)) @ lean(u if not n else 1)))
+                    f += t
+                now = f
+            carry(j, keys); land(now, item, 'sub-build')
         elif item.items is not None:   # A small assembly, put together just before its place
             stops = ways(item, before, group, around, far=WAIT); wait = stops[0]; done = []; inner = order(item.items, []); back = item.at.to_3x3().inverted()
             t = now; there = [Item(q.colour, item.at.inverted() @ at, q.name, None) for b in before for q, at in b.pieces()]
@@ -529,8 +626,11 @@ if REAL:
 if option('--blend'): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(option('--blend')))
 if option('--stills'):
     r.resolution_percentage = 50
+    chosen = option('--of') and {int(x) for x in option('--of').split(',')}   # six moments of these steps only
     for p in plan:
-        for tag, f in (('a', T(p['start'] + p['end']) // 2), ('b', T(p['end']) - 1)):
+        if chosen and p['step'] not in chosen: continue
+        a, b = p['start'], p['end']
+        for tag, f in ((f'{i}', T(a + (b - a) * i / 6) - (i == 6)) for i in range(1, 7)) if chosen else (('a', T(a + b) // 2), ('b', T(b) - 1)):
             scene.frame_set(f); r.filepath = os.path.join(os.path.abspath(option('--stills')), f'{p["step"]:03}{tag}.png'); bpy.ops.render.render(write_still=True)
     r.resolution_percentage = 100
 if option('--frames', 2):
