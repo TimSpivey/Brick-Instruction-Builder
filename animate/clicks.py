@@ -20,22 +20,23 @@ def click():
     return room / np.abs(room).max() * .45
 
 def recorded(folder):
-    """The recorded clicks that <folder>\\mix.json names, each with the moment of its snap."""
-    out = []
-    for name in json.load(open(os.path.join(folder, 'mix.json'), encoding='utf8')):
+    """The recorded clicks that <folder>\\mix.json names, each with the moment of its snap: some for pieces, and deeper ones
+    for whole builds that join."""
+    out = []; mix = json.load(open(os.path.join(folder, 'mix.json'), encoding='utf8'))
+    for name in mix['pieces'] + mix['builds']:
         with wave.open(os.path.join(folder, name + '.wav')) as w: x = np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, w.getnchannels()) / 32768
-        out.append((name, x, int(np.abs(x).max(axis=1).argmax())))
+        out.append((name, x, int(np.abs(x).max(axis=1).argmax()), name in mix['builds']))
     return out
 
 def write(landings, seconds, path, folder=SOUNDS):
     """landings: dicts with time and kind. The kind 'first' has nothing to click onto yet, so it is silent. Recorded clicks
     are mixed, never one of the last three again; without them it is the made click everywhere."""
     out = np.zeros((int(seconds * RATE) + RATE, 2)); rnd = random.Random(76467); last = []; used = []
-    sounds = recorded(folder) if os.path.exists(os.path.join(folder, 'mix.json')) else [('made', np.repeat(click()[:, None], 2, axis=1), int(.014 * RATE))]
-    heard = sorted(l['time'] for l in landings if l['kind'] != 'first')
-    for time in heard:   # softer only where clicks run into each other
-        name, x, snap = rnd.choice([s for s in sounds if s[0] not in last] or sounds); last = (last + [name])[-min(3, len(sounds) - 1):] if len(sounds) > 1 else []; used.append(name)
-        n = int(time * RATE) - snap; x = x[max(0, -n):]; n = max(0, n); out[n:n + len(x)] += .6 * x / sum(abs(o - time) < .06 for o in heard) ** .7
+    sounds = recorded(folder) if os.path.exists(os.path.join(folder, 'mix.json')) else [('made', np.repeat(click()[:, None], 2, axis=1), int(.014 * RATE), False)]
+    heard = sorted((l['time'], l['kind'] == 'sub-build') for l in landings if l['kind'] != 'first')
+    for time, build in heard:   # softer only where clicks run into each other
+        fresh = [s for s in sounds if s[0] not in last] or sounds; name, x, snap, _ = rnd.choice([s for s in fresh if s[3] == build] or fresh); last = (last + [name])[-min(3, len(sounds) - 1):] if len(sounds) > 1 else []; used.append(name)
+        n = int(time * RATE) - snap; x = x[max(0, -n):]; n = max(0, n); out[n:n + len(x)] += .6 * x / sum(abs(o - time) < .06 for o, _ in heard) ** .7
     out = np.tanh(out[:int(seconds * RATE)])
     with wave.open(path, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(RATE); w.writeframes((out * 32767).astype('<i2').tobytes())
