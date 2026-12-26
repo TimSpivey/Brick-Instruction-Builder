@@ -247,11 +247,13 @@ if (step > 1 && !joins && regions.length > 1) {
       await open();
     }
     // The numbers can go on there, left of a line, and "2x" says how often it is built (step 16 of booklet 3).
-    const more = await numbered(), line = (await findPictures(page, height, pdfjs.OPS)).lines.find((o) => o[2] - o[0] < 3 && o[3] - o[1] > 0.6 * height && more.shown.length > 1 && more.shown.every((r) => r && r[2] < o[0]));
+    const more = await numbered(), { lines } = await findPictures(page, height, pdfjs.OPS), all = more.shown.length > 1 && more.shown.every(Boolean), beside = lines.find((o) => o[2] - o[0] < 3 && o[3] - o[1] > 0.6 * height && all && more.shown.every((r) => r[2] < o[0]));
+    // Or above a line across the page (step 34 of booklet 4).
+    const across = !beside && lines.find((o) => o[3] - o[1] < 3 && o[2] - o[0] > 0.6 * page.getViewport({ scale: 1 }).width && all && more.shown.every((r) => r[3] < o[1])), line = beside ?? across;
     if (line && more.numbers.every(([n], i) => n === numbers.length + i + 1)) {
       if (benched) {
         // A sign to turn the model belongs to the picture it is nearest to, and is no part of it.
-        const wide = Math.round(line[0] * SCALE), all = canvas.getContext('2d').getImageData(0, 0, wide, canvas.height), images = cut(more.shown);
+        const all = canvas.getContext('2d').getImageData(0, 0, beside ? Math.round(line[0] * SCALE) : canvas.width, beside ? canvas.height : Math.round(line[1] * SCALE)), images = cut(more.shown);
         for (const [l, t, r, b] of turnSigns(all, SCALE)) {
           const far = more.shown.map(([x, y, X, Y], i) => ({ i, far: Math.hypot(Math.max(0, x * SCALE - r, l - X * SCALE), Math.max(0, y * SCALE - b, t - Y * SCALE)) })).sort((a, c) => a.far - c.far)[0].i, image = images[far], [x0, y0] = more.shown[far].map((v) => Math.round((v - 2) * SCALE)), bare = edgeColour(image);
           image.turned = true;
@@ -260,9 +262,9 @@ if (step > 1 && !joins && regions.length > 1) {
         }
         benched.push(...images);
       }
-      const times = (await page.getTextContent()).items.map((t) => [/^(\d)\s*x$/.exec(t.str.trim()), t]).find(([m, t]) => m && t.height > 18 && t.transform[4] < line[0]);
+      const times = (await page.getTextContent()).items.map((t) => [/^(\d)\s*x$/.exec(t.str.trim()), t]).find(([m, t]) => m && t.height > 18 && (beside ? t.transform[4] < line[0] : height - t.transform[5] < line[1]));
       if (times) twice = Number(times[0][1]);
-      region = { ...region, rect: [line[2] + 1, ...region.rect.slice(1)] };
+      region = { ...region, rect: beside ? [line[2] + 1, ...region.rect.slice(1)] : [region.rect[0], line[3] + 1, ...region.rect.slice(2)] };
       console.log(`The pictures go on to ${numbers.length + more.numbers.length} on the next page${twice > 1 ? `, built ${twice} times` : ''}`);
     }
   }

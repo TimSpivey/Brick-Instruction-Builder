@@ -13,7 +13,7 @@ import { closeup, settle } from './closeup.js';
 import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
 import { pin, pinned } from './pins.js';
-import { pluggedPairs, standsOn, overPin } from './plugs.js';
+import { pluggedPairs, pinStacks, standsOn, overPin } from './plugs.js';
 import { fits } from './fits.js';
 import { ends, standing, against } from './ends.js';
 
@@ -149,17 +149,23 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
     // One piece and nothing left to add: this picture shows a sticker going on it (step 88).
     if (built.length === 1 && !left.length) return;
     const least = picture.w * picture.h * 0.004;
-    const arrows = shapes(picture, (v) => v === RED, Math.max(least / 8, 40)).map((s) => arrow(s, picture.w));
+    const strokes = shapes(picture, (v) => v === RED, 12), least0 = Math.max(least / 8, 40), heads = strokes.filter((s) => s.dots.length >= least0);
+    // The shaft can be cut off from its head by a pixel or two (step 34 of booklet 4).
+    for (const s of heads) for (const t of [...strokes, ...strokes].filter((t) => !heads.includes(t))) if (!s.with?.has(t) && t.box[2] - t.box[0] < 0.6 * (s.box[2] - s.box[0]) && Math.abs(t.box[0] + t.box[2] - s.box[0] - s.box[2]) < 6 && t.box[3] - t.box[1] > 1.5 * (t.box[2] - t.box[0]) && Math.max(t.box[1] - s.box[3], s.box[1] - t.box[3]) < 6) { (s.with ??= new Set()).add(t); s.dots.push(...t.dots); s.box = s.box.map((v, k) => Math[k < 2 ? 'min' : 'max'](v, t.box[k])); }
+    const arrows = heads.map((s) => arrow(s, picture.w));
     // Joins a shape that is pulled apart from the pieces so far. `origin` is where those stand on the page.
     const attach = (moving, arrows, origin, down) => {
       const list = recognise(picture, moving, left, camera), best = list[0];
     // Pulled apart means moved straight up or down, so it can only join where the page's left-to-right place agrees.
       const top = down !== !!camera.over, level = top ? 'on top' : 'underneath', page = origin.aim ? origin : camera, off = (o) => Math.abs(project(o.move, page)[0] * page.scale - (best.x - origin.x)) / page.scale;
-      const spots = joinSpots(bodies(), [body(best.piece.part, turned(best.q))]).filter((o) => o.level === level && off(o) < 2.5).map((o) => {
+      const inLine = (wide) => joinSpots(bodies(), [body(best.piece.part, turned(best.q))]).filter((o) => o.level === level && off(o) < 2.5 + wide).map((o) => {
         const points = [...o.covers, ...o.holds].map(({ at }) => { const y = top ? o.move[1] + shape(best.piece.part).bottom : o.move[1], [px, py] = project([at[0], y, at[1]], page); return [origin.x + px * page.scale, origin.y + py * page.scale]; });
         const miss = arrows.map((a) => Math.min(...points.map(([x]) => Math.abs(x - a.x))) / camera.scale), far = arrows.map((a) => Math.min(...points.map(([x, y]) => Math.hypot(x - a.x, y - a.tip))) / camera.scale);
-        return { ...o, missed: miss.filter((m) => m > 3).length, far: far.reduce((x, y) => x + y, 0) / far.length };
+        return { ...o, missed: miss.filter((m) => m > 3 + wide).length, far: far.reduce((x, y) => x + y, 0) / far.length };
       }).sort((x, y) => x.missed - y.missed || x.far - y.far);
+      let spots = inLine(0);
+      // Pulled far apart, the perspective moves it sideways a bit (the stack of step 29 of booklet 4).
+      if (!spots.length || spots[0].missed) { const wide = inLine(Math.min(4, 0.03 * Math.abs(best.y - origin.y) / camera.scale)); if (wide.length === 1 && !wide[0].missed) spots = wide; }
       if (!spots.length || spots[0].missed) log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, agreement ${best.score.toFixed(3)}, ${spots.length} spots in line, the best ${spots[0]?.far.toFixed(1)} from the arrows`);
       if ((!spots.length || spots[0].missed) && down && top && ontoPin(moving, arrows, origin)) return;
       // What stands on a single stud can be turned to any angle, such as leaves (step 79 of booklet 2). The arrow names the stud.
@@ -199,8 +205,9 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         if (bit.dots.length > 0.1 * host.dots.length || !over(host)) { blobs.push(bit); continue; }
         host.dots.push(...bit.dots); host.box = [0, 1, 2, 3].map((k) => Math[k < 2 ? 'min' : 'max'](host.box[k], bit.box[k]));
       }
-      // Text such as "2x" is mostly black.
-      while (blobs.length > wanted && blobs.at(-1).dots.filter((i) => picture.labels[i] === DARK).length > 0.5 * blobs.at(-1).dots.length) blobs.pop();
+      // Text such as "2x" is mostly black. So are black pieces, but an arrow goes from each to the next.
+      const black = arrows.length > 1 && blobs.length === arrows.length + 1 && left.some((p) => p.label === DARK);
+      while (!black && blobs.length > wanted && blobs.at(-1).dots.filter((i) => picture.labels[i] === DARK).length > 0.5 * blobs.at(-1).dots.length) blobs.pop();
       // The halves of a hinge fit together in one way only. How far it is swung shows in the step's own picture.
       const hinge = !built.length && arrows.length ? hingeOf(left) : null;
       if (hinge) {
@@ -246,6 +253,18 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
           return;
         }
         if (ways.length) log(`Box ${n + 1}: plugging does not fit: ${ways.map((o) => `${name(o.low)} below, ${o.far.toFixed(1)} off`).join('; ')}`);
+      }
+      // A stack of round pieces on one line, each with its pin in the one below (the pipes of step 31 of booklet 4).
+      if (arrows.length && arrows.every((a) => a.down) && blobs.length === arrows.length + 1 && kinds.filter((p) => shape(p.part).studs.length).length < 2 && blobs.every((b) => Math.abs(b.box[0] + b.box[2] - blobs[0].box[0] - blobs[0].box[2]) < 4 * views[0].scale)) {
+        const line = [...blobs].sort((a, b) => b.box[3] - a.box[3]), v = camera ?? views[0], sizes = new Map();
+        const cost = (p, at, i) => {
+          const id = `${p.part} ${at.slice(3)}`, b = line[i], main = [...Map.groupBy(b.dots, (d) => picture.labels[d])].sort((x, y) => y[1].length - x[1].length)[0]?.[0];
+          if (!sizes.has(id)) { const dots = []; draw([{ part: p.part, at: [0, 0, 0, ...at.slice(3)] }], { ...v, x: 200, y: 200 }, 400, 400).forEach((c, k) => { if (c) dots.push([k % 400, Math.floor(k / 400)]); }); const [xs, ys] = [0, 1].map((k) => dots.map((d) => d[k])); sizes.set(id, [Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1]); }
+          return (Math.abs(b.box[2] - b.box[0] - sizes.get(id)[0]) + Math.abs(b.box[3] - b.box[1] - sizes.get(id)[1])) / v.scale + (main && main !== p.label ? 20 : 0);
+        };
+        const top = built.length ? [...built].sort((a, b) => a.at[1] - b.at[1])[0] : null, ways = pinStacks(left, line.length, cost, top);
+        if (ways.length) log(`Box ${n + 1}: a stack on its pins, ${ways[0].made.map((m) => name(m.kind)).join(', ')} from below, sizes ${ways[0].far.toFixed(1)} units off, next ${ways[1]?.far.toFixed(1) ?? 'none'}`);
+        if (ways.length && ways[0].far < 7 * line.length && (!ways[1] || ways[1].far - ways[0].far > 4)) { camera = v; for (const m of ways[0].made) use(m.kind, m.at); return; }
       }
       // Several pieces pulled apart in one stack: from the lowest one up, each goes on top of the one below.
       if (!built.length && arrows.length && blobs.length > wanted && blobs.length <= left.length) {
@@ -433,9 +452,10 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         inPlace(true);
         picture = all;
       }
-      if (built.length) origin = lay(picture, built, camera, colours(), new Set()).camera;
-      if (camera.roll !== undefined && built.length > 1) { const fit = settle(picture, origin, built); if (fit.share > 0.5) origin = fit.camera; }
-      else {
+      if (built.length) {
+        origin = lay(picture, built, camera, colours(), new Set()).camera;
+        if (camera.roll !== undefined && built.length > 1) { const fit = settle(picture, origin, built); if (fit.share > 0.5) origin = fit.camera; }
+      } else {
         const list = recognise(picture, goal, left, camera);
         origin = list[0];
         use(list[0].piece, turned(list[0].q));
@@ -673,9 +693,9 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       // A cup, on one foot and with nothing on top, can be turned to any angle however well it fits.
       const foot = (p) => { const b = body(p.part, turned(0)); return b.cells.length === 1 && !b.studs.length; }, footed = foot(drawn[0].piece);
       const lost = clear.size && built.length > 1 && !(anchor && anchor.score > 0.4) && view.score < 0.6; // hardly anything of the model is in sight as it was (step 72 of booklet 2)
-      if ((drawn[0].score < 0.6 || footed) && (!clear.size || lost)) {
+      if ((drawn[0].score < (some ? 0.75 : 0.6) || footed) && (!clear.size || lost)) {
         // The red ring that was taken out can have parted the model, so then all of it counts.
-        const all = shapes(picture, (v) => v && !skip(v), least).sort((a, b) => b.dots.length - a.dots.length), main = lost ? { dots: all.flatMap((o) => o.dots), box: [0, 1, 2, 3].map((k) => Math[k < 2 ? 'min' : 'max'](...all.map((o) => o.box[k]))) } : all[0], [l, t, r, b] = main.box, own = new Uint16Array(picture.w * picture.h);
+        const all = shapes(picture, (v) => v && !skip(v), least).sort((a, b) => b.dots.length - a.dots.length), main = lost || some && all.length ? { dots: all.flatMap((o) => o.dots), box: [0, 1, 2, 3].map((k) => Math[k < 2 ? 'min' : 'max'](...all.map((o) => o.box[k]))) } : all[0], [l, t, r, b] = main.box, own = new Uint16Array(picture.w * picture.h);
         for (const i of main.dots) own[i] = 1;
         const { w, h } = picture, asWhole = (o, reach = 2, noLines = false) => {
           const model = [...built, { part: o.piece.part, at: o.at ?? landing(o.q, o.move, o.frame) }], of = [...colours(), o.piece.label], view0 = { ...camera, x: w, y: h }, W = 2 * w, H = 2 * h;

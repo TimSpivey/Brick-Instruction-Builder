@@ -14,6 +14,8 @@ export function plugs(part) {
     const [foot, tip] = reach(b, dir) < 0.5 ? [a, b] : [b, a], list = wall ? out.holes : out.bars;
     if (!list.some((o) => Math.hypot(...o.tip.map((v, k) => v - tip[k])) < 0.5)) list.push({ foot, tip, long, dir: tip.map((v, k) => (v - foot[k]) / long) });
   }
+  // A hollow stud around the mouth makes the hole that much deeper (the cones of step 31 of booklet 4).
+  for (const o of out.holes) if (shape(part).allStuds.some((s) => s.hollow && Math.hypot(...s.at.map((v, k) => v - o.tip[k])) < 0.5 && s.down.reduce((sum, v, k) => sum + v * o.dir[k], 0) < -0.99)) { o.tip = o.tip.map((v, k) => v + 4 * o.dir[k]); o.long += 4; }
   known.set(part, out);
   return out;
 }
@@ -49,3 +51,14 @@ export const overPin = (model, part) => rises(model).flatMap((x) => shape(part).
     return { foot: x.foot, tip: x.foot.map((v, k) => v + x.dir[k] * x.long), at: [...x.foot.map((v, k) => v - end[k]), ...m] };
   });
 }));
+// Every way to stack parts on their pins, from the lowest up: one kind for each shape on the page, `cost(kind, at, i)` being how badly it fits shape i.
+// `under` is what stands there already, and is shape 0 then.
+export function pinStacks(kinds, count, cost, under = null) {
+  let list = under ? [{ made: [], last: under, left: kinds, far: 0 }] : kinds.flatMap((k) => WAYS.map((w) => ({ made: [{ kind: k, at: [0, 0, 0, ...w] }], last: { part: k.part, at: [0, 0, 0, ...w] }, left: kinds.filter((o) => o !== k), far: cost(k, [0, 0, 0, ...w], 0) })));
+  for (let i = 1; i < count; i++) list = list.flatMap((o) => o.left.filter((k, n) => o.left.findIndex((p) => p.element === k.element) === n).flatMap((k) => pluggedPairs(o.last.part, k.part).filter((j) => j.lower.slice(3).every((v, n) => Math.abs(v - o.last.at[n + 3]) < 0.01)).map((j) => {
+    const at = [...j.upper.slice(0, 3).map((v, n) => v + o.last.at[n]), ...j.upper.slice(3)];
+    return { made: [...o.made, { kind: k, at }], last: { part: k.part, at }, left: o.left.filter((p) => p !== k), far: o.far + cost(k, at, i) };
+  })));
+  const told = new Set();
+  return list.sort((a, b) => a.far - b.far).filter((o) => { const id = o.made.map((m) => `${m.kind.element} ${m.at}`).join(); return !told.has(id) && told.add(id); });
+}
