@@ -2,7 +2,7 @@
 const FOOTER = 24; // height of the progress bar strip at the bottom of a page
 
 export function layoutSteps(pages) {
-  const steps = [];
+  const steps = [], numbered = (t) => t.size >= 25 && t.size <= 28 && /^\d+$/.test(t.s), boxed = (page, t) => page.pieces.some((p) => !p.element && p.label[0] > t.x - 6 && p.label[3] <= t.y - t.size * 0.8 + 4 && t.y - t.size * 0.8 - p.label[3] < 40);
   let expected = 1, current = null;
   for (const page of pages) {
     const numbers = [];
@@ -10,6 +10,8 @@ export function layoutSteps(pages) {
       if (t.size < 25 || t.size > 28 || !/^\d+$/.test(t.s)) continue;
       const n = Number(t.s);
       if (n < expected || n > expected + 6 || numbers.some((o) => o.n === n)) continue;
+      // The pictures of a minifigure can be numbered as large as steps. The step itself comes a page or so later, under the pieces it needs.
+      if (!boxed(page, t) && pages.some((p) => p.page > page.page && p.page <= page.page + 3 && p.big.some((o) => numbered(o) && o.s === t.s && boxed(p, o)))) continue;
       numbers.push({ n, x: t.x, top: t.y - t.size * 0.8 });
     }
     if (page.big.some((t) => t.size > 35 && /^\d+$/.test(t.s))) current = null; // a new bag starts

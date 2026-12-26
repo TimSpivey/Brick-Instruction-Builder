@@ -6,7 +6,8 @@
 //   3. closeup.js then compares the lines of each new piece with the page, to see which way round it stands.
 // Step 1 has no red line, so there the shape of the new color tells where the second piece goes.
 // A step with a box of small pictures is built there first (assembly.js), then attached as if it were one piece.
-// Usage: node place-step.js <set> <booklet> <step> [--dry] [--replace] [--accept] [--check [--all]] [--thorough] [--pictures <folder>]
+// --trial places a step as if its booklet had no outline around new pieces, compares that with the step's saved model, and writes nothing.
+// Usage: node place-step.js <set> <booklet> <step> [--trial] [--dry] [--replace] [--accept] [--check [--all]] [--thorough] [--pictures <folder>]
 // --accept writes a doubtful answer, --check only looks again at a step that has been written.
 // Limits for now: studs up, joined by studs, and at most one box per step.
 import fs from 'node:fs';
@@ -35,10 +36,11 @@ import { swivelOn } from './swivel.js';
 import { freeTips, pinSpots, pin, pinned, long, threadSpots, outOfLine } from './pins.js';
 import { foldsOn, tiltsOn } from './fold.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
+import { findView, evidence, placeOnPage, solid } from './page-match.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [set, booklet, stepText, ...flags] = process.argv.slice(2);
-const step = Number(stepText), dry = flags.includes('--dry'), check = flags.includes('--check'), viewing = flags.includes('--view'); // viewing: only how the model stands on the page
+const step = Number(stepText), dry = flags.includes('--dry') || flags.includes('--trial'), check = flags.includes('--check'), viewing = flags.includes('--view'); // viewing: only how the model stands on the page
 const pictures = flags.includes('--pictures') ? flags[flags.indexOf('--pictures') + 1] : null;
 if (!/^\w+$/.test(set ?? '') || !/^[\w-]+\.pdf$/.test(booklet ?? '') || !step) { console.error('Usage: node place-step.js <set> <booklet.pdf> <step>'); process.exit(1); }
 const json = (f, fallback) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fallback);
@@ -176,6 +178,22 @@ const open = async () => {
   await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
 };
 await open();
+// Not every booklet draws a line around the new pieces (60447 has red arrows only). Where a good part of its steps has no red at all, there is no such line.
+const plain = step > 1 && (flags.includes('--trial') || !await outlined());
+async function outlined() {
+  const all = scan.steps.filter((s) => scan.pieces.some((p) => p.page === s.regions[0].page)), some = all.filter((_, i) => i % Math.ceil(all.length / 24) === 0);
+  let none = 0;
+  for (const { regions: [{ page: number, rect }] } of some) {
+    const sheet = await doc.getPage(number), viewport = sheet.getViewport({ scale: 1.5 }), paper = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)), look = paper.getContext('2d');
+    await sheet.render({ canvas: paper, canvasContext: look, viewport }).promise;
+    const [l, t, r, b] = rect.map((v) => Math.round(v * 1.5)), { data: d } = look.getImageData(l, t, r - l, b - t);
+    let red = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 140 && d[i + 1] < 90 && d[i + 2] < 95 && d[i] - Math.max(d[i + 1], d[i + 2]) > 70) red++;
+    if (red < 60) none++;
+  }
+  if (none > 0.2 * some.length) console.log(`No outline around new pieces in this booklet: ${none} of ${some.length} steps looked at have no red`);
+  return none <= 0.2 * some.length;
+}
 let framed = false;
 if (joins) {
   // How it ends up can also stand at the left of the next page, in a red frame, before the next step begins there (step 24 of booklet 3).
@@ -630,11 +648,12 @@ if (settles) {
   const { w, h, labels } = whole, reds = [...labels.keys()].filter((i) => labels[i] === RED), xs = reds.map((i) => i % w).sort((a, b) => a - b), l = xs[0], r = xs.at(-1), framed = r - l > w / 2;
   labels.forEach((v, i) => { if (framed ? i % w < l || i % w > r : v === RED) labels[i] = framed ? RED : 0; });
 }
-const blobs = settles ? [] : threaded ? startOnAxle() : step > 1 || opens ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])], begins ? units.length : 0, new Set(begins ? units.flat().map((p) => p.label).filter((v) => v !== DARK && v !== built[0].label) : [])) : []; // new pieces drawn apart from the model
+if (plain && flags.includes('--trial')) whole.labels.forEach((v, i) => { if (v === RED) whole.labels[i] = UNSURE; });
+const blobs = settles || plain && !joins ? [] : threaded ? startOnAxle() : step > 1 || opens ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])], begins ? units.length : 0, new Set(begins ? units.flat().map((p) => p.label).filter((v) => v !== DARK && v !== built[0].label) : [])) : []; // new pieces drawn apart from the model
 // About two pixels per point, however large the model gets.
-const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = !settles && whole.labels.includes(RED);
+const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = !settles && !(plain && !joins) && whole.labels.includes(RED), matches = plain && !joins && !settles && !threaded && !onPole; // matches: the page tells by itself what is new
 large.cut = Boolean(rect) && rect[3] > region.rect[3] - 1; // the picture runs off the bottom of the page
-if (step > 1 && !line && !settles) throw new Error('No red line around a new piece in this picture');
+if (step > 1 && !line && !settles && !matches) throw new Error('No red line around a new piece in this picture');
 // Without a red line, the new piece may hide what is already built wherever its color shows.
 const hides = (t) => { t.hides = t.labels.map((v) => (!line && freshLabels.has(v) ? 1 : 0)); return t; };
 hides(large);
@@ -912,6 +931,36 @@ function quickPlace(camera) {
   return left.map((o) => judge({ ...o, placed: [{ ...o, unit: 0 }] }, camera)).sort((x, y) => y.score - x.score);
 }
 
+// ---- Without an outline: what the model so far does not explain has to be the new pieces (page-match.js) ----
+function matchedView() {
+  const [around, up, perUnit, flat] = before, e = evidence(large, 1), aim = middle(built), at = (by, size = 1) => ({ around: around + by, up: Math.abs(up - PARTS_VIEW[1]) < 4 ? PARTS_VIEW[1] : up, scale: perUnit * SCALE * large.f * size, flat: flat ?? 0, aim });
+  const turns = Array.from({ length: 15 }, (_, k) => (k + 1) * 22.5);
+  let list = findView(e, built, [at(0)]);
+  if (signs.length || list[0].score < 0.6) {
+    // A few more pieces hide a part of the model, so a turned view has to fit clearly better, unless a sign tells that it was turned.
+    const others = findView(e, built, turns.map((by) => at(by)));
+    console.log(`  ${signs.length ? 'A sign to turn the model' : 'It hardly fits'}: as it was ${list[0].score.toFixed(3)}, turned ${others.slice(0, 3).map((o) => `${((o.camera.around - around + 540) % 360 - 180).toFixed(1)} ${o.score.toFixed(3)}`).join(', ')}`);
+    if (others[0].score > list[0].score + (signs.length ? 0 : 0.15)) list = others;
+  }
+  list[0].camera.around = ((list[0].camera.around + 540) % 360) - 180;
+  return list[0];
+}
+function matched() {
+  const look = () => placeOnPage({ page: large, whole, camera: view.camera, toWhole, built, units });
+  let { list, tried } = look();
+  if (!(list[0]?.fresh > 0.7)) {
+    useHalves(true);
+    const again = look();
+    if (again.list[0]?.rank > (list[0]?.rank ?? -Infinity) + 1) { list = again.list; console.log('Half a stud over, on a jumper, fits better'); } else useHalves(false);
+  }
+  tries = tried;
+  // Another answer counts when it shows something else, and explains that about as well.
+  // Limits from set 76467 with its outline hidden (--trial): wrong answers led by at most 620 there.
+  const rival = list.slice(1).find((o) => o.lead < 0.4 && o.lead * o.differ < 1000);
+  if (list[0]) { list[0].close = Boolean(rival); list[0].alone = list.slice(1).every((o) => o.lead > 0.4 && o.lead * o.differ > 3000); /* a sticker spoils the fit, but no other place comes near */ list[0].margin = list.slice(1).map((o) => `${o.differ}*${o.lead.toFixed(2)}`).slice(0, 6).join(' '); }
+  list.slice(0, 3).forEach((o, i) => console.log(`  ${i + 1}. page explained ${o.score.toFixed(3)}${i ? `, ${o.differ} pixels differ, behind by ${o.lead.toFixed(2)} on them` : `, new pieces ${o.fresh.toFixed(3)}`}: ${o.placed.map((p) => `${units[p.unit].map((m) => m.part).join('+')} turn ${p.q} ${p.lift ? 'lifted ' : ''}${p.level} ${p.move.join(',')}${p.frame ? ' tilted' : ''}`).join('; ')}`));
+  return list.map((o) => ({ ...o, camera: toLarge(o.view), colours: o.score, follows: null, placed: o.placed.map(({ pieces, ...p }) => p) }));
+}
 // ---- The slow way: every side, every turn, every stud ----
 function thoroughView() {
   const small = hides(shrink(whole, 90)), own = showing(small);
@@ -940,12 +989,12 @@ const thoroughPlace = (camera) => [0, 1, 2, 3].flatMap(spots).map((o) => judge({
   .map((o) => judge(o, tune(large, o.model, camera, { around: 1, up: 1, scale: 0.01, x: 1, y: 1 }, false).camera)).sort((x, y) => y.score - x.score);
 
 // A piece can cover most of a model of a few pieces, so there the angle of the step before counts for more.
-let slow = flags.includes('--thorough'), view = threaded ? { camera: { ...toLarge(axleView), aim: middle(built) }, score: compare(large, built, toLarge(axleView), true) } : slow ? null : quickView();
-if (!threaded && (!view || (!settles && view.score < GOOD - (line ? before && built.length < 5 ? 0.2 : 0.1 : 0) && !view.lined))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
+let slow = flags.includes('--thorough') && !matches, view = matches ? matchedView() : threaded ? { camera: { ...toLarge(axleView), aim: middle(built) }, score: compare(large, built, toLarge(axleView), true) } : slow ? null : quickView();
+if (!threaded && !matches && (!view || (!settles && view.score < GOOD - (line ? before && built.length < 5 ? 0.2 : 0.1 : 0) && !view.lined))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
 console.log(`Already built, alone: ${angles(view)}`);
 // Seen from below, the insides of tubes and hollows are printed dark, which the drawing does not have.
 if (view.camera.over) large.labels = large.labels.map((v) => (v === DARK ? UNSURE : v));
-if ((line || tilts.length) && !threaded) view.camera = settled(view.camera, built); // an axle alone has too few lines to measure by
+if ((line || matches || tilts.length) && !threaded) view.camera = settled(view.camera, built); // an axle alone has too few lines to measure by
 if (!view.camera.aim) view.camera = { ...view.camera, aim: middle(built) };
 if (viewFile) {
   fs.writeFileSync(viewFile, JSON.stringify({ camera: toWhole(view.camera), score: view.score, w: whole.w, h: whole.h, box: whole.box, colours: [...paletteOf], labels: Buffer.from(whole.labels.buffer, whole.labels.byteOffset, whole.labels.byteLength).toString('base64') }));
@@ -1075,8 +1124,8 @@ const folded = () => {
 };
 const stemmed = !pulledPeg && line && !joins && units.length === 1 && units[0].some((p) => stalk(p.part)); // no studs hold it, so it has a way of its own below
 const roof = line && !joins && !onPole && ontoHinges(built, units); // onto hinges that are there already, at an angle
-let options = stemmed || pulledPeg || onPole || roof ? [] : tilts.length ? tilted() : folds.length ? folded() : chained ? hungChain(view.camera) : slow && !line ? [] : line ? (units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
-if (!line && !settles && !pulledPeg && (!options.length || options[0].score < GOOD)) {
+let options = matches ? matched() : stemmed || pulledPeg || onPole || roof ? [] : tilts.length ? tilted() : folds.length ? folded() : chained ? hungChain(view.camera) : slow && !line ? [] : line ? (units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
+if (!line && !matches && !settles && !pulledPeg && (!options.length || options[0].score < GOOD)) {
   if (!slow) { console.log(`Quick placing does not fit the page (${options[0]?.score.toFixed(3) ?? 'nothing joins'}), so looking from every side`); }
   slow = true; options = thoroughPlace(view.camera);
 }
@@ -1200,14 +1249,14 @@ if (line && !joins && !chained && options[0].follows < 0.75 && units.length) {
 }
 let best = options[0];
 const tried = line ? tries : slow ? [0, 1, 2, 3].flatMap(spots).length : options.length;
-console.log(`New: ${units.length} to place, ${tried} spots compared with the page`);
+console.log(`New: ${units.length} to place, ${tried} spots compared with the page${best.margin ? `; others behind by ${best.margin}` : ''}`);
 const name = (u) => (units[u].length > 1 ? 'assembly' : `${units[u][0].element} (${units[u][0].part})`);
-options.slice(0, 3).forEach((o, i) => {
+if (!matches) options.slice(0, 3).forEach((o, i) => {
   console.log(`  ${i + 1}. ${angles(o)}${o.follows == null ? '' : ` (colors ${o.colours.toFixed(3)}, red line ${o.follows.toFixed(3)}, rank ${o.rank.toFixed(3)})`}`);
   for (const p of o.placed) console.log(`     ${name(p.unit)}: turn ${p.q} ${p.level} at ${p.move.join(',')}${p.frame ? ' in a frame of its own' : ''}, over ${p.covers.length} studs, under ${p.holds.length}`);
 });
 const placed = { drawings: work.drawings, time: performance.now() };
-if (!threaded) best = { ...best, camera: settled(best.camera, best.model) };
+if (!threaded && !matches) best = { ...best, camera: settled(best.camera, best.model) };
 if (best.posed) units = best.posed; // each piece on the pole turned to its own angle
 for (const o of best.placed) o.unit = units[o.unit];
 // Then a close look at each new piece on its own: one that is turned on the spot hardly changes the page as a whole.
@@ -1263,7 +1312,7 @@ if (line && !chained && !pulledPeg) {
 // This page also shows how the step before ended up, which confirms it, above all for a piece that was drawn lifted off.
 // If one of its pieces is not there, the step before is wrong, and nothing is built on it.
 let wrongBefore = null;
-if (line && step > 2) {
+if ((line || matches) && step > 2) {
   // Where a finished model was joined, the model that waited is what was there before.
   const waits = (n) => (fs.existsSync(stepFile(n)) ? fs.readFileSync(stepFile(n), 'utf8').match(/^0 !APART (.*)$/m)?.[1].trim().split(' ').map(Number) ?? [] : []);
   const was = waits(step - 2).length > waits(step - 1).length ? waits(step - 2).at(-1) : step - 2, started = waits(step - 1).length > waits(step - 2).length;
@@ -1368,7 +1417,7 @@ const finished = performance.now();
 // Answers that look the same from this side cannot be told apart by how much of the page they get right.
 const rival = options[1];
 let closeCall = false, farAhead = false;
-if (rival) {
+if (rival && !matches) {
   const by = rival.rank === undefined ? options[0].score - rival.score : options[0].rank - rival.rank, duel = options[0].duel;
   // The same unit in the same spot, turned halfway, that looks the same to the last pixel and line, is the same answer.
   const twin = duel?.differ === 0 && byLines === 0 && options[0].placed.length === rival.placed.length && options[0].placed.every((o, i) => String(o.move) === String(rival.placed[i].move) && String(o.frame) === String(rival.placed[i].frame));
@@ -1406,8 +1455,14 @@ if (best.freely) {
   console.log(`After turning freely: red line ${best.follows.toFixed(3)}, agreement ${best.score.toFixed(3)}`);
 }
 // What slid along an axle was recognised by itself, and stood in line with that axle.
-const doubt = tilts.length && best.score < 0.4 ? 'does not match the page well enough' : pulledPeg ? (pulledPeg.sure ? null : 'does not match the page well enough') : threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < (begins && built[0].label === DARK && lifted.every((l) => l.seen.score > 0.6) || lifted.every((l) => l.seen.score > 0.7) ? 0.4 : 0.5) ? // black pieces are printed with white lines, which count as wrong
+const doubt = matches ? best.fresh < (best.alone ? 0.5 : 0.7) ? 'does not match the page well enough' : best.close ? 'has a rival that fits about as well' : null : tilts.length && best.score < 0.4 ? 'does not match the page well enough' : pulledPeg ? (pulledPeg.sure ? null : 'does not match the page well enough') : threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < (begins && built[0].label === DARK && lifted.every((l) => l.seen.score > 0.6) || lifted.every((l) => l.seen.score > 0.7) ? 0.4 : 0.5) ? // black pieces are printed with white lines, which count as wrong
    'does not match the page well enough' : null) : line && (best.score < GOOD - (view.camera.over ? 0.08 : 0) && !farAhead ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
+if (matches && flags.includes('--trial')) {
+  const mine = best.model.slice(built.length), kept = built.length;
+  load(stepFile(step)); // built is now the saved model of this step
+  const key = (p) => solid(p), saved = built.slice(kept).map(key), off = mine.filter((p) => { const k = saved.indexOf(key(p)); if (k >= 0) saved.splice(k, 1); return k < 0; });
+  console.log(`TRIAL step ${step}: ${off.length ? `WRONG, ${off.length} of ${mine.length} differ from the saved model` : 'same as the saved model'}${doubt || wrongBefore ? ', and refused' : ''}; new pieces ${best.fresh.toFixed(3)}, next ${best.margin ?? 'none'}`);
+}
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
 if (wrongBefore) console.log(`NOT WRITTEN: this picture does not show ${wrongBefore.p.element} (${wrongBefore.p.part}) where step ${step - 1} has it, so look at that step first`);
 if ((doubt || wrongBefore) && !dry && !flags.includes('--accept')) process.exit(2);
