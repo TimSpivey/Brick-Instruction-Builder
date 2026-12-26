@@ -5,6 +5,10 @@
 # stroke with a width, "taper" a stroke that narrows to its ends. Where shapes overlap the front one wins, so the result is
 # one flat layer in which nothing overlaps.
 #
+# "on" says what it goes on: a flat "part" and its "colour", and for the outside of a quarter cylinder like 30987.dat also
+# "curve": its radius, how far the sticker's middle is from the middle of the wall ("shift", along the curve) and where its
+# top comes ("top"). Such a sticker is cut where the wall's flat faces meet and lies on them; its own middle is the cylinder's axis.
+#
 # It writes <name>.dat, an ordinary LDraw sticker part, <name>-real-size.blend to look at in Blender, and <name>.io for
 # BrickLink Studio, with the sticker on its piece. Studio skips triangles written in a model file, but an .io file is a zip
 # that can carry parts of its own in CustomParts, and those it shows as they are. Drawings hold LEGO's designs, so they and
@@ -54,7 +58,18 @@ def inside(p, poly):
     return hit
 
 
-outline = rounded(art['corner'])
+# An outline of its own: corners with the radius each is rounded by.
+def cornered(points, n=6):
+    out = []
+    for i, (x, y, r) in enumerate(points):
+        p, a, b = Vector((x, y)), Vector(points[i - 1][:2]), Vector(points[(i + 1) % len(points)][:2])
+        u, v = p + (a - p).normalized() * r, p + (b - p).normalized() * r
+        k = [j / n for j in range(n + 1)] if r else [0]
+        out += [u * (1 - t) ** 2 + p * 2 * t * (1 - t) + v * t * t if r else p for t in k]
+    return out
+
+
+outline = cornered(art['outline']) if 'outline' in art else rounded(art['corner'])
 layers = [(art['colour'], outline)]
 for s in art['shapes']:
     kind = next(k for k in ('poly', 'line', 'taper') if k in s)
@@ -66,6 +81,14 @@ for _, poly in layers:
     n = len(verts)
     verts += poly
     edges += [(n + i, n + (i + 1) % len(poly)) for i in range(len(poly))]
+curve = art['on'].get('curve')
+if curve:
+    facet = curve['radius'] * math.pi / 24  # LDraw's fine curves turn 7.5 degrees at a time
+    along = lambda p: (p.x - width / 2) * scale + curve['shift']
+    for k in range(math.ceil((curve['shift'] - art['width'] / 2) / facet), math.floor((curve['shift'] + art['width'] / 2) / facet) + 1):
+        x = (k * facet - curve['shift']) / scale + width / 2
+        verts += [Vector((x, -1)), Vector((x, height + 1))]
+        edges.append((len(verts) - 2, len(verts) - 1))
 points, _, faces, *_ = delaunay_2d_cdt(verts, edges, [], 0, 1e-4)
 
 
@@ -82,9 +105,11 @@ colours = sorted({c for c, _ in layers})
 bm = bmesh.new()
 bv = [bm.verts.new((*place(p), 0)) for p in points]
 for f in faces:
-    c = colour_at(sum((points[i] for i in f), Vector((0, 0))) / 3)
+    middle = sum((points[i] for i in f), Vector((0, 0))) / 3
+    c = colour_at(middle)
     if c is not None:
-        bm.faces.new([bv[i] for i in f]).material_index = colours.index(c)
+        side = math.floor(along(middle) / facet) + 24 if curve else 0
+        bm.faces.new([bv[i] for i in f]).material_index = colours.index(c) + len(colours) * side
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
 area = sum(f.calc_area() for f in bm.faces)
 bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts[:], edges=bm.edges[:], delimit={'MATERIAL'})
@@ -99,28 +124,44 @@ for f in bm.faces:
     p = [v.co.xy for v in f.verts]
     if (p[1] - p[0]).cross(p[2] - p[0]) < 0:
         p.reverse()
-    top.append((colours[f.material_index], p))
+    top.append((colours[f.material_index % len(colours)], p))
     for e in f.edges:
         if len(e.link_faces) == 1:
             a, b = (v.co.xy for v in e.verts)
             if (b - a).cross(f.calc_center_median().xy - a) < 0:
                 a, b = b, a
-            sides.append((colours[f.material_index], a, b))
+            sides.append((colours[f.material_index % len(colours)], a, b))
 
 num = lambda v: f'{v:.4f}'.rstrip('0').rstrip('.').replace('-0', '0') if abs(v) < 5e-5 else f'{v:.4f}'.rstrip('0').rstrip('.')
 row = lambda *v: ' '.join(num(x) for x in v)
 title, name = art['title'], art['name']
 head = lambda file, text: [f'0 {text}', f'0 Name: {file}', '0 Author: Brick Instruction Builder', '0 !LDRAW_ORG Unofficial_Part', '0 BFC CERTIFY CCW', '']
 
+# Where a point of the sticker comes, "up" from its underside.
+def at(q, up, face):
+    if not curve:
+        return q.x, -up, q.y
+    x, r = q.x + curve['shift'], curve['radius'] + up
+    k = min(max(math.floor(face / facet), -6), 5)
+    a, b = (Vector((math.cos(t), math.sin(t))) * r for t in (math.pi / 4 - n * math.pi / 24 for n in (k, k + 1)))
+    p = a.lerp(b, x / facet - k)
+    return p.x, height * scale / 2 - q.y, -p.y
+
+
 # Counter-clockwise from above is x towards z here, as in the library's own rect.dat.
+def corners(points, up):
+    face = sum(q.x for q in points) / len(points) + curve['shift'] if curve else 0
+    return [at(q, u, face) for q, u in zip(points, up)]
+
+
 part = head(f'{name}.dat', title)
-part += [f'3 {c} ' + ' '.join(row(q.x, -THICK, q.y) for q in p) for c, p in top]
-part += [f'3 16 ' + ' '.join(row(q.x, 0, q.y) for q in reversed(p)) for _, p in top]
-part += [f'4 {c} {row(a.x, 0, a.y)} {row(b.x, 0, b.y)} {row(b.x, -THICK, b.y)} {row(a.x, -THICK, a.y)}' for c, a, b in sides]
+solid = [(c, corners(p, [THICK] * 3)) for c, p in top] + [(16, corners(p[::-1], [0] * 3)) for _, p in top]
+solid += [(c, corners([a, b, b, a], [0, 0, THICK, THICK])) for c, a, b in sides]
+part += [f'{len(p)} {c} ' + ' '.join(row(*q) for q in p) for c, p in solid]
 
 on = art['on']
 model = '\ufeff' + '\r\n'.join([f'0 FILE {name}', '0 Untitled Model', f'0 Name:  {name}', '0 Author:  ', '0 CustomBrick',
-                                 *(f'1 {on["colour"]} 0 0 0 1 0 0 0 1 0 0 0 1 {file}' for file in (on['part'], f'{name}.dat')), '0 STEP', '0 NOFILE', ''])
+                                 *(f'1 {on["colour"]} 0 {y} 0 1 0 0 0 1 0 0 0 1 {file}' for file, y in ((on['part'], 0), (f'{name}.dat', curve['top'] if curve else 0))), '0 STEP', '0 NOFILE', ''])
 
 os.makedirs(folder, exist_ok=True)
 text = '\r\n'.join(part) + '\r\n'
@@ -137,7 +178,10 @@ print(f'{title}: {len(top)} triangles on top, {len(sides)} sides, {len(slivers)}
 # from, one object each, before the overlaps were cut away.
 # Real size: an LDraw unit is 0.4 mm, and the scene counts in millimetres.
 SIZE = 0.4
-RGB = {0: '05131D', 4: 'C91A09', 19: 'E4CD9E'}
+RGB = {}
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ldraw', 'LDConfig.ldr'), encoding='utf8') as config:
+    for words in (l.split() for l in config if l.startswith('0 !COLOUR')):
+        RGB[int(words[words.index('CODE') + 1])] = words[words.index('VALUE') + 1].lstrip('#')
 for old in list(bpy.data.objects):
     bpy.data.objects.remove(old)
 stage = bpy.data.collections[0]
@@ -187,6 +231,9 @@ add('Block under it', [(on['colour'], [(*q, -0.02) for q in low]), (on['colour']
     + [(on['colour'], [(*a, -8), (*b, -8), (*b, -0.02), (*a, -0.02)]) for a, b in zip(low, low[1:] + low[:1])], sign)
 for thing in sign.objects:
     thing.location.z = 8 * SIZE
+if curve:
+    bent = add(f'{name} on its wall', [(c, [(x, z, -y) for x, y, z in p]) for c, p in solid if c != 16], group('Bent to the wall'))
+    bent.location, bent.rotation_euler = ((art['width'] + 10) * SIZE, 0, 0), (math.pi / 2, 0, 0)
 drawn, down = group('Shapes it was drawn from'), Vector((0, -height * scale - 9))
 for i, (c, poly) in enumerate(layers):
     pts = [place(p) + down for p in poly]
@@ -196,7 +243,7 @@ for i, (c, poly) in enumerate(layers):
 
 middle = Vector((0, down.y / 2 * SIZE, 0))
 camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera'))
-camera.data.type, camera.data.ortho_scale = 'ORTHO', art['width'] * SIZE * 1.15
+camera.data.type, camera.data.ortho_scale = 'ORTHO', max(art['width'], height * scale * 3.4) * SIZE * 1.15
 camera.location = middle + Vector((0, -30, 80))
 camera.rotation_euler = (middle - camera.location).to_track_quat('-Z', 'Y').to_euler()
 sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN'))

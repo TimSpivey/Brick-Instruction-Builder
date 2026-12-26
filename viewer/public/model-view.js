@@ -91,11 +91,35 @@ export function createModelView(stage, onView) {
       return at < 0 ? null : { piece, group: groups.splice(at, 1)[0] };
     });
   }
-  // Lays pictures on pieces, such as prints and stickers: { url, models, piece } and a face or curve (see decal-shape.js).
+  // A drawn sticker: [{ at, faces }], "at" its place on the piece and "faces" its triangles by color.
+  function drawnMeshes(drawn) {
+    return drawn.map(({ at, faces }) => {
+      const [x, y, z, a, b, c, d, e, f, g, h, i] = at, geometry = new THREE.BufferGeometry(), colors = [];
+      for (const [hex, points] of faces) {
+        const { r, g: green, b: blue } = new THREE.Color(hex);
+        for (let n = 0; n < points.length; n += 3) colors.push(r, green, blue);
+      }
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(faces.flatMap(([, points]) => points), 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geometry.applyMatrix4(new THREE.Matrix4().set(a, b, c, x, d, e, f, y, g, h, i, z, 0, 0, 0, 1));
+      geometry.computeVertexNormals();
+      // Lit as the piece is, so that a sticker's background matches the piece.
+      return (piece) => {
+        let material = null;
+        piece.traverse((o) => { if (o.isMesh && !o.userData.decal) material ??= [o.material].flat()[0].clone(); });
+        material ??= new THREE.MeshStandardMaterial();
+        material.color.set('#ffffff');
+        Object.assign(material, { vertexColors: true, side: THREE.DoubleSide, transparent: false, opacity: 1, depthWrite: true });
+        return new THREE.Mesh(geometry, material);
+      };
+    });
+  }
+  // Lays prints and stickers on pieces: { models, piece } and either "drawn" or the "url" of a picture with a face or curve
+  // (see decal-shape.js).
   async function addDecals(root, decals) {
     root.updateMatrixWorld(true); // the loader leaves the pieces' matrices for later
     const textures = new THREE.TextureLoader();
-    await Promise.all(decals.map(async ({ url, models, piece, face, curve }) => {
+    await Promise.all(decals.map(async ({ url, models, piece, face, curve, drawn }) => {
       const [x, y, z, ...turn] = piece.split(/\s+/).slice(2, 14).map(Number), numbers = [...turn, x, y, z], found = [];
       root.traverse((o) => {
         if (!o.parent || models && !models.includes(o.parent.name.toLowerCase()) || !piece.endsWith(' ' + o.name)) return;
@@ -103,6 +127,15 @@ export function createModelView(stage, onView) {
         if ([e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10], e[12], e[13], e[14]].every((v, i) => Math.abs(v - numbers[i]) < 0.001)) found.push(o);
       });
       if (!found.length) return;
+      if (drawn) {
+        for (const make of drawnMeshes(drawn)) for (const group of found) {
+          const mesh = make(group);
+          mesh.userData.decal = true;
+          mesh.raycast = () => {};
+          group.add(mesh);
+        }
+        return;
+      }
       const map = await textures.loadAsync(url).catch(() => null);
       if (!map) return;
       map.colorSpace = THREE.SRGBColorSpace;

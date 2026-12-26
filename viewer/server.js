@@ -343,12 +343,31 @@ function send(res, status, type, body) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(body);
 }
-// The prints and stickers of a set (see cut-decals.js) that have a picture on this PC, for a model file of that set.
+// A drawn sticker (see draw-sticker.py) for the viewer: its triangles as [color, [x, y, z, ...]]. Null when its file is not on this PC.
+async function readDrawn(folder, { file, at }) {
+  const text = await fsp.readFile(path.join(folder, 'pieces', 'stickers', path.basename(file)), 'utf8').catch(() => null);
+  if (text === null) return null;
+  const values = new Map([...(await fsp.readFile(path.join(LIBRARY, 'LDConfig.ldr'), 'utf8')).matchAll(/CODE\s+(\d+)\s+VALUE\s+(#[0-9A-F]{6})/gi)].map((m) => [m[1], m[2]])), faces = new Map();
+  for (const line of text.split(/\r?\n/)) {
+    const [kind, color, ...v] = line.trim().split(/\s+/);
+    if ((kind !== '3' && kind !== '4') || color === '16') continue; // 16 is the underside, which lies on the piece
+    if (!faces.has(color)) faces.set(color, []);
+    const n = v.map(Number);
+    faces.get(color).push(...n.slice(0, 9), ...(kind === '4' ? [...n.slice(0, 3), ...n.slice(6, 12)] : []));
+  }
+  return { at: at.split(/\s+/).map(Number), faces: [...faces].map(([color, points]) => [values.get(color) ?? '#7F7F7F', points]) };
+}
+// The prints and stickers of a set that are on this PC, for a model file of that set: drawn where all their files are there,
+// else as a picture (see cut-decals.js).
 async function readDecals(full) {
   const [set, booklet] = path.relative(MODELS, full).split(path.sep), folder = path.join(DATA, set);
   const list = await readJson(path.join(folder, 'decals.json'), []);
-  return list.filter((d) => fs.existsSync(path.join(folder, 'pieces', 'decals', d.image)))
-    .map((d) => ({ url: `/data/${set}/pieces/decals/${d.image}`, models: modelNames(d, booklet), piece: d.on.piece, face: d.face, curve: d.curve }));
+  const found = await Promise.all(list.map(async (d) => {
+    const drawn = d.drawn && await Promise.all(d.drawn.map((one) => readDrawn(folder, one))), on = { models: modelNames(d, booklet), piece: d.on.piece };
+    if (drawn?.every(Boolean)) return { ...on, drawn };
+    return fs.existsSync(path.join(folder, 'pieces', 'decals', d.image)) ? { ...on, url: `/data/${set}/pieces/decals/${d.image}`, face: d.face, curve: d.curve } : null;
+  }));
+  return found.filter(Boolean);
 }
 
 const sendJson = (res, value) => send(res, 200, 'application/json', JSON.stringify(value));
