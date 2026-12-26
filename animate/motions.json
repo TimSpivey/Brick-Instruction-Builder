@@ -3,5 +3,8 @@
     "71": { "beside": [150, 0, -110] },
     "77": { "orbit": 360, "orbit_frames": 44, "hold": 4 },
     "78": { "beside": [60, 0, -430], "from": [0, 0, -1], "slide": true, "see_both": true, "hold": 12, "orbit": 45, "orbit_frames": 30 }
+  },
+  "76467/6619360": {
+    "37": { "orbit": 360, "orbit_frames": 120, "hold": 14 }
   }
 }

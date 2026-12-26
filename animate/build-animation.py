@@ -168,7 +168,21 @@ def keys(items, above=Matrix()):
 
 DRAWN = {}
 for d in json.load(open(os.path.join(ROOT, 'data', SET, 'decals.json'), encoding='utf8')):
-    if d.get('drawn'): DRAWN[d['on']['booklet'], d['on'].get('model', ''), d['on']['piece'].lower()] = d['drawn']
+    DRAWN[d['on']['booklet'].replace('.pdf', ''), d['on'].get('model', '').lower(), d['on']['piece'].lower()] = d.get('drawn') or ([d] if 'face' in d else [])
+def home(name, main):
+    """Booklet and submodel a section comes from: later booklets hold the earlier ones with the booklet's number in front."""
+    m = re.match(r'(\d{7})(?:-(.+)|\.ldr)$', name)
+    return (m[1], m[2] or '') if m else (BOOKLET, '' if main else name)
+def picture(d):
+    """A print, as a cut-out picture just off the face it is on."""
+    if d['image'] in bpy.data.meshes: return bpy.data.meshes[d['image']]
+    tl, tr, bl = map(Vector, d['face']); off = (bl - tl).cross(tr - tl).normalized() * .1; me = bpy.data.meshes.new(d['image'])
+    me.from_pydata([v + off for v in (tl, bl, bl + tr - tl, tr)], [], [(0, 1, 2, 3)]); uv = me.uv_layers.new()
+    for k, at in enumerate(((0, 1), (0, 0), (1, 0), (1, 1))): uv.data[k].uv = at
+    mat = bpy.data.materials.new(d['image']); mat.use_nodes = True; nodes, links = mat.node_tree.nodes, mat.node_tree.links; b = nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .25
+    t = nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(ROOT, 'data', SET, 'pieces', 'decals', d['image'])); t.image.pack()
+    links.new(t.outputs['Color'], b.inputs['Base Color']); links.new(t.outputs['Alpha'], b.inputs['Alpha']); me.materials.append(mat); return me
+used = set(); FIRST_BOOKLET = min(b for b, _, _ in DRAWN)
 def read(step):
     path = os.path.join(ROOT, 'models', SET, BOOKLET, f'step-{step:03}.ldr')
     sections, current, first = {}, None, None
@@ -177,6 +191,7 @@ def read(step):
         if m: current = m[1].strip().lower(); sections[current] = []; first = first or current
         elif current is None: current = first = 'main'; sections[current] = [line]
         else: sections[current].append(line)
+    onto = '!ONTO' in ''.join(sections[first])   # the model is then the first booklet's, with this booklet's on top
     def items(name, colour):
         out = []
         for line in sections[name]:
@@ -184,7 +199,7 @@ def read(step):
             if not t or t[0] != '1': continue
             part, c = ' '.join(t[14:]).lower(), colour if t[1] == '16' else t[1]
             out.append(Item(c, matrix(t[2:14]), part, items(part, c) if part in sections else None))
-            out[-1].stickers = DRAWN.get((BOOKLET + '.pdf', '' if name == first else name, ' '.join(t).lower()), [])
+            out[-1].stickers = DRAWN.get((*home(name, name == first), ' '.join(t).lower())) or (name == first and onto and DRAWN.get((FIRST_BOOKLET, '', ' '.join(t).lower()))) or []; used.update((d.get('file') or d['image'],) for d in out[-1].stickers)
         return out
     text = ''.join(sections[first])
     apart = re.search(r'0 !APART ([\d ,]+)', text); printed = re.search(r'0 !PRINTED (\S+) (\S+) (\S+)', text)
@@ -207,7 +222,9 @@ def create(item, parent):
         o = bpy.data.objects.new(item.name, mesh(item.name, item.colour)); scene.collection.objects.link(o)
         o.parent = parent; o.matrix_local = item.at; item.shown = [o]
         for d in item.stickers:
-            k = bpy.data.objects.new(d['file'], mesh(d['file'], '16')); scene.collection.objects.link(k); k.parent = o; k.matrix_local = matrix(d['at'].split()); item.shown.append(k)
+            k = bpy.data.objects.new(d.get('file') or d['image'], mesh(d['file'], '16') if 'file' in d else picture(d)); scene.collection.objects.link(k); k.parent = o
+            if 'at' in d: k.matrix_local = matrix(d['at'].split())
+            item.shown.append(k)
     else:
         o = empty(item.name, parent, item.at)
         if item.build: item.build.root.parent = o
@@ -623,6 +640,7 @@ END = T(now + 14)
 print('STYLES', {k: sum(getattr(i, 'style', '') == k for q in plan for f in q['fresh'] for i in (f.items or [f])) for k in ('bow', 'turn', 'bow and turn', 'tilt', 'straight')})
 for w in notes: print('NOTE', *w)
 scene.frame_start, scene.frame_end, scene.render.fps = 1, END, FPS
+print('STICKERS', len(used), sorted(n for n, in used))
 print(f'LENGTH {END} frames, {END / FPS:.1f} s')
 if '--check' in args: sys.exit()
 
@@ -664,7 +682,9 @@ if REAL:
     prefs = bpy.context.preferences.addons['cycles'].preferences; prefs.compute_device_type = 'OPTIX'; prefs.get_devices()
     for d in prefs.devices: d.use = d.type == 'OPTIX'
     c.samples = 192; c.use_adaptive_sampling = True; c.adaptive_threshold = .02; c.use_denoising = True; c.denoiser = 'OPTIX'; r.use_persistent_data = True
-if option('--blend'): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(option('--blend')))
+if option('--blend'):
+    with open(os.path.splitext(os.path.abspath(option('--blend')))[0] + '.json', 'w', encoding='utf8') as f: json.dump(dict(booklet=BOOKLET, frames=END, landings=landings, steps=[[p['step'], T(p['start']), T(p['end'])] for p in plan]), f)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(option('--blend')))
 if option('--stills'):
     r.resolution_percentage = 50
     chosen = option('--of') and {int(x) for x in option('--of').split(',')}   # six moments of these steps only
