@@ -141,7 +141,10 @@ const onBars = (pieces) => pieces.some((p) => plugs(p.part).bars.length || plugs
 function barSpots(model, unit) {
   const list = [], add = (to, from, way, host) => { const move = to.map((v, k) => Math.round((v - from[k]) * 100) / 100 || 0); if (!list.some((o) => String(o.move) === String(move))) list.push({ move, way, at: to, host }); };
   const seats = (b) => Array.from({ length: Math.max(1, Math.floor((b.long - 8) / 5) + 1) }, (_, k) => plus(b.foot, b.dir, 4 + 5 * k));
-  for (const c of clipsIn(model)) for (const b of barsIn(unit, 'bars')) if (Math.abs(dot(c.dir, b.dir)) > 0.99) for (const s of seats(b)) add(c.at, s, b.dir, c.piece);
+  // A bar that reaches two clips in one line goes in both, and sits in the middle of them.
+  const clips = clipsIn(model), both = clips.flatMap((c, i) => clips.slice(i + 1).flatMap((d) => { const gap = d.at.map((v, k) => v - c.at[k]), far = dot(gap, c.dir); return c.piece !== d.piece && Math.abs(dot(c.dir, d.dir)) > 0.99 && Math.abs(far) > 15 && Math.hypot(...plus(gap, c.dir, -far)) < 1 ? [{ c, d, far: Math.abs(far) }] : []; }));
+  for (const { c, d, far } of both) for (const b of barsIn(unit, 'bars')) if (Math.abs(dot(c.dir, b.dir)) > 0.99 && b.long > far + 4) add(c.at.map((v, k) => (v + d.at[k]) / 2), plus(b.foot, b.dir, b.long / 2), b.dir, [c.piece, d.piece]);
+  for (const c of clips) for (const b of barsIn(unit, 'bars')) if (Math.abs(dot(c.dir, b.dir)) > 0.99 && !both.some((o) => (o.c === c || o.d === c) && b.long > o.far + 4)) for (const s of seats(b)) add(c.at, s, b.dir, c.piece);
   for (const c of clipsIn(unit)) for (const b of barsIn(model, 'bars')) if (Math.abs(dot(c.dir, b.dir)) > 0.99) for (const s of seats(b)) add(s, c.at, b.dir.map((v) => -v), b.piece);
   const along = (s) => Array.from({ length: Math.max(0, Math.round(s.long / 10) - 1) }, (_, k) => plus(s.from, s.dir, 10 * (k + 1)));
   for (const s of shaftsOf(model)) for (const b of boresOf(unit)) if (Math.abs(dot(s.dir, b.dir)) > 0.99) for (const to of along(s)) add(to, b.middle, s.dir, s.piece);
@@ -154,8 +157,8 @@ function barSpots(model, unit) {
 function onPins(model, unit) {
   const pins = hasPin(unit) && hasHole(model) || hasHole(unit) && hasPin(model), bars = onBars(unit) && onBars(model);
   if (!pins && !bars) return [];
-  return SIDES.flatMap((frame, n) => [0, 1, 2, 3].flatMap((q) => { const own = moved(unit, q, [0, 0, 0], frame); return [...(pins ? pinSpots(model, own) : []), ...(bars ? barSpots(model, own) : [])].map((o) => ({ q, o: { level: o.host === undefined ? 'on a pin' : 'on a bar', host: o.host, move: place(inverse(frame), o.move).map((v) => Math.round(v * 100) / 100 || 0), frame: n ? frame : undefined, way: o.way, mouth: o.at, y: o.move[1], covers: [], holds: [] } })); }))
-    .filter(({ q, o }) => clear(model.filter((_, i) => i !== o.host), moved(unit, q, o.move, o.frame)));
+  return SIDES.flatMap((frame, n) => [0, 1, 2, 3].flatMap((q) => { const own = moved(unit, q, [0, 0, 0], frame), onPin = pins ? pinSpots(model, own) : []; return [...onPin, ...(bars && !onPin.length ? barSpots(model, own) : [])].map((o) => ({ q, o: { level: o.host === undefined ? 'on a pin' : 'on a bar', host: o.host, move: place(inverse(frame), o.move).map((v) => Math.round(v * 100) / 100 || 0), frame: n ? frame : undefined, way: o.way, mouth: o.at, y: o.move[1], covers: [], holds: [] } })); }))
+    .filter(({ q, o }) => clear(model.filter((_, i) => ![o.host].flat().includes(i)), moved(unit, q, o.move, o.frame)));
 }
 // Two pieces may touch, or a pin may be in a hole, but their middles must not fill the same space.
 const inner = new Map(), blockOf = (p) => {
@@ -166,7 +169,7 @@ const inner = new Map(), blockOf = (p) => {
 const clear = (model, unit) => unit.every((a) => pin(a.part) || model.every((b) => pin(b.part) || blockOf(a).some(([l, h], k) => { const [l2, h2] = blockOf(b)[k]; return h <= l2 || h2 <= l; })));
 
 // All ways to add the units, best first. `whole` is the large picture for the last look, and toWhole and toSmall go between the two.
-export function placeOnPage({ page, whole, camera, toWhole, built, units, shown: closeups = [], some = false }) {
+export function placeOnPage({ page, whole, camera, toWhole, built, units, shown: closeups = [], some = false, rests }) {
   const e = evidence(page, 1), { w, h } = e, level = { ...camera, flat: 0 }, aim = camera.aim ? project(camera.aim, level)[2] : 0, pointed = arrows(e, camera.scale);
   const kindOf = (u) => u.map((p) => [p.part, p.label, ...p.at].join()).join(';'), sprites = new Map();
   function sprite(unit, q, move, frame) {
@@ -200,13 +203,13 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
   // A piece can be drawn lifted off, with arrows that end where it goes.
   function raised(unit, q, o) {
     if (!pointed.length) return [];
-    const up = o.way ? o.way.map((v) => -v) : o.frame ? [-o.frame[4], -o.frame[7], -o.frame[10]] : [0, -1, 0], side = o.level === 'underneath' ? -1 : 1, off = up.map((v) => v * side), [sx, sy] = project(off, level), long = Math.hypot(sx, sy);
+    const up = rests ? [0, -1, 0] : o.way ? o.way.map((v) => -v) : o.frame ? [-o.frame[4], -o.frame[7], -o.frame[10]] : [0, -1, 0], side = o.level === 'underneath' ? -1 : 1, off = up.map((v) => v * side), [sx, sy] = project(off, level), long = Math.hypot(sx, sy);
     if (long < 0.3) return [];
-    const spots = o.way ? [o.mouth].map((p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; }) : moved(unit, q, o.move, o.frame).flatMap((p) => { const b = body(p.part, turned(0)); return (side > 0 ? b.cells.map((c) => c.slice(0, 3)) : b.studs).map((c) => project(place(p.at, c), camera)); }).map(([x, y]) => [camera.x + x * camera.scale, camera.y + y * camera.scale]);
-    const mine = pointed.filter((a) => (-a.way[0] * sx - a.way[1] * sy) / long > 0.97 && spots.some(([x, y]) => o.way ? Math.abs((x - a.tip[0]) * a.way[1] - (y - a.tip[1]) * a.way[0]) < 4 * camera.scale && Math.hypot(x - a.tip[0], y - a.tip[1]) < 40 * camera.scale : Math.hypot(x - a.tip[0], y - a.tip[1]) < 9 * camera.scale));
+    const spots = o.way || rests ? [rests ? moved(unit, q, o.move, o.frame)[0].at.slice(0, 3) : o.mouth].map((p) => { const [x, y] = project(p, camera); return [camera.x + x * camera.scale, camera.y + y * camera.scale]; }) : moved(unit, q, o.move, o.frame).flatMap((p) => { const b = body(p.part, turned(0)); return (side > 0 ? b.cells.map((c) => c.slice(0, 3)) : b.studs).map((c) => project(place(p.at, c), camera)); }).map(([x, y]) => [camera.x + x * camera.scale, camera.y + y * camera.scale]);
+    const mine = pointed.filter((a) => (-a.way[0] * sx - a.way[1] * sy) / long > 0.97 && spots.some(([x, y]) => rests ? Math.abs(x - a.tip[0]) < 30 * camera.scale : o.way ? Math.abs((x - a.tip[0]) * a.way[1] - (y - a.tip[1]) * a.way[0]) < 4 * camera.scale && Math.hypot(x - a.tip[0], y - a.tip[1]) < 40 * camera.scale : Math.hypot(x - a.tip[0], y - a.tip[1]) < 9 * camera.scale));
     if (!mine.length) return [];
     const least = Math.min(...mine.map((a) => a.long)) / camera.scale / long;
-    return Array.from({ length: 24 }, (_, k) => least + (k - 3) * 2).filter((d) => d > 8).map((d) => ({ by: off.map((v) => v * d), arrows: mine.length }));
+    return Array.from({ length: rests ? 60 : 24 }, (_, k) => least + (k - 3) * 2).filter((d) => d > 8).map((d) => ({ by: off.map((v) => v * d), arrows: mine.length }));
   }
   for (let round = 0; round < units.length; round++) {
     const next = [];
@@ -216,7 +219,7 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
         const unit = units[u], kind = kindOf(unit);
         if (kinds.has(kind)) continue;
         kinds.add(kind);
-        for (const { q, o } of [...[0, 1, 2, 3].flatMap((q) => joinSpotsOn(state.model, moved(unit, q, [0, 0, 0])).map((o) => ({ q, o }))), ...onPins(state.model, unit)]) {
+        for (const { q, o } of rests ? rests.filter((r) => !state.placed.some((p) => String(p.move) === String(r.move))).map((r) => ({ q: r.q, o: { level: 'lying loose', move: r.move, frame: r.frame } })) : [...[0, 1, 2, 3].flatMap((q) => joinSpotsOn(state.model, moved(unit, q, [0, 0, 0])).map((o) => ({ q, o }))), ...onPins(state.model, unit)]) {
           const shift = o.frame ? place(o.frame, o.move) : o.move, s = sprite(unit, q, o.frame ? place(inverse([0, 0, 0, ...o.frame.slice(3)]), shift) : shift, o.frame), spot = at(s, shift);
           tried++;
           next.push({ from: state, u, q, o, s, spot, gain: state.gain + gainOf(s, spot, state, 7) });
@@ -233,7 +236,7 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
       const pieces = moved(units[n.u], n.q, n.o.move, n.o.frame), key = [...n.from.placed.flatMap((p) => p.pieces), ...pieces].map(known).sort().join('\n');
       if (kept.has(key)) continue;
       kept.set(key, { ...n, pieces });
-      if (kept.size >= (round === units.length - 1 ? 2 : 1) * KEEP) break;
+      if (kept.size >= (round === units.length - 1 ? 2 : units.length > 4 ? 4 : 1) * KEEP) break; // many pieces can go wrong in many ways
     }
     states = [...kept.values()].map((n) => {
       const labels = n.from.labels.slice(), depth = n.from.depth.slice(), worth = n.from.worth.slice();

@@ -42,12 +42,25 @@
   "image": "sticker-1.png",
   "on": {
    "booklet": "6557570.pdf",
-   "piece": "1 378 -104 -68 0 0 -1 0 0 0 1 -1 0 0 60603.dat"
+   "piece": "1 378 0 4 -14 1 0 0 0 0 1 0 -1 0 60603.dat"
   },
   "drawn": [
    {
     "file": "60447-sticker-1.dat",
     "at": "0 31 -2 1 0 0 0 0 -1 0 1 0"
+   }
+  ]
+ },
+ {
+  "image": "sticker-5.png",
+  "on": {
+   "booklet": "6557570.pdf",
+   "piece": "1 71 80 -40 0 1 0 0 0 1 0 0 0 1 87079.dat"
+  },
+  "drawn": [
+   {
+    "file": "60447-sticker-5.dat",
+    "at": "0 0 0 0 0 1 0 1 0 -1 0 0"
    }
   ]
  }
