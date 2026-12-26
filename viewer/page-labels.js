@@ -14,6 +14,7 @@ export function printed({ data: d }, back) {
 // Each pixel becomes background, one of the piece colors, dark (stud sides and outlines) or, if asked for, the red line.
 export const RED = 254;
 export const UNSURE = 253; // pure white: the booklet's own arrows, drawn over the model
+const arrowInk = (r, g, b) => (r < 90 && g > 110 && g < 200 && b > 190) || (r < 70 && g > 140 && b > 60 && b < 130 && g - r > 100);
 export function label(image, back, palette, keep, line = false, all = false, beside = false) {
   const { width: w, height: h, data: d } = image, out = new Uint8Array(w * h);
   const near = (i, c) => Math.hypot(d[i] - c[0], d[i + 1] - c[1], d[i + 2] - c[2]);
@@ -25,6 +26,8 @@ export function label(image, back, palette, keep, line = false, all = false, bes
     if (line && d[i * 4] > 230 && d[i * 4 + 1] > 180 && d[i * 4 + 2] < 60 && palette.every((c) => near(i * 4, c) > 40)) { out[i] = UNSURE; continue; }
     if (Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) < 55) { out[i] = DARK; continue; }
     if (line && d[i * 4] > 140 && d[i * 4 + 1] < 70 && d[i * 4 + 2] < 80) { out[i] = RED; continue; }
+    // In boxes the arrows can be blue or green, where red would not stand out from the pieces.
+    if (all && arrowInk(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) && palette.every((c) => near(i * 4, c) > 45)) { out[i] = RED; continue; }
     out[i] = palette.map((c, k) => [near(i * 4, c), k + 1]).sort((a, b) => a[0] - b[0])[0][1];
   }
   if (all) return { w, h, labels: out, box: [0, 0, w, h] };

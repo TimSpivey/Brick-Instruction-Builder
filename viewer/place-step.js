@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { shape, place, combine, turned, draw, layer, fit, project, middle, work, DARK } from './ldraw-shape.js';
+import { shape, place, combine, turned, draw, layer, partLines, fit, project, middle, work, DARK } from './ldraw-shape.js';
 import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, framesOf, useHalves } from './joints.js';
@@ -28,11 +28,12 @@ import { axes, axleFrames, onAxle, slides } from './axles.js';
 import { slideIn } from './slide-in.js';
 import { restOn } from './rest-on.js';
 import { hangOn } from './hang.js';
+import { isChain, hangChain } from './chain.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [set, booklet, stepText, ...flags] = process.argv.slice(2);
-const step = Number(stepText), dry = flags.includes('--dry'), check = flags.includes('--check');
+const step = Number(stepText), dry = flags.includes('--dry'), check = flags.includes('--check'), viewing = flags.includes('--view'); // viewing: only how the model stands on the page
 const pictures = flags.includes('--pictures') ? flags[flags.indexOf('--pictures') + 1] : null;
 if (!/^\w+$/.test(set ?? '') || !/^[\w-]+\.pdf$/.test(booklet ?? '') || !step) { console.error('Usage: node place-step.js <set> <booklet.pdf> <step>'); process.exit(1); }
 const json = (f, fallback) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fallback);
@@ -85,7 +86,8 @@ const load = (file) => {
   before = text.match(/^0 !PRINTED \S+ (\S+) (\S+) (\S+)/m)?.slice(1).map(Number); // around, up, points per unit
   before.push(printedAt[2]); // and how flat the picture is
   for (const p of built) {
-    p.element = Object.keys(parts).find((e) => parts[e].part === p.part && parts[e].colour === p.colour);
+    p.element = Object.keys(parts).find((e) => parts[e].part === p.part && parts[e].colour === p.colour)
+      ?? Object.keys(parts).find((e) => parts[e].colour === p.colour && isChain(parts[e].part) && partLines(parts[e].part).some((l) => l.file === `${p.part}.dat`)); // a link of a chain
     if (!p.element) throw new Error(`${p.part} in color ${p.colour} is not in the parts list`);
     p.picture = `${p.element}.png`;
   }
@@ -165,7 +167,7 @@ if (step > 1 && regions.length > 1) {
   // Each number stands to the left of its picture. A glow around the last one is a larger picture that reaches back past the number.
   const shown = numbers.map(([, [x, y]]) => images.filter((r) => r[0] > x + 5 && r[1] < y + 15 && r[3] > y - 20).sort((a, b) => a[0] - b[0])[0]);
   if (numbers.length > 1 && numbers.every(([n], i) => n === i + 1) && shown.every(Boolean)) {
-    if (!check) benched = shown.map((r) => { const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? v - 2 : v + 2) * SCALE)); return canvas.getContext('2d').getImageData(l, t, rr - l, bb - t); });
+    if (!check && !viewing) benched = shown.map((r) => { const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? v - 2 : v + 2) * SCALE)); return canvas.getContext('2d').getImageData(l, t, rr - l, bb - t); });
     region = regions[1]; callouts = [];
     await open();
   }
@@ -198,7 +200,7 @@ if (benched) {
 }
 if (step > 1) {
   const height = page.getViewport({ scale: 1 }).height, holds = (a, b) => b !== a && b[0] > a[0] - 1 && b[1] > a[1] - 1 && b[2] < a[2] + 1 && b[3] < a[3] + 1;
-  const big = (await findPictures(page, height, pdfjs.OPS)).images.filter((r) => inRegion(r) && (r[2] - r[0]) * (r[3] - r[1]) > 900);
+  const every = (await findPictures(page, height, pdfjs.OPS)).images.filter(inRegion), big = every.filter((r) => (r[2] - r[0]) * (r[3] - r[1]) > 900);
   const similar = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 3);
   const single = big.filter((r, i) => !big.slice(0, i).some((o) => similar(o, r)));
   const centre = (c) => [(c.rect[0] + c.rect[2]) / 2, (c.rect[1] + c.rect[3]) / 2], over = (r, [x, y]) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
@@ -210,18 +212,26 @@ if (step > 1) {
   const fill = (r) => others.filter((o) => inBox(r, o)).filter((o, _, list) => !list.some((b) => holds(b, o))).reduce((sum, o) => sum + size(o), 0) / size(r);
   // A frame with "1:1" shows a piece at its real size, for measuring. It is no assembly.
   for (const t of (await page.getTextContent()).items) if (/^\d+:\d+$/.test(t.str.trim())) others.splice(0, others.length, ...others.filter((r, _, all) => { const f = all.find((o) => over(o, [t.transform[4] + 3, height - t.transform[5] - 3]) && size(o) < 0.1 * height * page.view[2]); return !f || (r !== f && !holds(f, r)); }));
-  const framed = others.filter((r) => fill(r) > 0.25).sort((a, b) => size(b) - size(a)), box = framed[0], assemblies = [];
+  // Its frame is a dark line on all four sides. A long arrow from a box to the model is a picture with pictures in it too.
+  const lined = ([l, t, r, b]) => {
+    const look = canvas.getContext('2d'), dark = (x, y) => { const d = look.getImageData(Math.round(x * SCALE) - 10, Math.round(y * SCALE) - 10, 21, 21).data; for (let k = 0; k < 21; k++) for (const i of [(10 * 21 + k) * 4, (k * 21 + 10) * 4]) if (Math.max(d[i], d[i + 1], d[i + 2]) < 100) return true; return false; };
+    const at = [0.1, 0.3, 0.5, 0.7, 0.9], sides = [at.map((k) => [l, t + k * (b - t)]), at.map((k) => [r, t + k * (b - t)]), at.map((k) => [l + k * (r - l), t]), at.map((k) => [l + k * (r - l), b])];
+    return sides.every((side) => side.filter(([x, y]) => dark(x, y)).length >= 4);
+  };
+  const framed = others.filter((r) => fill(r) > 0.15 && lined(r)).sort((a, b) => size(b) - size(a)), box = framed[0], assemblies = [];
   let loose = pieces;
   // Each box shows an assembly of its own, such as step 84's two branches with a flower in different places.
-  for (const box of check ? [] : framed.filter((r, i) => !framed.slice(0, i).some((o) => holds(o, r)))) {
+  for (const box of check || viewing ? [] : framed.filter((r, i) => !framed.slice(0, i).some((o) => holds(o, r)))) {
     if (!loose.length) break;
     boxes.push(box);
     let small = others.filter((r) => inBox(box, r)).sort((a, b) => (Math.abs(a[3] - b[3]) > 60 && a[1] > b[3] ? 1 : b[1] > a[3] ? -1 : a[0] - b[0]));
     // A picture can come in slices: a strip that starts where the picture ends belongs to it, and one inside it adds nothing.
     small = small.filter((r) => !small.some((o) => holds(o, r)));
-    for (const r of [...small]) {
+    // The last slice can be small, so it was not among the pictures yet.
+    const bits = every.filter((r) => size(r) > 100 && size(r) <= 900 && inBox(box, r) && !small.some((o) => holds(o, r)));
+    for (const r of [...small, ...bits]) {
       const on = small.find((o) => o !== r && Math.abs(o[3] - r[1]) < 1.5 && r[0] > o[0] - 1 && r[2] < o[2] + 2 && r[3] - r[1] < 0.4 * (o[3] - o[1]));
-      if (on) { small.splice(small.indexOf(r), 1); small[small.indexOf(on)] = [Math.min(on[0], r[0]), on[1], Math.max(on[2], r[2]), r[3]]; }
+      if (on) { if (small.includes(r)) small.splice(small.indexOf(r), 1); small[small.indexOf(on)] = [Math.min(on[0], r[0]), on[1], Math.max(on[2], r[2]), r[3]]; }
     }
     // The printed numbers give the order, whichever way the pictures are arranged. Each stands beside or above its picture's top left.
     const numbers = (await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 9 && over(box, [t.transform[4], height - t.transform[5]])).map((t) => ({ n: Number(t.str), x: t.transform[4], y: height - t.transform[5] }));
@@ -233,7 +243,8 @@ if (step > 1) {
     const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));
     const clear = new Set(pieces.filter((p) => p.colour > 32 && p.colour < 58).map((p) => paletteOf.get(p.colour)));
     const photos = [], crops = small.map((r) => {
-      const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? v - 2 : v + 2) * SCALE)), image = canvas.getContext('2d').getImageData(l, t, rr - l, bb - t);
+      // A picture can reach past the frame of its box, where another background starts.
+      const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? Math.max(v - 2, v < box[k] + 4 ? box[k] + 4 : -Infinity) : Math.min(v + 2, v > box[k] - 4 ? box[k] - 4 : Infinity)) * SCALE)), image = canvas.getContext('2d').getImageData(l, t, rr - l, bb - t);
       photos.push(image);
       const picture = label(image, edgeColour(image), palette, null, true, true);
       if (redLabel) redPieces(picture, redLabel, 0, (pieces.some((p) => paletteOf.get(p.colour) === redLabel) ? 60 : 120) * SCALE * SCALE);
@@ -267,7 +278,7 @@ if (step > 1) {
     loose = left;
     units = [...assemblies, ...left.map((p) => [{ ...p, at: turned(0) }])];
   }
-  if (box && check) { boxes.push(box); others.splice(0, others.length, ...others.filter((r) => r !== box && !holds(box, r))); }
+  if (box && (check || viewing)) { boxes.push(box); others.splice(0, others.length, ...others.filter((r) => r !== box && !holds(box, r))); }
   // The model stands below the parts box. What is above that only shows what is about to be built.
   const floor = Math.max(...callouts.map((c) => c.rect[3]));
   rect = others.filter((r) => r[3] > floor + 10).sort((a, b) => size(b) - size(a))[0];
@@ -417,7 +428,7 @@ function quickView() {
     let best = lay(large, built, { around, up, scale, flat, aim }, colourOf, freshLabels);
     if (best.score >= SURE) return best;
     // Colors say less about clear and black pieces. When the model's lines lie on the printed ones, the view is right all the same.
-    const onLines = (b) => { if (!line || b.score < 0.45) return false; const { off, share } = settle(whole, toWhole(b.camera), built); return share > 0.72 && off < 0.3 * SCALE; };
+    const onLines = (b) => { if (!line || b.score < 0.45) return false; const { off, share } = settle(whole, toWhole(b.camera), built); return (b.lined = share > 0.72 && off < 0.3 * SCALE); };
     if (onLines(best)) return best;
     // Between steps the model is sometimes turned. So far always by a multiple of 22.5 degrees, so those come first.
     const straight = best.score, look = (by) => { const s = lay(large, built, { around: around + by, up, scale, flat, aim }, colourOf, freshLabels); if (s.score > best.score) best = s; };
@@ -579,7 +590,7 @@ const thoroughPlace = (camera) => [0, 1, 2, 3].flatMap(spots).map((o) => judge({
   .map((o) => judge(o, tune(large, o.model, camera, { around: 1, up: 1, scale: 0.01, x: 1, y: 1 }, false).camera)).sort((x, y) => y.score - x.score);
 
 let slow = flags.includes('--thorough'), view = threaded ? { camera: { ...toLarge(axleView), aim: middle(built) }, score: compare(large, built, toLarge(axleView), true) } : slow ? null : quickView();
-if (!threaded && (!view || view.score < GOOD - (line ? 0.1 : 0))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
+if (!threaded && (!view || (view.score < GOOD - (line ? 0.1 : 0) && !view.lined))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
 console.log(`Already built, alone: ${angles(view)}`);
 if (line && !threaded) view.camera = settled(view.camera, built); // an axle alone has too few lines to measure by
 if (viewFile) {
@@ -601,8 +612,20 @@ const lifted = blobs.map((blob) => {
   return { blob, seen: best, unit };
 });
 if (joins && !lifted.length) throw new Error('Cannot find the model that joins on the page');
+function hungChain(camera) {
+  const list = hangChain(built, units[0][0], camera, large), kept = [];
+  for (const o of list) {
+    console.log(`  Chain from ${o.model[0].at.slice(0, 3).join(',')} to ${o.model.at(-1).at.slice(0, 3).join(',')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}`);
+    const start = o.model[0].at.slice(0, 3), unit = o.model.map((p) => ({ ...p, at: [...p.at.slice(0, 3).map((v, k) => v - start[k]), ...p.at.slice(3)] }));
+    kept.push({ ...judge({ model: [...built, ...o.model], follows: o.follows }, camera), rank: o.rank, unit, placed: [{ unit: kept.length, q: 0, move: start, level: 'hanging', covers: [], holds: [] }] });
+  }
+  if (kept.length) units = kept.map((o) => o.unit);
+  return kept;
+}
 const viewed = { drawings: work.drawings, time: performance.now() };
-let options = slow && !line ? [] : line ? (units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
+// A chain hangs loosely between two posts, so its links are placed one by one.
+const chained = line && units.length === 1 && units[0].length === 1 && isChain(units[0][0].part);
+let options = chained ? hungChain(view.camera) : slow && !line ? [] : line ? (units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
 if (!line && (!options.length || options[0].score < GOOD)) {
   if (!slow) { console.log(`Quick placing does not fit the page (${options[0]?.score.toFixed(3) ?? 'nothing joins'}), so looking from every side`); }
   slow = true; options = thoroughPlace(view.camera);
@@ -626,7 +649,7 @@ if (line && options[1]?.rank > options[0].rank - 0.05) {
   if (byLines > 0.02) options = [first, leads[0].o, ...options.filter((o) => o !== first && o !== leads[0].o)];
 }
 // Stickers and prints can hold red too (step 90): specks and filled patches, where the red line is thin and goes around something.
-if (line && !joins && options[0].follows < 0.75 && !units.some(hingeOf)) {
+if (line && !joins && !chained && options[0].follows < 0.75 && !units.some(hingeOf)) {
   const { w, h, labels } = large, seen = new Uint8Array(w * h), drop = [];
   let all = 0;
   for (let s = 0; s < w * h; s++) {
@@ -644,7 +667,7 @@ if (line && !joins && options[0].follows < 0.75 && !units.some(hingeOf)) {
   }
 }
 // No studs fit an assembly: perhaps it only lies there.
-if (line && !joins && units.length === 1 && units[0].length > 1 && options[0].follows < 0.75) {
+if (line && !joins && !chained && units.length === 1 && units[0].length > 1 && options[0].follows < 0.75) {
   const t0 = performance.now(), found = restOn(built, units[0].map((p) => ({ ...p, label: paletteOf.get(p.colour) })), view.camera, large, new Set(units[0].filter((p) => p.colour > 32 && p.colour < 58).map((p) => paletteOf.get(p.colour))));
   const first = found[0], second = first && found.find((o) => Math.hypot(...o.at.slice(0, 3).map((v, k) => v - first.at[k])) > 12 || String(o.at.slice(3)) !== String(first.at.slice(3)));
   for (const o of [first, second]) if (o) console.log(`  Lying at ${o.at.map((v) => Math.round(v * 10) / 10 || 0).join(' ')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}`);
@@ -657,7 +680,7 @@ if (line && !joins && units.length === 1 && units[0].length > 1 && options[0].fo
   }
 }
 // Or they hang on bars that stick out of the model.
-if (line && !joins && options[0].follows < 0.75 && units.length) {
+if (line && !joins && !chained && options[0].follows < 0.75 && units.length) {
   const t1 = performance.now(), found = hangOn(built, units.map((u) => u.map((p) => ({ ...p, label: paletteOf.get(p.colour) }))), view.camera, large);
   if (found.length) console.log(`  Bars tried in ${Math.round(performance.now() - t1)} ms`);
   for (const o of found) console.log(`  On a bar: ${units[o.u].map((p) => p.element).join(' + ')} at ${o.frame.map((v) => Math.round(v * 100) / 100 || 0).join(' ')}, ${o.on} on, turned ${o.deg}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, next ${o.next.toFixed(3)} of ${o.rank.toFixed(3)}`);
@@ -679,7 +702,7 @@ const placed = { drawings: work.drawings, time: performance.now() };
 if (!threaded) best = { ...best, camera: settled(best.camera, best.model) };
 for (const o of best.placed) o.unit = units[o.unit];
 // Then a close look at each new piece on its own: one that is turned on the spot hardly changes the page as a whole.
-if (line) {
+if (line && !chained) {
   const camera = toWhole(best.camera);
   console.log('Close look at each new piece:');
   let index = built.length;
@@ -703,6 +726,16 @@ if (line) {
           best.model[i] = { ...best.model[i], at: combine(from, spun(list[0].deg)) };
           best.freely = true;
           return { ...p, at: combine(p.at, spun(list[0].deg)) };
+        }
+      }
+      // A stud on its side can be out of sight here. Turns that look alike differ on the next picture, or in a sliver beside the piece.
+      const near = o.unit.length === 1 && p.at[7] > 0.999 && shape(p.part).allStuds.some((s) => Math.abs(s.down[1]) < 0.1) ? closeup(whole, camera, best.model, i).filter((t) => first.score - t.score < 0.02) : [];
+      if (near.length > 1) {
+        const ranked = byNextPicture(near.map((t) => ({ q: t.q, model: best.model.map((m, k) => (k === i ? { ...m, at: turnsOnTheSpot(best.model[i]).find((x) => x.q === t.q).at } : m)) })), step - 1);
+        console.log(`    step ${step + 1} shows it: ${ranked.map((t) => `${t.q * 90} on ${(t.next * 100).toFixed()}%`).join(', ')}`);
+        if (ranked[0].next > 0.5 && ranked[0].next - ranked[1].next > 0.1) {
+          best.model[i] = ranked[0].model[i];
+          return ranked[0].q ? { ...p, at: turnsOnTheSpot(p).find((t) => t.q === ranked[0].q).at } : p;
         }
       }
       if (!first.q || first.score - second.score < 0.01) return p;
@@ -729,7 +762,7 @@ if (line && step > 2) {
   const camera = toWhole(best.camera), seen = built.slice(earlier).map((p, i) => ({ p, ...closeup(whole, camera, best.model, earlier + i, true)[0] })).filter((s) => s.area > 150 && s.p.colour !== 0); // black pieces are printed with white lines, which says little
   if (seen.length) console.log(`The step before, seen on this page: ${seen.map((s) => `${s.p.element} ${s.score.toFixed(2)}${s.score < 0.4 ? ' LOOKS WRONG' : ''}`).join(', ')}`);
   // Leaves and flowers on a single stud only need the right stud and about the right direction.
-  const loose = (p) => p.at[7] > 0.999 && body(p.part, turned(0)).cells.length === 1;
+  const loose = (p) => isChain(parts[p.element].part) || p.at[7] > 0.999 && body(p.part, turned(0)).cells.length === 1;
   // The page with those pieces and without them: where that makes a difference, it has to fit better with them.
   const old = built.slice(earlier).filter((p) => p.colour !== 0 && !(p.colour > 32 && p.colour < 58) && !loose(p)); // clear pieces (LDraw 33 to 57) are printed nearly white
   if (old.length && earlier && !threaded && !joins) {

@@ -12,18 +12,19 @@ function tips(model) {
     return { tip, out: tip.map((v, k) => (v - from[k]) / long), long };
   })));
 }
-export function hangOn(built, units, camera, target) {
+// How well pieces fit the page: how much of their outer edge has the red line beside it, and how much of their color is right.
+export function redFit(built, camera, target) {
   const { w, h, labels } = target, base = layer(built, camera, w, h);
   const red = (i) => { for (const d of [1, 2, 3, 4, 5]) if (labels[i + d] === RED || labels[i - d] === RED || labels[i + d * w] === RED || labels[i - d * w] === RED) return true; return false; };
-  const span = [w, h, 0, 0], list = [];
+  const span = [w, h, 0, 0];
   labels.forEach((v, i) => { if (v !== RED) return; const x = i % w, y = Math.floor(i / w); span[0] = Math.min(span[0], x); span[1] = Math.min(span[1], y); span[2] = Math.max(span[2], x); span[3] = Math.max(span[3], y); });
   // Only a bar whose end is in sight on the model before, within the red line, can hold a new piece.
   const bars = tips(built).filter(({ tip }) => {
     const [px, py, depth] = project(tip, camera), x = Math.round(camera.x + px * camera.scale), y = Math.round(camera.y + py * camera.scale);
     return x > span[0] && x < span[2] && y > span[1] && y < span[3] && base.depth[y * w + x] < depth + 6;
   });
-  const look = (unit, frame) => {
-    const model = unit.map((p) => ({ ...p, at: combine(frame, p.at) })), own = layer(model, camera, w, h), mask = new Uint8Array(w * h);
+  const look = (model) => {
+    const own = layer(model, camera, w, h), mask = new Uint8Array(w * h);
     let all = 0, same = 0, rim = 0, on = 0;
     own.labels.forEach((v, i) => {
       if (!v || own.depth[i] <= base.depth[i] + 0.05) return;
@@ -34,8 +35,13 @@ export function hangOn(built, units, camera, target) {
     });
     if (all < 40) return null;
     mask.forEach((v, i) => { if (!v || (mask[i - 1] && mask[i + 1] && mask[i - w] && mask[i + w])) return; rim++; if (red(i)) on++; });
-    return { frame, model, follows: on / rim, colours: same / all, rank: on / rim + same / all };
+    return { model, follows: on / rim, colours: same / all, rank: on / rim + same / all };
   };
+  return { look, bars };
+}
+export function hangOn(built, units, camera, target) {
+  const fit = redFit(built, camera, target), { bars } = fit, list = [];
+  const look = (unit, frame) => { const o = fit.look(unit.map((p) => ({ ...p, at: combine(frame, p.at) }))); return o && { frame, ...o }; };
   units.forEach((unit, u) => {
     const holes = unit.flatMap((p) => shape(p.part).allStuds.map((s) => ({ at: place(p.at, s.at), down: spin(p.at, s.down) })));
     for (const [b, { tip, out, long }] of bars.entries()) {

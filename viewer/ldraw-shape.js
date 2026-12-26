@@ -17,6 +17,8 @@ function read(name) {
   }
   return texts.get(name);
 }
+// The parts that a part's own file is put together from.
+export const partLines = (part) => read(`${part.toLowerCase()}.dat`).flatMap((l) => { const m = /^\s*1\s+\S+\s+((?:\S+\s+){12})(\S+)\s*$/.exec(l); return m ? [{ file: m[2], at: m[1].trim().split(/\s+/).map(Number) }] : []; });
 // A placement is LDraw's own order: x y z, then the 3x3 matrix by rows.
 export const place = (m, [x, y, z]) => [m[3] * x + m[4] * y + m[5] * z + m[0], m[6] * x + m[7] * y + m[8] * z + m[1], m[9] * x + m[10] * y + m[11] * z + m[2]];
 export function combine(a, b) {
@@ -43,7 +45,7 @@ export function shape(part) {
         if (stud && !inStud) allStuds.push({ at: next.slice(0, 3), down: [next[4], next[7], next[10]], hollow: /^stud(2a?|6a?|9|10|15|17a?)\.dat$/.test(child) });
         // Holes an axle fits in have shapes of their own, or are a plain round opening of its size, 12 across.
         // A bar as thick as a minifigure's hand holds, 8 thick: it goes into hollow studs and clips.
-        if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long >= 8 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01) bars.push({ ends: [next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])], long }); }
+        if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long >= 7 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01) bars.push({ ends: [next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])], long }); }
         if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft }); }
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points

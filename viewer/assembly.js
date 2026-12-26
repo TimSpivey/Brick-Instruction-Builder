@@ -9,6 +9,7 @@ import { axes, isShaft, upright, slides } from './axles.js';
 import { closeup } from './closeup.js';
 import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
+import { pluggedPairs } from './plugs.js';
 
 const skip = (v) => v === RED || v === UNSURE;
 // The box around a shape, leaving out thin bits such as the pale edge an arrow leaves behind.
@@ -175,6 +176,24 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
           return;
         }
       }
+      // No studs between them: a pin of one goes into a hole of the other. The outer size of each shape tells which is which.
+      const kinds = [...new Map(left.map((p) => [p.element, p])).values()];
+      if (!built.length && arrows.length === 1 && blobs.length === 2 && kinds.length === 2 && kinds.every((p) => !shape(p.part).studs.length)) {
+        const [above, below] = [...blobs].sort((a, b) => a.box[1] - b.box[1]), size = (b) => [b.box[2] - b.box[0], b.box[3] - b.box[1]];
+        const outer = (part, at, v) => { const dots = []; draw([{ part, at }], { ...v, x: 200, y: 200 }, 400, 400).forEach((c, i) => { if (c) dots.push([i % 400, Math.floor(i / 400)]); }); const xs = dots.map((d) => d[0]), ys = dots.map((d) => d[1]); return [Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1]; };
+        const ways = [kinds, [...kinds].reverse()].flatMap(([low, up]) => pluggedPairs(low.part, up.part).map((o) => {
+          const v = views[0], far = [[below, low, o.lower], [above, up, o.upper]].reduce((sum, [b, p, at]) => { const [w1, h1] = size(b), [w2, h2] = outer(p.part, [0, 0, 0, ...at.slice(3)], v); return sum + Math.abs(w1 - w2) + Math.abs(h1 - h2); }, 0);
+          return { low, up, ...o, far: far / v.scale };
+        })).sort((a, b) => a.far - b.far);
+        if (ways.length && ways[0].far < 14 && (!ways[1] || ways[1].far - ways[0].far > 4)) {
+          const [o] = ways;
+          camera = views[0];
+          use(o.low, o.lower); use(o.up, o.upper);
+          log(`Box ${n + 1}: ${name(o.up)} plugs into ${name(o.low)}, sizes ${o.far.toFixed(1)} units off${ways[1] ? `, another way ${ways[1].far.toFixed(1)}` : ''}`);
+          return;
+        }
+        if (ways.length) log(`Box ${n + 1}: plugging does not fit: ${ways.map((o) => `${name(o.low)} below, ${o.far.toFixed(1)} off`).join('; ')}`);
+      }
       // Several pieces pulled apart in one stack: from the lowest one up, each goes on top of the one below.
       if (!built.length && arrows.length && blobs.length > wanted && blobs.length <= left.length) {
         const [lowest, ...others] = blobs.sort((a, b) => b.box[3] - a.box[3]), list = recognise(picture, lowest, left, camera), origin = list[0];
@@ -227,7 +246,16 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
           const seen = rest.length ? recogniseLifted({ ...moving, own }, picture, page, rest.map((p) => [{ ...p, at: turned(0) }]), framesOf(model)).find((o) => o.frame) : null;
           return { standing, model, moving: { ...moving, own, before: printedRed }, rest, page, seen, score: (standing?.score ?? 0.5) + (seen?.score ?? 0) };
         }).sort((a, b) => b.score - a.score), [{ standing, model, moving, rest, page, seen }] = ways;
-        const piece = rest[seen.unit], [spot, second] = seat(moving, seen, picture, page, model, [{ ...piece, at: turned(0) }], arrows.length);
+        if (!seen) throw new Error(`Box picture ${n + 1}: no piece looks like the one that slides on`);
+        const piece = rest[seen.unit], seats = seat(moving, seen, picture, page, model, [{ ...piece, at: turned(0) }], arrows.length);
+        let [spot, second] = seats;
+        // Studs that point away from us are hidden, and so are the ends of the arrows. Then the one place that takes a stud for each arrow is it.
+        const away = seen.frame && project([seen.frame[4], seen.frame[7], seen.frame[10]].map((v) => -v), { ...camera, flat: 0 })[2] < -0.1;
+        if (away && (!spot || spot.miss > 8 || (second && second.miss - spot.miss < 3))) {
+          const full = joinSpotsOn(model, moved([{ ...piece, at: turned(0) }], seen.q, [0, 0, 0])).filter((o) => String(o.frame) === String(seen.frame) && o.covers.length === arrows.length && !o.holds.length);
+          log(`Box ${n + 1}: the studs point away; ${full.length} place${full.length === 1 ? '' : 's'} on ${arrows.length} of them`);
+          if (full.length === 1) { spot = { ...full[0], miss: 0, aside: 0 }; second = null; }
+        }
         if (!spot || spot.miss > 8 || (second && second.miss - spot.miss < 3)) throw new Error(`Box picture ${n + 1}: the slanted arrows do not show where ${name(piece)} goes`);
         if (standing) use(standing.piece, turned(standing.q));
         use(piece, landing(seen.q, spot.move, spot.frame));
