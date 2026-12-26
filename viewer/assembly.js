@@ -165,7 +165,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
       }).sort((x, y) => x.missed - y.missed || x.far - y.far);
       let spots = inLine(0);
       // Pulled far apart, the perspective moves it sideways a bit (the stack of step 29 of booklet 4).
-      if (!spots.length || spots[0].missed) { const wide = inLine(Math.min(4, 0.03 * Math.abs(best.y - origin.y) / camera.scale)); if (wide.length === 1 && !wide[0].missed) spots = wide; }
+      if ((!spots.length || spots[0].missed) && best.score > 0.5) { const wide = inLine(Math.min(4, 0.03 * Math.abs(best.y - origin.y) / camera.scale)); if (wide.length === 1 && !wide[0].missed) spots = wide; }
       if (!spots.length || spots[0].missed) log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, agreement ${best.score.toFixed(3)}, ${spots.length} spots in line, the best ${spots[0]?.far.toFixed(1)} from the arrows`);
       if ((!spots.length || spots[0].missed) && down && top && ontoPin(moving, arrows, origin)) return;
       // What stands on a single stud can be turned to any angle, such as leaves (step 79 of booklet 2). The arrow names the stud.

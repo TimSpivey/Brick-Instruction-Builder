@@ -31,7 +31,7 @@ async function readSteps(set, name, until) {
     if (step !== steps.size + 1) throw cannot(`Step ${steps.size + 1} has no model`);
     const [main, ...submodels] = splitSections(await fsp.readFile(file, 'utf8'), path.basename(file));
     const apart = main.lines.flatMap((l) => l.match(/^\s*0 !APART\s+(\d[\d\s,]*)$/)?.[1].trim().split(/[\s,]+/).map(Number) ?? []);
-    steps.set(step, { step, apart, lines: main.lines.filter(isPiece).map((l) => l.trim()), all: await readPlacements(file),
+    steps.set(step, { step, apart, onto: main.lines.some((l) => /^\s*0 !ONTO\s/.test(l)), lines: main.lines.filter(isPiece).map((l) => l.trim()), all: await readPlacements(file),
       submodels: new Map(submodels.map((s) => [s.name, s.lines.filter((l) => l.trim())])) });
   }
   return steps;
@@ -43,6 +43,8 @@ function findBuilds(steps) {
   let current = { number: 1, steps: [], joined: [] }, count = 1, before = null;
   const waiting = [];
   for (const s of steps.values()) {
+    // The booklet's own model, finished, goes on what the booklets before it built.
+    if (s.onto && before && !before.onto) { current = { number: ++count, steps: [], joined: [{ step: s.step, build: current }] }; before = null; }
     if (s.apart.includes(s.step - 1)) {
       waiting.push(current);
       current = { number: ++count, steps: [], joined: [] };

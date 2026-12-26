@@ -2,7 +2,7 @@
 
 Builds LDraw models from LEGO instruction booklets, one step at a time, and shows each model next to the printed step so it can be checked.
 
-The first set is **76467**. Booklet 6619357 is complete (steps 1 to 167; step 168 adds no pieces), and so are steps 1 to 80 of booklet 6619358 (steps 81 and 82 add none) and steps 1 to 24 of booklet 6619359 (steps 25 to 27 add none). Booklet 6619360 is complete too, steps 1 to 34 (steps 35 to 37 add none). The four booklets are not joined into one model yet.
+The first set is **76467**. All four booklets are placed and joined into one model of 739 pieces: step 37 of booklet 6619360 is the finished house. Step 168 of booklet 6619357 has no pieces and no model.
 
 LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse this project.
 
@@ -36,6 +36,7 @@ Run these inside `viewer\`:
 - `node scan.js <set>` finds the steps and pieces in the booklets. It never touches the corrections made by hand.
 - `node identify.js <set>` links each LEGO ID to an LDraw part.
 - `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving.
+- `node join-booklets.js <set> <booklet.pdf>` puts a finished booklet's model on what the booklets before it built, and writes the booklet's last steps. It tries every place where free studs meet, on level and leaning plates, compares each with the last page, turns a hinge under it a little if that fits better, and stops when two places fit about as well. Do the booklets in order. Add `--dry` to try it without saving, `--replace` to write the steps again, and `--quick` to look only from the side this set is printed from.
 - `node export-ldraw.js <set> <booklet.pdf> [step] [--all]` writes the LDraw file described under Export to `exports\<set>\`.
 - `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
 
@@ -52,7 +53,7 @@ Open a step in the viewer. Both buttons save an LDraw file (`.ldr`) to your down
 - **Export All Steps** has every step up to the open one, with a `0 STEP` line between them, so it opens as building steps. Small assemblies are submodels with their own steps.
 - **Export This Step** has the model as shown, without the `0 STEP` lines of the steps before it.
 
-The booklet sometimes starts a separate build and joins it later. **Export All Steps** saves one file for each build until they are joined, named by its steps. From then on the joined build is a submodel with its own steps.
+The booklet sometimes starts a separate build and joins it later. **Export All Steps** saves one file for each build until they are joined, named by its steps. From then on the joined build is a submodel with its own steps. The last steps of booklets 2 to 4 hold everything built so far in one file.
 
 Every export is read back and compared with the step's model before it is saved.
 
