@@ -1,6 +1,7 @@
 // Builds the small assembly that a booklet shows in a box of numbered pictures.
 // Each picture shows what is built so far plus something new. The new piece is either pulled apart, with red arrows
 // that show where it goes, or already in place, and then it is whatever the pieces so far do not explain.
+import { stalk, underFeet } from './stalk.js';
 import { shape, place, combine, turned, draw, layer, outlines, project, middle, DARK } from './ldraw-shape.js';
 import { lay, RED, UNSURE } from './page-labels.js';
 import { body, joinSpots, useHalves, joinSpotsOn, framesOf } from './joints.js';
@@ -450,6 +451,14 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       if (!largest || (some && left.length < 2)) return;
       if (!left.length && largest.dots.length < 0.01 * picture.labels.filter((v) => v).length) return;
       if (!left.length) throw new Error(`Box picture ${n + 1} shows more than the pieces listed`);
+      // A stem holds what is there on its tip, at any angle.
+      const stem = left.find((p) => stalk(p.part));
+      if (stem) {
+        const look = (o) => ({ ...o, score: lay(picture, [...built, { ...stem, at: o.at }], camera, [...colours(), stem.label], new Set()).score }), ways = underFeet(built, stem.part).map(look).sort((a, b) => b.score - a.score);
+        log(`Box ${n + 1}: ${name(stem)} holds it up at ${ways[0].foot.slice(0, 3).join(',')}, turned ${ways[0].deg} degrees, agreement ${ways[0].score.toFixed(3)}; next ${ways[1].deg} degrees ${ways[1].score.toFixed(3)}, another foot ${ways.find((o) => o.foot !== ways[0].foot)?.score.toFixed(3) ?? 'none'}`);
+        use(stem, ways[0].at);
+        continue;
+      }
       // What is uncovered has none of the colors still to come: the drawing only differs a little there.
       const coming = new Set(left.map((p) => p.label));
       if (built.length > 1 && !clear.size && largest.dots.filter((i) => coming.has(picture.labels[i])).length < 0.15 * largest.dots.length) return;
@@ -548,6 +557,19 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
     const most = Math.max(0, ...spots.map((o) => o.covers.length)), free = spots.filter((o) => o.covers.length === most);
     log(`${name(twin)}: ${more} more for each of ${copies}, ${free.length} place${free.length === 1 ? '' : 's'} beside it`);
     if (free.length === more) for (const o of free) use(left.find((p) => p.element === twin.element), o.at);
+  }
+  // Small round-ended pieces all around a ring fan out from its middle instead of standing square (step 163).
+  for (const [, ring] of Map.groupBy(built, (p) => p.element)) {
+    const part = ring[0].part, flat = shape(part).triangles.flatMap((t) => t.v);
+    if (ring.length < 6 || flat.some((v) => Math.abs(v[0]) > 11 || Math.abs(v[2]) > 11) || ring.some((p) => p.at[7] < 0.999 || Math.abs(p.at[1] - ring[0].at[1]) > 1)) continue;
+    const mid = [0, 2].map((k) => ring.reduce((sum, p) => sum + p.at[k], 0) / ring.length), far = ring.map((p) => Math.hypot(p.at[0] - mid[0], p.at[2] - mid[1]));
+    if (Math.max(...far) - Math.min(...far) > 1 || far[0] < 15) continue;
+    const { n } = ring.find((p) => p.shown)?.shown ?? {};
+    if (n === undefined) continue;
+    const fanned = (by) => built.map((p) => { if (!ring.includes(p)) return p; const a = Math.atan2(p.at[2] - mid[1], p.at[0] - mid[0]) + by * Math.PI / 180, c = Math.cos(a), t = Math.sin(a); return { ...p, at: [...p.at.slice(0, 3), c, 0, -t, 0, 1, 0, t, 0, c].map((v) => Math.round(v * 1e6) / 1e6 || 0) }; });
+    const like = (model) => lay(pictures[n], model, camera, colours(), new Set()).score, ways = Array.from({ length: 24 }, (_, k) => ({ by: k * 15, model: fanned(k * 15) })).map((o) => ({ ...o, score: like(o.model) })).sort((x, y) => y.score - x.score), square = like(built);
+    log(`${name(ring[0])}: ${ring.length} around a ring, fanned out at ${ways[0].by} degrees ${ways[0].score.toFixed(3)}, at ${ways[1].by} ${ways[1].score.toFixed(3)}, square ${square.toFixed(3)}`);
+    if (ways[0].score > square + 0.005) built = ways[0].model;
   }
   return { built, left }; // more pieces than the box shows can be loose, or the same assembly again
 }

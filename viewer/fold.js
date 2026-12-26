@@ -59,7 +59,7 @@ export function tiltsOn(model, unit) {
     // Always the same way round, so that angles can be compared.
     if (line.dir.find((v) => Math.abs(v) > 0.5) < 0) line.dir = line.dir.map((v) => -v || 0);
     const [{ at: start }] = moved([{ ...unit[0], at: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] }], q, move);
-    list.push({ q, move, deep, at: (angle) => combine(turnAbout(line, angle * Math.PI / 180), start) });
+    list.push({ q, move, deep, line, at: (angle) => combine(turnAbout(line, angle * Math.PI / 180), start) });
   }
   return list;
 }

@@ -54,3 +54,40 @@ export function pinSpots(model, unit) {
   for (const t of freeTips(model)) for (const h of freeHoles(unit)) add(t, h, -1, there);
   return list;
 }
+// A thin rod, or a tube that a rod goes into: its length lies along one axis. `thick` is how far it reaches from that axis.
+const longs = new Map();
+export function long(part) {
+  if (longs.has(part)) return longs.get(part);
+  const all = shape(part).triangles.flatMap((t) => t.v), span = [0, 1, 2].map((k) => [Math.min(...all.map((v) => v[k])), Math.max(...all.map((v) => v[k]))]), axis = [0, 1, 2].sort((a, b) => span[b][1] - span[b][0] - span[a][1] + span[a][0])[0];
+  const thick = Math.max(...all.map((v) => Math.hypot(...v.filter((_, k) => k !== axis)))), [a, b] = span[axis], dir = [0, 1, 2].map((k) => (k === axis ? 1 : 0));
+  const rod = thick < 4.5, tube = thick < 10 && [a, b].every((end) => shape(part).axes.some((o) => Math.abs(o.at[axis] - end) < 1 && o.at.every((v, k) => k === axis || Math.abs(v) < 0.5)));
+  const found = b - a > 30 && !pin(part) && (rod || tube) ? { rod, dir, ends: [a, b] } : null;
+  longs.set(part, found);
+  return found;
+}
+// Rods go through hollow pins, and tubes go over rods (steps 153 and 154). Every place along the line, 10 apart, that nothing else on it takes.
+export function threadSpots(model, part) {
+  const own = long(part), list = [];
+  if (!own) return list;
+  const lines = model.flatMap((p) => { const o = pin(p.part) ? { ends: pin(p.part).ends, dir: [1, 0, 0], pin: true } : long(p.part); return o ? [{ ...o, at: place(p.at, o.dir.map((v) => v * (o.ends[0] + o.ends[1]) / 2)), way: spin(p.at, o.dir), half: (o.ends[1] - o.ends[0]) / 2 }] : []; });
+  const half = (own.ends[1] - own.ends[0]) / 2, middle = own.dir.map((v) => v * (own.ends[0] + own.ends[1]) / 2);
+  for (const host of lines.filter((l) => (own.rod ? l.pin : l.rod))) {
+    const same = lines.map((l) => { const d = l.at.map((v, k) => v - host.at[k]), t = dot(d, host.way); return { ...l, t, off: Math.hypot(...d.map((v, k) => v - host.way[k] * t)) }; }).filter((l) => l.off < 1 && Math.abs(dot(l.way, host.way)) > 0.99);
+    for (let t = -(half + host.half - 10); t <= half + host.half - 10; t += 10) {
+      if (same.some((l) => (own.rod ? l.rod : !l.rod) && Math.abs(l.t - t) < l.half + half - 1)) continue;
+      // Turned so that its own length lies along the line.
+      const y = host.way, x = Math.abs(y[1]) > 0.9 ? [1, 0, 0] : [y[2], 0, -y[0]], n = Math.hypot(...x), u = x.map((v) => v / n), w = [u[1] * y[2] - u[2] * y[1], u[2] * y[0] - u[0] * y[2], u[0] * y[1] - u[1] * y[0]];
+      const k = own.dir.indexOf(1), cols = [[y, u, w], [u, y, w], [u, w, y]][k], turn = [0, 1, 2].flatMap((r) => cols.map((c) => c[r]));
+      if (turn[0] * (turn[4] * turn[8] - turn[5] * turn[7]) - turn[1] * (turn[3] * turn[8] - turn[5] * turn[6]) + turn[2] * (turn[3] * turn[7] - turn[4] * turn[6]) < 0) for (const r of [0, 1, 2]) { const c = k === 0 ? 1 : 0; turn[r * 3 + c] *= -1; }
+      const shift = place([0, 0, 0, ...turn], middle), at = host.at.map((v, i) => Math.round((v + y[i] * t - shift[i]) * 100) / 100);
+      if (!list.some((o) => Math.hypot(...at.map((v, i) => v - o[i])) < 1)) list.push([...at, ...turn.map((v) => v || 0)]);
+    }
+  }
+  return list;
+}
+// How far the holes of a unit are from being in line with the holes, rods and tubes of a model, leaving out the line it already turns about.
+export function outOfLine(model, unit, about) {
+  const lines = (m) => [...holes(m), ...m.flatMap((p) => { const o = long(p.part); return o ? [{ at: place(p.at, o.dir.map((v) => v * o.ends[0])), dir: spin(p.at, o.dir) }] : []; })];
+  const gap = (a, b) => { const d = a.at.map((v, k) => v - b.at[k]), t = dot(d, b.dir); return Math.hypot(...d.map((v, k) => v - b.dir[k] * t)); }, there = lines(model);
+  return Math.min(Infinity, ...lines(unit).filter((o) => !about || gap(o, about) > 5).flatMap((o) => there.filter((l) => Math.abs(dot(l.dir, o.dir)) > 0.99).map((l) => gap(o, l))));
+}

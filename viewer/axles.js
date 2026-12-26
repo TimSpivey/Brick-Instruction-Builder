@@ -37,14 +37,21 @@ export function axleFrames(model) {
   }
   return frames;
 }
+// The pieces that come within reach of a line. In a large model that is only a few.
+const balls = new Map();
+function ball(part) {
+  if (!balls.has(part)) { const v = shape(part).triangles.flatMap((t) => t.v), at = [0, 1, 2].map((k) => { let a = Infinity, b = -Infinity; for (const p of v) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); } return (a + b) / 2; }); balls.set(part, { at, size: v.reduce((m, p) => Math.max(m, Math.hypot(...p.map((w, k) => w - at[k]))), 0) }); }
+  return balls.get(part);
+}
+const along = (pieces, axis, reach) => pieces.filter((p) => { const o = ball(p.part), d = place(p.at, o.at).map((v, k) => v - axis.at[k]), t = dot(d, axis.dir); return Math.hypot(...d.map((v, k) => v - t * axis.dir[k])) < reach + o.size; });
 // How far a shape reaches along a direction, per square across it. Whatever lies within the axle itself does not count.
-function face(pieces, axis, u, v, way) {
+function face(pieces, axis, u, v, way, slim = 1) {
   const reach = new Map();
   for (const p of pieces) for (const t of shape(p.part).triangles) {
     const [a, b, c] = t.v.map((q) => { const d = place(p.at, q).map((x, k) => x - axis.at[k]); return [dot(d, u), dot(d, v), dot(d, axis.dir)]; });
     const n = Math.ceil(Math.max(Math.hypot(...a.map((x, k) => x - b[k])), Math.hypot(...a.map((x, k) => x - c[k])), Math.hypot(...b.map((x, k) => x - c[k])))) + 1;
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
-      const [x, y, z] = [0, 1, 2].map((k) => a[k] + ((b[k] - a[k]) * i + (c[k] - a[k]) * j) / n);
+      const [x, y, z] = [0, 1, 2].map((k) => (a[k] + ((b[k] - a[k]) * i + (c[k] - a[k]) * j) / n) * (k < 2 ? slim : 1));
       if (Math.hypot(x, y) < SHAFT) continue;
       const key = `${Math.floor(x)},${Math.floor(y)}`, was = reach.get(key);
       if (was === undefined || (z - was) * way > 0) reach.set(key, z);
@@ -60,17 +67,19 @@ export function slides(model, pieces, camera, seen, holes = false) {
   const origin = [0, 0, 0];
   for (const fixed of axesOf(model)) for (const own of axesOf(pieces)) {
     if ((holes ? fixed.shaft || own.shaft : fixed.shaft === own.shaft) || Math.abs(dot(fixed.dir, own.dir)) < 0.99) continue;
-    const d = fixed.at.map((v, k) => v - own.at[k]), along = dot(d, fixed.dir), move = d.map((v, k) => v - along * fixed.dir[k]); // on the line, wherever along it
+    const d = fixed.at.map((v, k) => v - own.at[k]), far = dot(d, fixed.dir), move = d.map((v, k) => v - far * fixed.dir[k]); // on the line, wherever along it
     const [x, y] = land(move), end = land(move.map((v, k) => v + 20 * fixed.dir[k])), ux = (end[0] - x) / 20, uy = (end[1] - y) / 20, size = ux * ux + uy * uy;
     const t = ((seen.x - x) * ux + (seen.y - y) * uy) / size, aside = Math.abs((seen.x - x) * uy - (seen.y - y) * ux) / Math.sqrt(size) / camera.scale;
+    if (aside > 12) continue; // nowhere near that line
     const u = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].find((v) => Math.abs(dot(v, fixed.dir)) < 0.1), v = [u[1] * fixed.dir[2] - u[2] * fixed.dir[1], u[2] * fixed.dir[0] - u[0] * fixed.dir[2], u[0] * fixed.dir[1] - u[1] * fixed.dir[0]];
-    const middle = (ps) => { const ts = ps.flatMap((p) => shape(p.part).triangles.map((q) => dot(place(p.at, q.v[0]).map((w, k) => w - fixed.at[k]), fixed.dir))); return (Math.min(...ts) + Math.max(...ts)) / 2; };
+    const middle = (ps) => { let a = Infinity, b = -Infinity; for (const p of ps) for (const q of shape(p.part).triangles) { const t = dot(place(p.at, q.v[0]).map((w, k) => w - fixed.at[k]), fixed.dir); a = Math.min(a, t); b = Math.max(b, t); } return (a + b) / 2; };
     const at = pieces.map((p) => ({ ...p, at: [...p.at.slice(0, 3).map((w, k) => w + move[k]), ...p.at.slice(3)] }));
     const way = Math.sign(middle(at) + t - middle(model)) || 1; // the side it comes from
     // Something that closes the hole on that side, like a tile on a wheel, keeps the axle out.
-    const hole = fixed.shaft ? at : model, facing = fixed.shaft ? -way : way, half = middle(hole);
+    const hole = fixed.shaft ? at : model, facing = fixed.shaft ? -way : way, half = fixed.shaft ? middle(hole) : 0; // in a model, only what is outside this very hole
     if (hole.some((p) => !axes(p.part).length && shape(p.part).triangles.some((s) => s.v.some((c, k) => [0, 0.25, 0.5, 0.75].some((f) => { const e = s.v[(k + 1) % 3], g = place(p.at, c.map((w, j) => w + f * (e[j] - w))).map((w, j) => w - fixed.at[j]); return (dot(g, fixed.dir) - half) * facing > 0 && Math.hypot(dot(g, u), dot(g, v)) < 4; }))))) continue;
-    const still = face(model, fixed, u, v, way), coming = face(at, fixed, u, v, -way);
+    const wide = Math.max(...at.map((p) => { const o = ball(p.part), d = place(p.at, o.at).map((w, k) => w - fixed.at[k]), t = dot(d, fixed.dir); return Math.hypot(...d.map((w, k) => w - t * fixed.dir[k])) + o.size; }));
+    const still = face(along(model, fixed, wide), fixed, u, v, way), coming = face(at, fixed, u, v, -way, at.length === 1 && own.shaft && wide < 40 ? 0.9 : 1); // the head of an axle sinks into the wider rim of a hole
     let stop = -Infinity;
     for (const [key, z] of coming) if (still.has(key)) stop = Math.max(stop, (still.get(key) - z) * way);
     if (stop === -Infinity) continue;

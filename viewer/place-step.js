@@ -24,13 +24,14 @@ import { buildAssembly } from './assembly.js';
 import { placeUnits, moved, landing } from './place-units.js';
 import { hingeOf, isTop, swing } from './hinges.js';
 import { takeLifted, recogniseLifted, seat } from './lifted.js';
-import { axes, axleFrames, onAxle, slides } from './axles.js';
+import { isShaft, axes, axleFrames, onAxle, slides } from './axles.js';
 import { slideIn } from './slide-in.js';
 import { restOn } from './rest-on.js';
 import { hangOn, redFit } from './hang.js';
+import { stalk, plant } from './stalk.js';
 import { isChain, hangChain } from './chain.js';
 import { swivelOn } from './swivel.js';
-import { freeTips, pinSpots, pin, pinned } from './pins.js';
+import { freeTips, pinSpots, pin, pinned, long, threadSpots, outOfLine } from './pins.js';
 import { foldsOn, tiltsOn } from './fold.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 
@@ -146,6 +147,11 @@ for (const p of [...built, ...pieces]) {
   context.drawImage(image, 0, 0);
   const pixels = context.getImageData(0, 0, image.width, image.height), back = edgeColour(pixels), ink = p.colour === 0 ? null : printed(pixels, back); // black pieces look like the booklet's own dark lines
   if (!paletteOf.has(p.colour)) paletteOf.set(p.colour, ink ? palette.push(ink) : DARK);
+  else if (ink && paletteOf.get(p.colour) !== DARK) {
+    // A small piece can be mostly shadow. When two pieces of one color look very different, the one that shows its color over the larger area is right (step 163).
+    const k = paletteOf.get(p.colour) - 1, area = (d, c) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.hypot(d[i] - c[0], d[i + 1] - c[1], d[i + 2] - c[2]) < 20) n++; return n; }, from = [...pictureOf.values()].find((o) => o.ink && String(o.ink) === String(palette[k]));
+    if (from && Math.hypot(...ink.map((v, i) => v - palette[k][i])) > 60 && area(pixels.data, ink) > area(from.pixels.data, from.ink)) { console.log(`  Color of ${p.element}: ${ink.join(',')} instead of ${palette[k].join(',')}`); palette[k] = ink; }
+  }
   pictureOf.set(p.element, { pixels, back, ink });
 }
 
@@ -255,6 +261,12 @@ if (step > 1) {
     const numbers = (await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 9 && over(box, [t.transform[4], height - t.transform[5]])).map((t) => ({ n: Number(t.str), x: t.transform[4], y: height - t.transform[5] }));
     const pairs = small.flatMap((r) => numbers.map((t) => ({ r, n: t.n, far: Math.hypot(Math.max(0, r[0] - t.x), Math.max(0, r[1] - t.y, t.y - r[3])) + (t.x > r[0] + 15 ? 1000 : 0) }))).sort((a, b) => a.far - b.far), given = new Map();
     for (const { r, n } of pairs) if (!given.has(r) && ![...given.values()].includes(n)) given.set(r, n);
+    // Pictures can stand so close that a number is nearer to the wrong one, so all of them together have to fit best (step 162).
+    if (small.length > 1 && small.length < 7 && numbers.length >= small.length && given.size === small.length) {
+      let least = pairs.filter((o) => given.get(o.r) === o.n).reduce((sum, o) => sum + o.far, 0);
+      const go = (k, used, sum) => { if (sum >= least - 1) return; if (k === small.length) { least = sum; small.forEach((r, i) => given.set(r, used[i])); return; } for (const o of pairs) if (o.r === small[k] && !used.includes(o.n)) go(k + 1, [...used, o.n], sum + o.far); };
+      go(0, [], 0);
+    }
     if (given.size === small.length && small.length > 1) small = small.sort((a, b) => given.get(a) - given.get(b));
     others.splice(0, others.length, ...others.filter((r) => r !== box && !holds(box, r)));
     // Boxes are drawn from the parts list's angle, or from the step's own angle or a bit beside it. Quarter turns come with the pieces.
@@ -705,6 +717,13 @@ const lifted = blobs.map((blob) => {
       best = fits[0]; told = true;
     }
   }
+  // An axle with a head goes in tip first: the other way round its head stops it right away (step 159).
+  if (!told && !threaded && !joins && unit.length === 1 && isShaft(unit[0].part) && best.score >= 0.5 && best.score - other.score < 0.08) {
+    const near = list.filter((o) => o.score > best.score - 0.08).map((o) => ({ o, far: slides(built, moved(units[o.unit], o.q, [0, 0, 0], o.frame && [0, 0, 0, ...o.frame.slice(3)]), { ...toWhole(view.camera), flat: 0 }, o).find((s) => s.aside < 6)?.far ?? 0 })).sort((a, b) => b.far - a.far || b.o.score - a.o.score);
+    const deepest = near.filter((n) => n.far > near[0].far - 1).sort((a, b) => b.o.score - a.o.score), rest = near.filter((n) => !deepest.includes(n));
+    console.log(`  Slides in ${near.map((n) => `${n.far.toFixed(0)} (turn ${n.o.q})`).join(', ')}`);
+    if (near.every((n) => units[n.o.unit][0].element === unit[0].element) && near[0].far > 0 && rest.every((n) => n.far < near[0].far - 15) && deepest.every((n) => String(n.o.frame) === String(deepest[0].o.frame))) { best = deepest[0].o; told = true; }
+  }
   if (!told && !threaded && !joins && best.score >= 0.5 && best.score - other.score < 0.08 && list.filter((o) => o.score > best.score - 0.08).every((o) => units[o.unit][0].element === unit[0].element)) {
     const ways = [...Map.groupBy(list.filter((o) => o.score > best.score - 0.08), (o) => String(o.frame)).values()].map(([o]) => ({ o, miss: seat(blob, o, whole, toWhole(view.camera), built, unit)[0]?.miss ?? Infinity })).sort((a, b) => a.miss - b.miss);
     told = ways[0].o === best && ways[0].miss < 8 && (ways[1]?.miss ?? Infinity) > 12;
@@ -734,6 +753,7 @@ if (line && !joins) {
     let wide = mine;
     for (let n = 0; n < 2; n++) wide = wide.map((v, i) => v || wide[i - 1] || wide[i + 1] || wide[i - t.w] || wide[i + t.w] || 0);
     let count = 0;
+    t.printed = Uint16Array.from(t.labels);
     t.labels.forEach((v, i) => { if (v === RED && wide[i]) { t.labels[i] = wide[i]; count++; } });
     if (t === large && count) console.log(`  ${count} red pixels belong to red pieces that are there already`);
   }
@@ -759,6 +779,11 @@ const tilted = () => {
   const ranked = () => [...tried.values()].sort((x, y) => y.score - x.score);
   tilts.forEach((_, k) => { for (let a = -180; a < 180; a += 20) look(k, a); });
   for (const by of [10, 5, 2, 1, 0.5]) for (const o of ranked().filter((o, i, all) => i < 40 && all.findIndex((p) => p.k === o.k) === i)) for (const d of [-by, by]) look(o.k, o.angle + d);
+  // When a hole of it comes in line with one in the model, or with a rod, that gives the angle exactly (step 158).
+  {
+    const [o] = ranked(), off = (a) => outOfLine(built, moved(own, 0, [0, 0, 0], tilts[o.k].at(a)), tilts[o.k].line), near = Array.from({ length: 121 }, (_, i) => o.angle + (i - 60) / 40).sort((a, b) => off(a) - off(b))[0];
+    if (off(near) < 0.2) { const exact = look(o.k, near); if (exact.score > o.score - 0.01) { exact.score = o.score + 1e-6; console.log(`  At ${near.toFixed(2)} degrees its other hole is in line with the model, ${off(near).toFixed(2)} units off`); } }
+  }
   const best = ranked().filter((o, i, all) => all.findIndex((p) => p.k === o.k) === i);
   for (const o of best) console.log(`  On the pin at ${tilts[o.k].move.join(',')}, turn ${tilts[o.k].q}: tilted ${o.angle} degrees, agreement ${o.score.toFixed(3)}`);
   units = [own];
@@ -776,12 +801,13 @@ const folded = () => {
   if (next) best.duel = duelOf(best, next);
   return list;
 };
-let options = tilts.length ? tilted() : folds.length ? folded() : chained ? hungChain(view.camera) : slow && !line ? [] : line ? (units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
+const stemmed = line && !joins && units.length === 1 && units[0].some((p) => stalk(p.part)); // no studs hold it, so it has a way of its own below
+let options = stemmed ? [] : tilts.length ? tilted() : folds.length ? folded() : chained ? hungChain(view.camera) : slow && !line ? [] : line ? (units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
 if (!line && !settles && (!options.length || options[0].score < GOOD)) {
   if (!slow) { console.log(`Quick placing does not fit the page (${options[0]?.score.toFixed(3) ?? 'nothing joins'}), so looking from every side`); }
   slow = true; options = thoroughPlace(view.camera);
 }
-if (line && !joins && !chained && !units.some(hingeOf) && !(options[0]?.follows > 0.75) && units.length && units.every((u) => u.length > 1)) {
+if (line && !joins && !chained && !stemmed && !units.some(hingeOf) && !(options[0]?.follows > 0.75) && units.length && units.every((u) => u.length > 1)) {
   const t0 = performance.now(), { found, hosts } = swivelOn(built, units.map((u) => u.map((p) => ({ ...p, label: paletteOf.get(p.colour) }))), view.camera, large);
   for (const o of found) console.log(`  Swivelled on one stud at ${o.frame.slice(0, 3).map((v) => v.toFixed(1)).join(',')}, ${o.deg.toFixed(1)} degrees: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}, next ${o.next.toFixed(3)}`);
   console.log(`  ${hosts} studs stand alone; tried in ${Math.round(performance.now() - t0)} ms`);
@@ -790,18 +816,28 @@ if (line && !joins && !chained && !units.some(hingeOf) && !(options[0]?.follows 
     if (follows > (options[0]?.follows ?? 0) + 0.1) options = [{ ...judge({ model, follows }, view.camera), rank: found.reduce((sum, o) => sum + o.rank, 0), placed: found.map((o) => ({ unit: o.u, q: 0, move: [0, 0, 0], frame: o.frame, level: 'on one stud', covers: [], holds: [] })) }];
   }
 }
-if (line && !joins && !chained && !units.some(hingeOf) && !(options[0]?.follows > 0.75) && options[0]?.placed[0]?.level !== 'on one stud') for (const [u, unit] of units.entries()) {
+if (line && !joins && !chained && !stemmed && !units.some(hingeOf) && !(options[0]?.follows > 0.75) && options[0]?.placed[0]?.level !== 'on one stud') for (const [u, unit] of units.entries()) {
   if (unit.length < 2 || options[0]?.follows > 0.75) continue;
   const turnedTo = followTurned(options[0]?.camera ?? view.camera, u, options[0]);
   if (turnedTo) options = turnedTo;
 }
-// A pin goes straight into a hole of the model, up to its collar (step 149).
-if (line && !joins && units.length === 1 && units[0].length === 1 && pin(units[0][0].part) && !(options[0]?.follows > 0.75)) {
-  const [own] = units[0], piece = { ...own, label: paletteOf.get(own.colour) }, fit = redFit(built, view.camera, large);
-  const list = built.flatMap((host) => pinned(host.part, own.part).filter((o) => o.roll === 0).map((o) => combine(host.at, o.at))).filter((at) => !built.some((p) => pin(p.part) && Math.hypot(...[0, 1, 2].map((k) => p.at[k] - at[k])) < 30))
+// A pin goes straight into a hole of the model, up to its collar (step 149). A rod goes through a hollow pin, and a tube over a rod (steps 153 and 154).
+if (line && !joins && units.length === 1 && units[0].length === 1 && (pin(units[0][0].part) || long(units[0][0].part)) && !(options[0]?.follows > 0.75)) {
+  const [own] = units[0], piece = { ...own, label: paletteOf.get(own.colour) }, fit = redFit(built, view.camera, { ...large, labels: large.printed ?? large.labels }); // over a red piece its line cannot be told from the piece
+  // Two pins cannot be in the same stretch of a hole.
+  const size = (p) => { const [a, b] = pin(p.part).ends; return b - a; }, meet = (p, at) => { const d = at.slice(0, 3).map((v, k) => v - p.at[k]), along = Math.abs(d.reduce((sum, v, k) => sum + v * p.at[3 + 3 * k], 0)); return along < (size(p) + size(own)) / 2 - 1 && Math.hypot(...d) ** 2 - along ** 2 < 100; };
+  const list = (long(own.part) ? threadSpots(built, own.part) : built.flatMap((host) => pinned(host.part, own.part).filter((o) => o.roll === 0).map((o) => combine(host.at, o.at))).filter((at) => !built.some((p) => pin(p.part) && meet(p, at))))
+    .filter((at, i, all) => all.findIndex((o) => Math.hypot(...[0, 1, 2].map((k) => o[k] - at[k])) < 1) === i)
     .map((at) => ({ at, ...fit.look([{ ...piece, at }]) })).filter((o) => o.model).sort((x, y) => y.rank - x.rank);
-  for (const o of list.slice(0, 3)) console.log(`  Pin in a hole, at ${o.at.slice(0, 3).map((v) => Math.round(v * 10) / 10).join(',')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`);
+  for (const o of list.slice(0, 3)) console.log(`  ${pin(own.part) ? 'Pin in a hole' : 'Along a line'}, at ${o.at.slice(0, 3).map((v) => Math.round(v * 10) / 10).join(',')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`);
   if (list[0]?.follows > (options[0]?.follows ?? 0) + 0.1) options = list.slice(0, 5).map((o) => ({ ...judge({ model: [...built, ...o.model], follows: o.follows }, view.camera), rank: o.rank, placed: [{ unit: 0, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a hole', covers: [], holds: [] }] }));
+}
+// A stem's peg goes into a hollow stud, turned to any angle (step 164).
+if (stemmed) {
+  const { list, hosts } = plant(built, units[0].map((p) => ({ ...p, label: paletteOf.get(p.colour) })), view.camera, large);
+  console.log(`  ${hosts} studs in sight for the stem's peg`);
+  for (const o of list.slice(0, 3)) console.log(`  Peg in the stud at ${o.top.map((v) => Math.round(v)).join(',')}, turned ${o.deg.toFixed(1)} degrees: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`);
+  if (list[0]?.follows > (options[0]?.follows ?? 0) + 0.1) options = list.slice(0, 5).map((o) => ({ ...judge({ model: [...built, ...o.model], follows: o.follows }, view.camera), rank: o.rank, placed: [{ unit: 0, q: 0, move: [0, 0, 0], frame: o.frame, level: 'in a stud', covers: [], holds: [] }] }));
 }
 if (!options.length) throw new Error('Nothing can join here');
 // Answers that cover the same ground, such as two tiles side by side one way or the other, differ only in the lines between their faces.
@@ -973,7 +1009,7 @@ function byNextPicture(list) {
 // Pieces drawn apart from the model go on last, where their arrows point.
 for (const { blob, seen, unit } of lifted) {
   const whereSeen = toWhole(best.camera), pulled = moved(unit, seen.q, [0, 0, 0], seen.frame && [0, 0, 0, ...seen.frame.slice(3)]);
-  const slid = onAxle(unit) ? slides(best.model, pulled, { ...whereSeen, flat: 0 }, seen).filter((o) => o.aside < 4)[0] : null;
+  const slid = onAxle(unit) ? slides(best.model, pulled, { ...whereSeen, flat: 0 }, seen).filter((o) => o.aside < 6)[0] : null;
   if (slid) {
     console.log(`  ${unit.map((p) => `${p.element} (${p.part})`).join(' + ')}: turn ${seen.q}, slid ${slid.far.toFixed(0)} units along the axle until it touches, to ${slid.move.join(',')}, ${slid.aside.toFixed(1)} aside`);
     const at = seen.frame ? { move: [0, 0, 0], frame: [...slid.move, ...seen.frame.slice(3)] } : { move: slid.move };
@@ -1015,7 +1051,7 @@ for (const { blob, seen, unit } of lifted) {
   const [first, second] = list;
   list.slice(0, 3).forEach((o) => console.log(`  ${unit[0].element} (${unit[0].part}): turn ${o.q} ${o.level} at ${o.move.join(',')}, over ${o.covers.length} studs, under ${o.holds.length}: arrows end ${o.miss.toFixed(1)} units off, ${o.aside.toFixed(1)} aside`));
   // The first piece on a model of its own can have only one place in line with its arrows, and then these may end a little short.
-  if (!first || first.miss > (begins && !second && first.aside < 1 ? 18 : 8) || second && second.miss - first.miss < 4) throw new Error('Cannot tell where the arrows of the lifted piece point');
+  if (!first || first.miss > (first.aside < 1 ? (begins && !second ? 18 : 12) : 8) || second && second.miss - first.miss < 4) throw new Error('Cannot tell where the arrows of the lifted piece point');
   best.placed.push({ ...first, unit });
   best.model = [...best.model, ...moved(unit, first.q, first.move, first.frame)];
 }
