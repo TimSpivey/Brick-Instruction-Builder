@@ -398,10 +398,10 @@ async function handle(req, res) {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';
     return sendJson(res, /^\w+$/.test(set) && /^[\w-]+\.pdf$/i.test(booklet) ? await readChecks(set, booklet) : {});
   }
-  if (pathname === '/api/export') { // LDraw files: the model as it stands at "step", or with "all" every build in the steps up to it. With "zip", each in a zip with its parts
-    const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = url.searchParams.get('step') ?? '', all = url.searchParams.has('all'), zipped = url.searchParams.has('zip');
+  if (pathname === '/api/export') { // LDraw files: the model as it stands at "step", or with "all" every build in the steps up to it. With "zip", each in a zip with its parts; with "io", as a BrickLink Studio file
+    const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = url.searchParams.get('step') ?? '', all = url.searchParams.has('all'), format = ['io', 'zip'].find((f) => url.searchParams.has(f)) ?? null;
     if (!/^\w+$/.test(set) || !/^[\w-]+\.pdf$/i.test(booklet) || !/^[1-9]\d*$/.test(step)) throw bad('Unknown step');
-    const made = all ? await exportSteps(set, booklet, Number(step), zipped) : [await exportStep(set, booklet, Number(step), zipped)];
+    const made = all ? await exportSteps(set, booklet, Number(step), format) : [await exportStep(set, booklet, Number(step), format)];
     return sendJson(res, made.map((file) => (file.zip ? { ...file, zip: file.zip.toString('base64') } : file)));
   }
   if (pathname === '/api/parts-list') {

@@ -56,13 +56,13 @@ export async function zipWithParts(name, text, drawn, about) {
 }
 
 // A plain zip file, without the extensions for more than 65535 files or 4 GB.
-function zip(files) {
+export function zip(files) {
   const now = new Date(), time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, date = now.getFullYear() - 1980 << 9 | now.getMonth() + 1 << 5 | now.getDate();
   const body = [], index = [];
   let at = 0;
   for (const [name, data] of files) {
     const packed = zlib.deflateRawSync(data), label = Buffer.from(name), common = Buffer.alloc(26);
-    common.writeUInt16LE(20, 0); common.writeUInt16LE(0x800, 2); common.writeUInt16LE(8, 4); // version, names in UTF-8, deflate
+    common.writeUInt16LE(20, 0); common.writeUInt16LE(label.length > name.length ? 0x800 : 0, 2); common.writeUInt16LE(8, 4); // version, whether the name needs UTF-8, deflate
     common.writeUInt16LE(time, 6); common.writeUInt16LE(date, 8);
     common.writeUInt32LE(zlib.crc32(data), 10); common.writeUInt32LE(packed.length, 14); common.writeUInt32LE(data.length, 18);
     common.writeUInt16LE(label.length, 22);

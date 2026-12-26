@@ -46,7 +46,11 @@
       <button id="view-reset">Reset view</button>
       <button id="export-step" title="LDraw file of the model as shown, as a single step">Export This Step</button>
       <button id="export-all" title="LDraw file with every step up to this one, as building steps">Export All Steps</button>
-      <label id="export-zip-label" style="display: flex; align-items: center; gap: 6px" title="For programs without a parts library: a zip with the model and every LDraw file it uses. For BrickLink Studio, leave this off"><input id="export-zip" type="checkbox"> With parts (.zip)</label>
+      <select id="export-format" aria-label="What to export for" title="What the export buttons save">
+        <option value="&amp;io" title="With the drawn stickers">For BrickLink Studio (.io)</option>
+        <option value="&amp;zip" title="For programs without a parts library: the model and every LDraw file it uses">With part files (.zip)</option>
+        <option value="">Plain LDraw (.ldr)</option>
+      </select>
     </header>
     <div class="tools" id="compare-tools" hidden>
       <label id="placed-label">Pieces placed <input id="placed" type="range" min="1" step="1"> <output id="placed-count" for="placed"></output></label>
