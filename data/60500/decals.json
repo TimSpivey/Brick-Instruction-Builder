@@ -1,0 +1,173 @@
+[
+ {
+  "image": "box-camper.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 1 20 -16 -50 1 0 0 0 1 0 0 0 1 3068b.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-9.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "box-train.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 1 10 -24 -10 1 0 0 0 1 0 0 0 1 26603.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-6.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "box-monster-truck.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 1 -20 -40 -50 1 0 0 0 1 0 0 0 1 3068b.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-8.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "box-excavator.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 1 -10 -24 -90 1 0 0 0 1 0 0 0 1 26603.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-7.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "dashboard.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 71 110 -72 20 0 0 1 0 1 0 -1 0 0 85984.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-4.dat",
+    "at": "0 -9.583 -0.695 1 0 0 0 0.8575 -0.5145 0 0.5145 0.8575"
+   }
+  ]
+ },
+ {
+  "image": "logo-right.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 14 0 -108 -60 1 0 0 0 0 -1 0 1 0 3068b.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-3.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "side-right.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "model": "step-101-assembly.ldr",
+   "piece": "1 15 0 0 0 1 0 0 0 1 0 0 0 1 6320.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-2.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "logo-left.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 14 0 -108 60 -1 0 0 0 0 -1 0 -1 0 3068b.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-3.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "side-left.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "model": "step-106-assembly.ldr",
+   "piece": "1 15 0 0 0 1 0 0 0 1 0 0 0 1 6320.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-1.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "hub-cap-1.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 315 120 -6 70 1 0 0 0 0 1 0 -1 0 98138.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-5.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "hub-cap-2.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 315 120 -6 -70 1 0 0 0 0 -1 0 1 0 98138.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-5.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "hub-cap-3.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 315 -120 -6 70 1 0 0 0 0 1 0 -1 0 98138.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-5.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ },
+ {
+  "image": "hub-cap-4.png",
+  "on": {
+   "booklet": "6617258.pdf",
+   "piece": "1 315 -120 -6 -70 1 0 0 0 0 -1 0 1 0 98138.dat"
+  },
+  "drawn": [
+   {
+    "file": "60500-sticker-5.dat",
+    "at": "0 0 0 1 0 0 0 1 0 0 0 1"
+   }
+  ]
+ }
+]
