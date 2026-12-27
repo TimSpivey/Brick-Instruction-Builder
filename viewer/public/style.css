@@ -92,3 +92,23 @@ h1, h2 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; min-height: 32px
 #list-steps .why { color: var(--muted); }
 #list-steps h3 { position: sticky; top: -12px; margin: 0; padding: 10px 8px 6px; background: #fff; font-size: 14px; }
 .state.empty { background: none; font-weight: 400; }
+
+#export-dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; padding: 16px 20px; color: inherit; border: 1px solid #8b95a3; border-radius: 6px; box-shadow: 0 8px 28px rgb(28 34 44 / .28); }
+#export-dialog::backdrop { background: rgb(28 34 44 / .45); }
+#export-dialog form { display: grid; gap: 14px; }
+#export-builds { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#export-builds li { display: grid; grid-template-columns: 180px minmax(0, 1fr); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+#export-builds label { display: flex; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; }
+#export-builds input, #export-files input { height: auto; flex: none; accent-color: #1e5aa8; }
+#export-builds input { width: 18px; height: 18px; }
+.export-picture { position: relative; height: 130px; overflow: hidden; border-right: 1px solid var(--line); }
+.export-picture canvas { position: absolute; inset: 0; touch-action: none; }
+#export-files { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+#export-files:disabled { opacity: .4; }
+#export-files legend { padding: 0; margin-bottom: 6px; }
+#export-files label { display: flex; align-items: center; gap: 8px; }
+#export-note { margin: 0; padding: 8px 12px; background: #fff4d6; border-radius: 4px; }
+#export-note:empty { display: none; }
+#export-dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+#export-go { background: #1e5aa8; border-color: #1e5aa8; color: #fff; }
+#export-go:hover:not(:disabled) { background: #184a8a; }

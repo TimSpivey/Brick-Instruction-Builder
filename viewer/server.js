@@ -10,7 +10,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { exportStep, exportSteps } from './export-ldraw.js';
+import { exportStep, exportSteps, listBuilds } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
 import { buildStatus, startBuild, stopBuild } from './build-set.js';
 import { saveReport } from './report.js';
@@ -418,10 +418,12 @@ async function handle(req, res) {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';
     return sendJson(res, /^\w+$/.test(set) && /^[\w-]+\.pdf$/i.test(booklet) ? await readChecks(set, booklet) : {});
   }
-  if (pathname === '/api/export') { // LDraw files: the model as it stands at "step", or with "all" every build in the steps up to it. With "zip", each in a zip with its parts; with "io", as a BrickLink Studio file
+  if (pathname === '/api/export') { // LDraw files: the model as it stands at "step", or with "all" every build in the steps up to it. With "zip", each in a zip with its parts; with "io", as a BrickLink Studio file. "list" gives the builds to choose from, "builds" has the numbers of the chosen ones, and "together" says whether they go in one file
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = url.searchParams.get('step') ?? '', all = url.searchParams.has('all'), format = ['io', 'zip'].find((f) => url.searchParams.has(f)) ?? null;
     if (!/^\w+$/.test(set) || !/^[\w-]+\.pdf$/i.test(booklet) || !/^[1-9]\d*$/.test(step)) throw bad('Unknown step');
-    const made = all ? await exportSteps(set, booklet, Number(step), format) : [await exportStep(set, booklet, Number(step), format)];
+    if (url.searchParams.has('list')) return sendJson(res, await listBuilds(set, booklet, Number(step)));
+    const chosen = url.searchParams.get('builds')?.split(',').map(Number), together = url.searchParams.get('together');
+    const made = all ? await exportSteps(set, booklet, Number(step), format, { ...(chosen && { builds: chosen }), ...(together && { oneFile: together === 'yes' }) }) : [await exportStep(set, booklet, Number(step), format)];
     return sendJson(res, made.map((file) => (file.zip ? { ...file, zip: file.zip.toString('base64') } : file)));
   }
   if (pathname === '/api/parts-list') {

@@ -154,13 +154,26 @@ async function finish(name, out, model, set, booklet, format) {
   if (new Set(sections.map((s) => s.name)).size !== sections.length) throw cannot(`The export of step ${model.step} uses a submodel name twice`);
   const pieces = await readPlacements(name, text), { gone, fresh } = compare(model.all, pieces);
   if (gone.length || fresh.length) throw cannot(`The export does not match step ${model.step}: ${gone.length} missing, ${fresh.length} extra`);
-  if (!format) return { name, text: await addDecals(sections, text, set, booklet), pieces: pieces.length };
+  if (!format) return { name, text: studioParts(await addDecals(sections, text, set, booklet), false), pieces: pieces.length };
   const done = await addDrawn(sections, text, set, booklet, format === 'io');
-  if (format === 'io') return { name: name.replace(/\.ldr$/, '.io'), zip: forStudio(await addDecals(sections, done.text, set, booklet, done.waiting), done.drawn, pieces.length), pieces: pieces.length, files: done.drawn.length };
+  if (format === 'io') return { name: name.replace(/\.ldr$/, '.io'), zip: forStudio(studioParts(await addDecals(sections, done.text, set, booklet, done.waiting), true), done.drawn, pieces.length), pieces: pieces.length, files: done.drawn.length };
   const { data, files, missing } = await zipWithParts(name, done.text, done.drawn, await aboutZip(set, done.text, done.waiting.map((d) => d.image.replace(/\.png$/i, '')), done.enhanced));
   if (missing.length) throw cannot(`The LDraw library does not have ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ' and more' : ''}`);
   return { name: name.replace(/\.ldr$/, '-with-parts.zip'), zip: data, pieces: pieces.length, files };
 }
+
+// Parts that BrickLink Studio (2.26) does not know by LDraw's number. It shows a black box with a red mark for them. Here is
+// the same part under a number it knows, and how that lies within the part, if its file has another middle. The ones without "studio"
+// are LDraw numbers too, so any program can read them. The others are only in Studio's own library.
+const STUDIO_PARTS = {
+  '61332.dat': { part: '2780.dat' }, '42924.dat': { part: '6558.dat' }, '42195.dat': { part: '26287.dat' }, '3484.dat': { part: '48729b.dat' }, '13770.dat': { part: '28920.dat' }, '7102.dat': { part: '5466.dat' },
+  '7665.dat': { part: 'bl_7665.dat', at: '-50 8 -10 1 0 0 0 1 0 0 0 1', studio: true }, '78333.dat': { part: 'bl_78333.dat', at: '-50 20 0 0 0 -1 0 1 0 1 0 0', studio: true },
+};
+const studioParts = (text, onlyStudio) => text.replace(/^1 (\S+) ((?:\S+ ){12})(\S+\.dat)$/gm, (line, colour, place, part) => {
+  const known = STUDIO_PARTS[part.toLowerCase()];
+  if (!known || known.studio && !onlyStudio) return line;
+  return `1 ${colour} ${known.at ? within(place.trim().split(' ').map(Number), known.at).join(' ') : place.trim()} ${known.part}`;
+});
 
 // One flat strip of a picture, as BrickLink Studio's own printed parts have it: PE_TEX_INFO holds the strip's picture, and
 // PE_TEX_PATH says which of the lines after it, counted from 0, names the part it goes on. That is recttex.dat from
@@ -285,19 +298,31 @@ async function addDecals(sections, text, set, booklet, only = null) {
 }
 
 // Every step up to "until", or up to the last one with a model: one file for each build that is not joined yet, or one for all.
-export async function exportSteps(set, booklet, until = null, format = null) {
-  const name = booklet.replace(/\.pdf$/i, ''), steps = await readSteps(set, name, until), builds = findBuilds(steps);
-  if (builds.length > 1 && (await readJson(path.join(ROOT, 'data', set, 'export.json'), {})).oneFile) {
+// "choice" is what was picked in the viewer: { builds: the numbers of the builds to export, oneFile }.
+export async function exportSteps(set, booklet, until = null, format = null, choice = {}) {
+  const name = booklet.replace(/\.pdf$/i, ''), steps = await readSteps(set, name, until), every = findBuilds(steps), builds = every.filter((b) => choice.builds?.includes(b.number) ?? true);
+  if (!builds.length) throw cannot('Pick at least one build');
+  if (builds.length > 1 && (choice.oneFile ?? await inOneFile(set))) {
     const size = (b) => steps.get(b.steps.at(-1)).all.length, main = builds.reduce((a, b) => (size(b) > size(a) ? b : a));
-    const beside = standBeside(main, builds.filter((b) => b !== main), steps), last = Math.max(...steps.keys()), title = `${set}-${name}-steps-1-to-${last}.ldr`, all = [...steps.get(main.steps.at(-1)).all];
+    const beside = standBeside(main, builds.filter((b) => b !== main), steps), last = Math.max(...builds.flatMap((b) => b.steps)), which = builds.length === every.length ? `steps 1 to ${last}` : `builds ${builds.map((b) => b.number).join(' and ')} up to step ${last}`, title = `${set}-${name}-${which.replaceAll(' ', '-')}.ldr`, all = [...steps.get(main.steps.at(-1)).all];
     for (const b of beside) all.push(...await readPlacements('beside.ldr', ['0 FILE beside.ldr', b.line, `0 FILE ${b.name}`, ...steps.get(b.build.steps.at(-1)).all.map((p) => `1 ${p}`)].join('\n')));
-    return [await finish(title, await writeBuild(main, steps, title, `Set ${set}, booklet ${name}, steps 1 to ${last}`, beside), { step: last, all }, set, name, format)];
+    return [await finish(title, await writeBuild(main, steps, title, `Set ${set}, booklet ${name}, ${which}`, beside), { step: last, all }, set, name, format)];
   }
   return Promise.all(builds.map(async (build) => {
-    const first = build.steps[0], end = build.steps.at(-1), range = first === end ? `step ${end}` : `steps ${first} to ${end}`, part = builds.length > 1 ? `-build-${build.number}` : '';
+    const first = build.steps[0], end = build.steps.at(-1), range = first === end ? `step ${end}` : `steps ${first} to ${end}`, part = every.length > 1 ? `-build-${build.number}` : '';
     const title = `${set}-${name}${part}-${range.replaceAll(' ', '-')}.ldr`;
     return finish(title, await writeBuild(build, steps, title, `Set ${set}, booklet ${name}, ${range}`), steps.get(build.steps.at(-1)), set, name, format);
   }));
+}
+
+const inOneFile = async (set) => !!(await readJson(path.join(ROOT, 'data', set, 'export.json'), {})).oneFile;
+
+// The builds that "Export All Steps" can choose from at a step, for the viewer. "model" is the step that shows a build as it is.
+// "plain" says that some of the set's prints and stickers have no picture, and so are only in the other two formats.
+export async function listBuilds(set, booklet, until) {
+  const name = booklet.replace(/\.pdf$/i, ''), steps = await readSteps(set, name, until), { folder, list } = await readDecals(set);
+  return { oneFile: await inOneFile(set), plain: list.some((d) => d.drawn && !fs.existsSync(path.join(folder, 'decals', d.image))),
+    builds: findBuilds(steps).map((b) => ({ number: b.number, title: stepRange(b), model: b.steps.at(-1), pieces: steps.get(b.steps.at(-1)).all.length })) };
 }
 
 // The model as it stands at one step.

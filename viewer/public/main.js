@@ -5,6 +5,7 @@ import { createChecks } from './step-checks.js';
 import { createBuildBar } from './build-bar.js';
 import { createReport } from './report.js';
 import { openPiece, closePieces } from './piece-window.js';
+import { chooseBuilds } from './export-dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const saved = new URLSearchParams(location.hash.slice(1));
@@ -246,7 +247,18 @@ async function exportSteps(button, all) {
   button.disabled = true;
   $('model-message').textContent = '';
   try {
-    const response = await fetch(`/api/export?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}&step=${state.step}${all ? '&all' : ''}${$('export-format').value}`);
+    const address = `/api/export?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}&step=${state.step}`, base = state.booklet.replace(/\.pdf$/i, '');
+    let chosen = '';
+    if (all) {
+      const answer = await fetch(`${address}&list`);
+      if (!answer.ok) throw new Error(await answer.text());
+      const list = await answer.json();
+      if (list.builds?.length > 1) {
+        chosen = await chooseBuilds(list, (step) => files.models.find((m) => m.path.replace(/\.(ldr|mpd)$/i, '') === `${base}/step-${String(step).padStart(3, '0')}`)?.path, $('export-format'));
+        if (chosen === null) return;
+      }
+    }
+    const response = await fetch(`${address}${all ? '&all' : ''}${chosen}${$('export-format').value}`);
     if (!response.ok) throw new Error(await response.text());
     const made = await response.json();
     for (const file of made) {
@@ -257,9 +269,9 @@ async function exportSteps(button, all) {
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
       await new Promise((done) => setTimeout(done, 300)); // some browsers drop downloads that start together
     }
-    if (made.length > 1) $('model-message').textContent = `${made.length} separate builds so far, so ${made.length} files: ${made.map((f) => `${f.name} (${f.pieces} pieces)`).join(', ')}. If your browser asks, allow it to download several files.`;
+    if (made.length > 1) $('model-message').textContent = `${made.length} files, one for each build: ${made.map((f) => `${f.name} (${f.pieces} pieces)`).join(', ')}. If your browser asks, allow it to download several files.`;
   } catch (e) { $('model-message').textContent = `The export did not work: ${e.message}`; }
-  button.disabled = false;
+  finally { button.disabled = false; }
 }
 $('export-step').onclick = (e) => exportSteps(e.target, false);
 $('export-all').onclick = (e) => exportSteps(e.target, true);
@@ -349,7 +361,7 @@ $('step-close').onclick = closeStep;
 $('view-reset').onclick = () => modelView.resetView();
 
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, select, textarea, #divider')) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || $('export-dialog').open || e.target.closest?.('input, select, textarea, #divider')) return;
   const action = {
     ArrowLeft: () => moveStep(-1), ArrowRight: () => moveStep(1),
     ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : checks.stop() || closeStep()),

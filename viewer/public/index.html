@@ -99,6 +99,20 @@
   <p id="list-count"></p>
   <ol id="list-steps"></ol>
 </div>
+<dialog id="export-dialog" aria-labelledby="export-heading">
+  <form method="dialog">
+    <h2 id="export-heading">Which builds do you want to export?</h2>
+    <ul id="export-builds"></ul>
+    <fieldset id="export-files">
+      <legend>Save them as</legend>
+      <label><input type="radio" name="files" value="yes"> One file, standing side by side</label>
+      <label><input type="radio" name="files" value="no"> A file for each build</label>
+    </fieldset>
+    <label id="export-kind">Format <select aria-describedby="export-note"></select></label>
+    <p id="export-note" role="status"></p>
+    <div class="buttons"><button value="">Cancel</button><button value="export" id="export-go">Export</button></div>
+  </form>
+</dialog>
 <template id="piece-template">
   <section class="piece" role="dialog">
     <header><h2></h2><button class="close" aria-label="Close">&times;</button></header>
