@@ -326,7 +326,7 @@
 0 STEP
 1 0 10 8 -10 1 0 0 0 1 0 0 0 1 15068.dat
 0 STEP
-1 0 -20 8 -12 1 0 0 0 1 0 0 0 1 29119.dat
+1 0 -20 8 -10 1 0 0 0 1 0 0 0 1 29119.dat
 0 STEP
 0 FILE step-031-assembly.ldr
 0 Assembly from step 31 of 6617258.pdf
@@ -340,7 +340,7 @@
 0 Name: step-032-assembly.ldr
 1 71 0 0 0 1 0 0 0 1 0 0 0 1 3623.dat
 0 STEP
-1 0 20 8 -12 1 0 0 0 1 0 0 0 1 29120.dat
+1 0 20 8 -10 1 0 0 0 1 0 0 0 1 29120.dat
 0 STEP
 1 0 -10 8 -10 1 0 0 0 1 0 0 0 1 15068.dat
 0 STEP
