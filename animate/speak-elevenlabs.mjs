@@ -1,7 +1,7 @@
 // Speaks the lines of a voice-over with ElevenLabs, as <folder>\01.wav, 02.wav and so on. The words of the lines are sent to ElevenLabs.
 // node animate/speak-elevenlabs.mjs voices                                       lists the voices of the account (costs nothing)
 // node animate/speak-elevenlabs.mjs <lines.json> <folder> <voice id> [options]
-//   --lines 1-3,19   only these lines      --speed 1.05   0.7 to 1.2      --model eleven_v4      --dry   only counts, sends nothing
+//   --lines 1-3,19   only these lines      --speed 1.05   0.7 to 1.2 (eleven_v4 ignored it; voice.py fits long lines)      --model eleven_v4      --dry   only counts, sends nothing
 // The key is read from elevenlabs-key.txt in the user's own folder, or from the file that --key names. It is never printed.
 // A line that is already there with the same words, voice and settings is not made again, because every character costs a credit.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
