@@ -16,6 +16,7 @@ for path in sorted(glob.glob(os.path.join(folder, '*.json'))):
     for i, (step, start, end) in enumerate(book['steps']):
         start = 1 if i == 0 else start; end = n + 1 if i == len(book['steps']) - 1 else end
         t = strips.new_effect(f'{book["booklet"]} step {step}', 'TEXT', 3, done + start, frame_end=done + end); t.text = str(step); t.font_size = 90; t.color = (.09, .1, .12, 1); t.use_shadow = False
+        t.use_outline = True; t.outline_color = (.85, .87, .9, 1); t.outline_width = .12   # readable in front of the model too
         t.location = (.045, .9); t.anchor_x = 'LEFT'; t.anchor_y = 'CENTER'
     landings += [dict(l, booklet=book['booklet'], frame=l['frame'] + done, time=round((l['frame'] + done - 1) / FPS, 3)) for l in book['landings']]
     print('BOOKLET', book['booklet'], 'from', f'{done / FPS // 60:.0f}:{done / FPS % 60:04.1f}', len(book['steps']), 'steps'); done += n
