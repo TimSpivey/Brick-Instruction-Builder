@@ -17,7 +17,9 @@ function cells(part) {
   const { labels: seen, depth: above } = from(90), { depth: below } = from(-90);
   // Squares 20 apart. Where the outline is a little off, as on wedges, the studs say where they really are.
   const line = (from, to, k) => {
-    const n = Math.max(1, Math.round((to - from) / 20)), first = (from + to) / 2 - (n - 1) * 10, off = studs.length ? ((first - studs[0][k]) % 20 + 30) % 20 - 10 : 0;
+    const n = Math.max(1, Math.round((to - from) / 20)), even = (v) => Math.abs(v / 10 - Math.round(v / 10)) < 0.01;
+    // Where a corner is cut away the part is a little short on that side, so the side that ends on a full stud says where the squares are.
+    const whole = Math.abs(to - from - n * 20) > 0.5 && Math.abs(to - from - n * 20) < 5 && even(from) !== even(to), first = whole ? (even(from) ? from + 10 : to - n * 20 + 10) : (from + to) / 2 - (n - 1) * 10, off = studs.length ? ((first - studs[0][k]) % 20 + 30) % 20 - 10 : 0;
     return Array.from({ length: n }, (_, i) => Math.round(first - (Math.abs(off) < 5 ? off : 0) + i * 20));
   };
   const list = [];
@@ -110,7 +112,7 @@ const spin = (m, [x, y, z]) => [m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] 
 const known2 = new WeakMap(), square = (at) => at[7] > 0.999;
 export function framesOf(model) {
   // A model that has grown since is looked at again.
-  if (known2.get(model)?.size === model.length) return known2.get(model).frames;
+  if (known2.get(model)?.size === model.length && known2.get(model).halves === halves) return known2.get(model).frames;
   const frames = [];
   for (const { part, at } of model) for (const s of shape(part).allStuds) {
     const down = spin(at, s.down);
@@ -128,7 +130,7 @@ export function framesOf(model) {
       return square(at) || ends(p.part).length ? { ...body(p.part, straight), studs } : { studs, cells: [], top: at[1], bottom: at[1] };
     });
   }
-  known2.set(model, { size: model.length, frames });
+  known2.set(model, { size: model.length, halves, frames });
   return frames;
 }
 export function joinSpotsOn(model, unit) {

@@ -18,7 +18,7 @@ const isClear = (p) => p.colour > 32 && p.colour < 58;
 
 // `slack`: how many pixels a line may lie off.
 export function evidence(page, slack) {
-  return { ...page, slack, near: spread(Uint8Array.from(page.labels, (v) => (v === DARK ? 1 : 0)), page.w, slack), pale: spread(Uint8Array.from(page.labels, (v) => (v && v !== DARK && v !== RED && v !== UNSURE ? 1 : 0)), page.w, 1) };
+  return { ...page, slack, fine: slack > 1, near: spread(Uint8Array.from(page.labels, (v) => (v === DARK ? 1 : 0)), page.w, slack), pale: spread(Uint8Array.from(page.labels, (v) => (v && v !== DARK && v !== RED && v !== UNSURE ? 1 : 0)), page.w, 1) };
 }
 // How well a drawn pixel explains the printed one.
 function good(e, v, i) {
@@ -30,7 +30,7 @@ function good(e, v, i) {
   if (v === LINE) return e.near[i] ? 2 : -2;
   if (!a) return v === SOFT ? -1 : -2;
   if (v === SOFT) return 0;
-  if (v === DARK) return e.near[i] ? 1 : -1;
+  if (v === DARK) return a === DARK ? 1 : e.near[i] ? (e.fine ? -0.3 : 1) : -1; // a pale line on a black piece that the drawing does not have
   return a === v ? 1 : a === DARK ? -0.7 : -1;
 }
 // Pieces with their lines. Black pieces are printed with pale lines.
@@ -47,7 +47,7 @@ function sketch(pieces, camera, w, h, slack) {
 const total = (e, labels) => { let sum = 0; for (let i = 0; i < labels.length; i++) sum += good(e, labels[i], i); return sum; };
 
 // Where what is built stands on the page. The angles and the size are given, so only the place is open.
-export function findView(e, built, cameras) {
+export function findView(e, built, cameras, others = false) {
   const list = cameras.map((c) => {
     const reach = 24, start = { ...c, x: 0, y: 0 }, points = built.flatMap((p) => shape(p.part).triangles.flatMap((t) => t.v.map((v) => project(place(p.at, v), start))));
     const low = [0, 1].map((k) => Math.floor(points.reduce((m, p) => Math.min(m, p[k]), Infinity) * c.scale)), high = [0, 1].map((k) => Math.ceil(points.reduce((m, p) => Math.max(m, p[k]), -Infinity) * c.scale));
@@ -66,10 +66,13 @@ export function findView(e, built, cameras) {
     };
     let best = [];
     for (let dy = -reach; dy <= (e.cut ? Math.max(e.h - h, e.h - 0.6 * h) : e.h - h) + reach; dy += 3) for (let dx = -reach; dx <= e.w - w + reach; dx += 3) best.push({ dx, dy, score: at(dx, dy, 13) });
-    best = best.sort((a, b) => b.score - a.score).slice(0, 40).map((o) => ({ ...o, score: at(o.dx, o.dy, 3) })).sort((a, b) => b.score - a.score).slice(0, 6);
+    best = best.sort((a, b) => b.score - a.score).slice(0, others ? 120 : 40).map((o) => ({ ...o, score: at(o.dx, o.dy, 3) })).sort((a, b) => b.score - a.score);
+    best = (others ? best.filter((p, i) => !best.slice(0, i).some((q) => Math.hypot(p.dx - q.dx, p.dy - q.dy) < 6)) : best).slice(0, 6);
     for (const o of best) for (let by = 2; by >= 1; by--) for (const [x, y] of [[-by, 0], [by, 0], [0, -by], [0, by], [-by, -by], [by, by], [-by, by], [by, -by]]) { const score = at(o.dx + x, o.dy + y, 2); if (score > o.score) Object.assign(o, { dx: o.dx + x, dy: o.dy + y, score }); }
     const o = best.sort((a, b) => b.score - a.score)[0];
-    return { score: o?.score ?? -9, camera: { ...c, x: 4 - low[0] + (o?.dx ?? 0), y: 4 - low[1] + (o?.dy ?? 0) } };
+    const seen = (o) => ({ score: o?.score ?? -9, camera: { ...c, x: 4 - low[0] + (o?.dx ?? 0), y: 4 - low[1] + (o?.dy ?? 0) } });
+    // `others`: places on the page that fit less well, for a small model that the new pieces mostly hide.
+    return { ...seen(o), others: others ? best.filter((p, i) => i && !best.slice(0, i).some((q) => Math.hypot(p.dx - q.dx, p.dy - q.dy) < 6)).map(seen) : [] };
   });
   return list.sort((a, b) => b.score - a.score);
 }
@@ -176,7 +179,7 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
     const big = toWhole(camera), f = big.scale / camera.scale;
     return arrows(whole, big.scale).map((a) => ({ ...a, tip: [camera.x + (a.tip[0] - big.x) / f, camera.y + (a.tip[1] - big.y) / f], long: a.long / f }));
   }
-  const kindOf = (u) => u.map((p) => [p.part, p.label, ...p.at].join()).join(';'), sprites = new Map();
+  const kindOf = (u) => u.map((p) => [p.part, p.label, p.sticker ?? '', ...p.at].join()).join(';'), sprites = new Map();
   function sprite(unit, q, move, frame) {
     const tilt = frame && [0, 0, 0, ...frame.slice(3)], heart = place(landing(q, move, tilt), unit[0].at.slice(0, 3)), size1 = Math.round(50 / (1 - (camera.flat ?? 0) * (project(heart, level)[2] - aim))) / 50;
     const key = `${kindOf(unit)}/${q}/${size1}/${tilt ?? ''}`, near = { ...level, scale: camera.scale * size1 };
@@ -274,7 +277,9 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
     const model = shown(s), centre = middle(model), key = centre.map(Math.round).join();
     if (!views.has(key)) {
       const from = toWhole({ ...camera, aim: centre }), fit = settle(whole, from, model);
-      views.set(key, fit.share > 0.5 && Math.abs(fit.camera.around - from.around) < 2 && Math.abs(fit.camera.up - from.up) < 2 ? fit.camera : from);
+      const drawnFrom = (c) => total(big, sketch(model, c, whole.w, whole.h, 2).labels);
+      // A black model has pale lines, which can lead the fit astray, so the view it started from has to be the worse one.
+      views.set(key, fit.share > 0.5 && Math.abs(fit.camera.around - from.around) < 2 && Math.abs(fit.camera.up - from.up) < 2 && drawnFrom(fit.camera) > drawnFrom(from) ? fit.camera : from);
     }
     const c = views.get(key), drawn = sketch(model, c, whole.w, whole.h, 2).labels;
     return { ...s, view: c, drawn, rank: total(big, drawn), told: told(s), miss: Math.max(...s.placed.map((p) => (p.lift && !p.way && !rests ? missOf(p, first.depth) ?? -1 : -1))) };
@@ -327,4 +332,6 @@ export function boxModel(crops, pieces, { around, up, scale }) {
   for (const p of best.made) left.splice(left.findIndex((o) => o.element === p.element), 1);
   return { ...best, left };
 }
+// How well a model explains the page, seen by a camera.
+export const explains = (page, model, camera) => total(evidence(page, 2), sketch(model, camera, page.w, page.h, 2).labels);
 export { useHalves };
