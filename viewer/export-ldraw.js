@@ -5,6 +5,8 @@
 //
 // A booklet can start a separate build and join it later ("!APART" in a step's file lists the last steps of the builds
 // that wait). Each build gets its own file until it is joined. From then on it is a submodel, with its own steps.
+// With { "oneFile": true } in data\<set>\export.json, the builds that are not joined stand beside the biggest one in its file,
+// each as a submodel. The booklet does not say where they stand, so they are only kept clear of each other.
 //
 // The last model of a build decides what is in the file and where. A piece belongs to the first step from which on it
 // stays where it is. Each file is read back and must hold the same pieces as that model, or nothing is exported.
@@ -18,8 +20,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { strips, modelNames } from './public/decal-shape.js';
-import { compare, normalize, readPlacements, splitSections, stepFiles } from './placements.js';
+import { compare, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 import { zip, zipWithParts } from './zip-parts.js';
+import { place, shape } from './ldraw-shape.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isPiece = (line) => /^\s*1\s/.test(line);
@@ -69,8 +72,9 @@ function findBuilds(steps) {
   return [...waiting, current];
 }
 
-// Writes a build under a name, followed by the submodels it uses.
-async function writeBuild(build, steps, name, about) {
+// Writes a build under a name, followed by the submodels it uses. "beside" are separate builds that stand next to it:
+// { build, line, name }. Those the booklet starts earlier come before its own steps, the others after them.
+async function writeBuild(build, steps, name, about, beside = []) {
   const own = build.steps.map((n) => steps.get(n)), final = own.at(-1);
   if (new Set(final.lines).size !== final.lines.length) throw cannot(`Step ${final.step} holds the same piece twice`);
   const starts = new Map(own.map((s) => [s.step, []]));
@@ -80,7 +84,10 @@ async function writeBuild(build, steps, name, about) {
     starts.get(own[i].step).push(line);
   }
   const out = [`0 FILE ${name}`, `0 ${about}`, `0 Name: ${name}`, '0 Author: Brick Instruction Builder'];
+  const others = (list) => list.flatMap((b) => [`0 // ${stepRange(b.build)}, a separate build`, b.line, '0 STEP']);
+  out.push(...others(beside.filter((b) => b.build.number < build.number)));
   for (const [step, lines] of starts) if (lines.length) out.push(`0 // Step ${step}`, ...lines, '0 STEP');
+  out.push(...others(beside.filter((b) => b.build.number > build.number)));
   const joined = new Map(); // submodel -> the build it is
   for (const { step, build: other } of build.joined) {
     const pieces = steps.get(other.steps.at(-1)).all;
@@ -90,7 +97,32 @@ async function writeBuild(build, steps, name, about) {
     }
   }
   out.push(...await writeSubmodels(final, (sub) => joined.has(sub) && writeBuild(joined.get(sub), steps, sub, `Separate build, joined in the booklet after step ${joined.get(sub).steps.at(-1)}`)));
+  for (const b of beside) out.push('', ...await writeBuild(b.build, steps, b.name, `${stepRange(b.build)}, a separate build`));
   return out;
+}
+const stepRange = ({ steps }) => (steps.length > 1 ? `Steps ${steps[0]} to ${steps.at(-1)}` : `Step ${steps[0]}`);
+
+// The box around placed pieces: [lowest x y z, highest x y z]. In LDraw y points down.
+function boxAround(pieces) {
+  const box = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+  for (const { place: at, part } of pieces.map(readPlacement)) for (const t of shape(part.replace(/\.dat$/, '')).triangles) for (const v of t.v) {
+    place(at, v).forEach((c, k) => { box[0][k] = Math.min(box[0][k], c); box[1][k] = Math.max(box[1][k], c); });
+  }
+  return box;
+}
+
+// Stands separate builds beside the main one, on the same ground, on its long sides in turn.
+const GAP = 60; // LDraw units, three studs
+function standBeside(main, others, steps) {
+  const box = boxAround(steps.get(main.steps.at(-1)).all), long = box[1][0] - box[0][0] >= box[1][2] - box[0][2] ? 0 : 2, side = 2 - long, taken = [box[0][side], box[1][side]];
+  return others.map((build, i) => {
+    const own = boxAround(steps.get(build.steps.at(-1)).all), at = [0, box[1][1] - own[1][1], 0];
+    at[long] = Math.round((box[0][long] + box[1][long] - own[0][long] - own[1][long]) / 20) * 10;
+    at[side] = i % 2 ? Math.ceil((taken[1] + GAP - own[0][side]) / 10) * 10 : Math.floor((taken[0] - GAP - own[1][side]) / 10) * 10;
+    taken[i % 2] = own[i % 2][side] + at[side];
+    const name = `${stepRange(build).toLowerCase().replaceAll(' ', '-')}.ldr`;
+    return { build, name, line: `1 16 ${at.map((v) => Math.round(v * 100) / 100 + 0).join(' ')} 1 0 0 0 1 0 0 0 1 ${name}` };
+  });
 }
 
 // The submodels a model uses. "instead" may give other lines for one, with everything that one uses.
@@ -252,9 +284,15 @@ async function addDecals(sections, text, set, booklet, only = null) {
   return out.join('\r\n') + '\r\n';
 }
 
-// Every step up to "until", or up to the last one with a model: one file for each build that is not joined yet.
+// Every step up to "until", or up to the last one with a model: one file for each build that is not joined yet, or one for all.
 export async function exportSteps(set, booklet, until = null, format = null) {
   const name = booklet.replace(/\.pdf$/i, ''), steps = await readSteps(set, name, until), builds = findBuilds(steps);
+  if (builds.length > 1 && (await readJson(path.join(ROOT, 'data', set, 'export.json'), {})).oneFile) {
+    const size = (b) => steps.get(b.steps.at(-1)).all.length, main = builds.reduce((a, b) => (size(b) > size(a) ? b : a));
+    const beside = standBeside(main, builds.filter((b) => b !== main), steps), last = Math.max(...steps.keys()), title = `${set}-${name}-steps-1-to-${last}.ldr`, all = [...steps.get(main.steps.at(-1)).all];
+    for (const b of beside) all.push(...await readPlacements('beside.ldr', ['0 FILE beside.ldr', b.line, `0 FILE ${b.name}`, ...steps.get(b.build.steps.at(-1)).all.map((p) => `1 ${p}`)].join('\n')));
+    return [await finish(title, await writeBuild(main, steps, title, `Set ${set}, booklet ${name}, steps 1 to ${last}`, beside), { step: last, all }, set, name, format)];
+  }
   return Promise.all(builds.map(async (build) => {
     const first = build.steps[0], end = build.steps.at(-1), range = first === end ? `step ${end}` : `steps ${first} to ${end}`, part = builds.length > 1 ? `-build-${build.number}` : '';
     const title = `${set}-${name}${part}-${range.replaceAll(' ', '-')}.ldr`;
