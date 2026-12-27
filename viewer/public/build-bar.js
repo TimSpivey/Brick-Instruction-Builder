@@ -48,16 +48,21 @@ export function createBuildBar(source) {
     $('build-progress').value = built;
     $('build-text').textContent = problem || (stopping ? 'Stopping…'
       : running ? `${now.step ? `Building ${named(now)}` : now.doing ?? 'Starting'}, ${time(now.seconds)} so far. ${total ? `${built} of ${total} steps have a model.` : ''}`
-        : stopped ? `${stopped.step ? `Stopped at ${named(stopped)}. ` : ''}${stopped.reason}${total ? ` ${built} of ${total} steps have a model.` : ''}` : '');
+        : stopped ? `${stopped.step ? `${stopped.kind === 'guess' ? 'Look at' : 'Stopped at'} ${named(stopped)}. ` : ''}${stopped.reason}${stopped.advice ? ` ${stopped.advice}` : ''}${total ? ` ${built} of ${total} steps have a model.` : ''}` : '');
     $('build-look').hidden = running || !stopped?.step;
+    $('build-guess').hidden = running || stopped?.kind !== 'unsure';
+    $('build-back').hidden = running || stopped?.kind !== 'guess';
+    $('build-guess').disabled = $('build-back').disabled = !!busy;
   }
   async function act(action) {
     problem = '';
-    if (action === 'start') { $('build-follow').checked = true; opened = null; seen = key(status?.last); }
+    if (action !== 'stop') { $('build-follow').checked = true; opened = null; seen = key(status?.last); }
     try { await source.save({ action }); } catch (e) { problem = `That did not work: ${e.message}`; }
     await load().catch((e) => { problem = e.message; });
   }
   $('build').onclick = () => act('start');
+  $('build-guess').onclick = () => act('guess');
+  $('build-back').onclick = () => act('back');
   $('build-stop').onclick = () => act('stop');
   $('build-look').onclick = () => source.open(status.stopped.step, status.stopped.booklet);
   // The last step of a booklet can show the finished model and add nothing: then it is the step before that has the model.

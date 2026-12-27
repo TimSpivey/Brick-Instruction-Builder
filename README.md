@@ -10,8 +10,17 @@ LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endo
 
 You need Windows and [Node.js](https://nodejs.org/) 22 or newer.
 
-1. On a new computer, run `get-downloads.cmd` once. It fetches the booklets, the LDraw parts library and the Rebrickable tables (about 380 MB), then scans the booklets.
-2. Run `start-viewer.cmd`. The viewer opens at http://localhost:5178.
+Run `start-viewer.cmd`. The viewer opens at http://localhost:5178. The first build on a new computer also fetches the LDraw parts library and the Rebrickable tables (about 210 MB), once.
+
+To look at the sets that are in this repository already, run `get-downloads.cmd` once first. It fetches the booklets of set 76467 as well, or those of another set with `get-downloads.cmd <set>`.
+
+## Add a set
+
+1. Press **Add a set**, fill in the set number and press **Find its booklets**. The app looks on LEGO's website.
+2. With more than one booklet, check the order. Remove what you do not want, for example the booklet of another model in the same box.
+3. Press **Add and build**. The app downloads the booklets, reads them, looks up the parts and starts building.
+
+If LEGO's website does not list the set, choose the PDFs from your PC in the same window. Booklets without step numbers, as in sets for age 4+, cannot be read yet.
 
 ## What is where
 
@@ -24,6 +33,7 @@ You need Windows and [Node.js](https://nodejs.org/) 22 or newer.
 | `data\<set>\step-rectangles.json`, `pieces.json` | Corrections made by hand in the viewer | Yes |
 | `data\<set>\checks.json` | Steps confirmed as right and pieces marked wrong, with their exact placements | Yes |
 | `data\<set>\pieces\` | Piece pictures cut out of the booklets | No, LEGO's artwork |
+| `data\<set>\booklets.json` | The set's name and the building order of its booklets, for a set added in the viewer | Yes |
 | `booklets\<set>\` | LEGO's PDFs | No, LEGO's copyright |
 | `ldraw\`, `data\rebrickable\` | Parts library and tables | No, large downloads |
 | `ldraw-unofficial\` | LDraw parts still waiting for review, used only when the library lacks a part | No, large download |
@@ -48,9 +58,9 @@ Run these inside `viewer\`:
 
 Press **Build this set** in the viewer. It reads the booklets first if that was not done yet, then builds every step that has no model, and shows each one as it is done. It goes on when you close the page, as long as the viewer's own window stays open. **Stop** ends it, and **Carry on building** starts again at the first step without a model.
 
-It stops by itself at a step it is not sure of, cannot work out or takes more than 15 minutes over, or when a piece it would build on is marked wrong, and says why. Once that step has a model, it can carry on. Models that are there already are never changed. The last lines of what went wrong are in `data\<set>\build.json`.
+It stops by itself at a step it is not sure of, cannot work out or takes more than 15 minutes over, or when a piece it would build on is marked wrong, and says why. Once that step has a model, it can carry on. Models that are there already are never changed. Where it found a place but is not sure of it, **Use the best guess** puts the pieces there and stops, so that you can compare it with the page. **Take the guess back** removes that step again. The last lines of what went wrong are in `data\<set>\build.json`.
 
-Each booklet starts from an empty model. Setting a later booklet's model on the earlier ones is still done with `join-booklets.js`.
+Each booklet starts from an empty model. Where a later booklet ends by setting its model on the earlier ones, the build does that too, with `join-booklets.js`.
 
 ## Reporting a problem
 

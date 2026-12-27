@@ -3,6 +3,7 @@ import { createModelView } from './model-view.js';
 import { createOverlay, contains } from './step-overlay.js';
 import { createChecks } from './step-checks.js';
 import { createBuildBar } from './build-bar.js';
+import { createAddSet } from './add-set.js';
 import { createReport } from './report.js';
 import { openPiece, closePieces } from './piece-window.js';
 import { chooseBuilds } from './export-dialog.js';
@@ -18,6 +19,7 @@ let drawn = null;    // the page currently on screen
 const pageView = createPageView($('page-stage'), $('sheet'), $('page-canvas'), (view) => { drawn = view; showOverlay(); });
 const modelView = createModelView($('model-stage'), placePrint);
 const overlay = createOverlay($('overlay'), { onStep: (n) => openStep(n, state.page), onPiece: (piece) => openPiece(piece, $('model-stage').getBoundingClientRect(), book), onChange: saveRectangles });
+createAddSet(async (name, booklet) => { await refreshFiles(); await openBooklet(`${name}/${booklet}`); });
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v) || lo));
 const setName = () => state.booklet.split('/')[0];
 const fileName = () => state.booklet.split('/').at(-1);
@@ -101,7 +103,7 @@ async function openBooklet(path, page = 1, step = null) {
     if (!await pageView.open('/booklets/' + path.split('/').map(encodeURIComponent).join('/'))) return;
     if (step && steps.some((s) => s.step === step)) await openStep(step, page);
     else await showPage(page);
-    if (set.unscanned) $('page-message').textContent = `Steps are not known for this set yet. Run "node scan.js ${set.set}" in the viewer folder.`;
+    if (set.unscanned) $('page-message').textContent = 'The steps show up here once "Build this set" has read the booklets.';
   } catch (e) { console.error(e); $('page-message').textContent = `The booklet could not be opened: ${e.message}`; }
 }
 
@@ -328,7 +330,7 @@ async function refreshFiles() {
     $('booklet').replaceChildren(...paths.map((p) => new Option(`${p.split('/')[0]}, ${bookletName(p, paths).toLowerCase()}`, p, false, p === state.booklet)));
     listed = names;
   }
-  if (!paths.length) $('page-message').textContent = 'No PDF found in the booklets folder.';
+  if (!paths.length) $('page-message').textContent = 'There is no set yet. Press "Add a set" to begin.';
   else if (first) {
     const known = paths.includes(saved.get('booklet'));
     openBooklet(known ? saved.get('booklet') : paths[0], Number(saved.get('page')) || 1, Number(saved.get('step')) || saved.get('step'));
@@ -361,7 +363,7 @@ $('step-close').onclick = closeStep;
 $('view-reset').onclick = () => modelView.resetView();
 
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || $('export-dialog').open || e.target.closest?.('input, select, textarea, #divider')) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || $('export-dialog').open || $('add-dialog').open || e.target.closest?.('input, select, textarea, #divider')) return;
   const action = {
     ArrowLeft: () => moveStep(-1), ArrowRight: () => moveStep(1),
     ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : checks.stop() || closeStep()),

@@ -4,6 +4,7 @@
 //   data\rebrickable\  Rebrickable's tables that link LEGO IDs to part numbers and colors
 //   booklets\<set>\    the LEGO instruction PDFs
 // Files that are already there are kept. Usage: node get-downloads.js [set]     (76467 if left out)
+// With --libraries instead of a set it leaves the booklets out, and with --tables it fetches Rebrickable's tables again, as they grow with every new set.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -12,21 +13,26 @@ import { promisify } from 'node:util';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { findBooklets, pageOf } from './add-set.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '..');
-// LEGO's own file numbers for each set's booklets. Add a line here for a new set.
+// LEGO's own file numbers for each set's booklets. For other sets they are looked up on LEGO's website.
 const BOOKLETS = {
   76467: ['6619357', '6619358', '6619359', '6619360'],
   60491: ['6617253', '6617254'],
   60447: ['6557570'],
 };
 
-const set = process.argv[2] ?? '76467';
-if (!Object.hasOwn(BOOKLETS, set)) { console.error(`No booklets are listed for set ${set}. Add them at the top of get-downloads.js.`); process.exit(1); }
+const mode = process.argv[2]?.match(/^--(libraries|tables)$/)?.[1], set = mode ? null : process.argv[2] ?? '76467';
+if (set && !Object.hasOwn(BOOKLETS, set)) {
+  const found = await findBooklets(set).catch((e) => { console.error(e.message); process.exit(1); });
+  if (found.booklets.some((b) => !/^\d+\.pdf$/.test(b.file))) { console.error(`Add set ${set} in the viewer instead, with "Add a set", and pick the booklets there (${pageOf(set)}).`); process.exit(1); }
+  BOOKLETS[set] = found.booklets.map((b) => b.file.slice(0, -4));
+}
 
 // Downloads next to the target first, so a broken download never looks like a finished file.
-async function download(url, target) {
-  if (fs.existsSync(target)) return;
+async function download(url, target, again = false) {
+  if (fs.existsSync(target) && !again) return;
   console.log(`Downloading ${url}`);
   await fsp.mkdir(path.dirname(target), { recursive: true });
   const response = await fetch(url);
@@ -63,18 +69,17 @@ async function library() {
 }
 
 const results = await Promise.allSettled([
-  library(),
-  unofficial(),
-  ...['elements', 'colors'].map((name) => download(`https://cdn.rebrickable.com/media/downloads/${name}.csv.gz`, path.join(ROOT, 'data', 'rebrickable', `${name}.csv.gz`))),
-  ...BOOKLETS[set].map((name) => download(`https://www.lego.com/cdn/product-assets/product.bi.core.pdf/${name}.pdf`, path.join(ROOT, 'booklets', set, `${name}.pdf`))),
+  ...(mode === 'tables' ? [] : [library(), unofficial()]),
+  ...['elements', 'colors'].map((name) => download(`https://cdn.rebrickable.com/media/downloads/${name}.csv.gz`, path.join(ROOT, 'data', 'rebrickable', `${name}.csv.gz`), mode === 'tables')),
+  ...(BOOKLETS[set] ?? []).map((name) => download(`https://www.lego.com/cdn/product-assets/product.bi.core.pdf/${name}.pdf`, path.join(ROOT, 'booklets', set, `${name}.pdf`))),
 ]);
 const failed = results.filter((r) => r.status === 'rejected');
 for (const f of failed) console.error(f.reason.message);
 if (failed.length) process.exit(1);
 
 // The scan cuts the piece pictures out of the booklets. They are not in the repository either.
-if (!fs.existsSync(path.join(ROOT, 'data', set, 'pieces'))) {
+if (set && !fs.existsSync(path.join(ROOT, 'data', set, 'pieces'))) {
   console.log('Scanning the booklets');
   process.exitCode = spawnSync(process.execPath, ['scan.js', set], { cwd: HERE, stdio: 'inherit' }).status ?? 1;
 }
-if (!process.exitCode) console.log('Everything is in place. Start the viewer with start-viewer.cmd');
+if (set && !process.exitCode) console.log('Everything is in place. Start the viewer with start-viewer.cmd');

@@ -197,6 +197,7 @@ const from = Number(fs.readFileSync(ownFile, 'utf8').match(/^0 !PRINTED \d+ (\S+
 const every = [-22.5, -11.25, 0, 11.25, 22.5].flatMap((by) => [35, 25, 15].flatMap((up) => Array.from({ length: 19 }, (_, k) => 0.4 + k * 0.05).map((scale) => ({ around: from + by, up, scale, flat: 0.0002 }))));
 // Steps in between only show the finished model of this booklet.
 for (const n of steps.filter((s) => s > last && s < join)) {
+  if (!flags.includes('--replace') && fs.existsSync(path.join(folder(booklet), `step-${String(n).padStart(3, '0')}.ldr`))) continue;
   const r = regionsOf(n)[0], view = stands(own, [], every.map((v) => ({ ...v, aim: middle(own) })), `step ${n}`, await picture(r, 1), await picture(r, 4));
   write(n, ['0 // Shows the model of the step before; written by join-booklets.js', ...viewOf(r.page, r.rect, view), ...ownMain.lines.filter(isRow), ...ownRest.flatMap((x) => [`0 FILE ${x.name}`, ...kept(x.lines)])]);
 }

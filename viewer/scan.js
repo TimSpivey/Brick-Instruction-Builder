@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { layoutSteps } from './step-layout.js';
 import { matchPieces } from './match-pieces.js';
 import { identify } from './identify.js';
+import { bookletsOf } from './booklets.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -17,7 +18,8 @@ const booklets = path.join(ROOT, 'booklets', set), out = path.join(ROOT, 'data',
 const UNSURE = 0.18; // picture difference above which a match was wrong more often than right
 
 const run = promisify(execFile);
-const files = fs.readdirSync(booklets).filter((f) => f.toLowerCase().endsWith('.pdf')).sort();
+const files = bookletsOf(ROOT, set);
+if (!files.length) { console.error(`There is no booklet in ${booklets}`); process.exit(1); }
 const scans = await Promise.all(files.map(async (f) => {
   const { stdout } = await run(process.execPath, ['scan-booklet.js', path.join(booklets, f), pictures], { cwd: HERE, maxBuffer: 1 << 28 });
   return JSON.parse(stdout);

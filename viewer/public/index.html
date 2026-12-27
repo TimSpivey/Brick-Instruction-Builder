@@ -14,6 +14,7 @@
   <section class="pane" id="page-pane" aria-label="Instruction page">
     <header>
       <select id="booklet" aria-label="Booklet"></select>
+      <button id="add-set">Add a set</button>
       <div class="stepper">
         <button id="step-prev" aria-label="Previous step" title="Previous step (Left arrow)">&#8249;</button>
         <label>Step <input id="step" type="number" min="1" placeholder="–"></label><span id="step-count"></span>
@@ -35,6 +36,8 @@
       <label id="build-following"><input id="build-follow" type="checkbox" checked> Show each step as it is built</label>
       <button id="build-stop">Stop</button>
       <button id="build-look">Open this step</button>
+      <button id="build-guess" title="Puts the pieces where I think they go, and stops so that you can look">Use the best guess</button>
+      <button id="build-back" title="Removes the model of this step">Take the guess back</button>
     </div>
     <form class="tools" id="report-form" hidden>
       <span id="report-about"></span><span id="report-piece" role="status"></span>
@@ -99,6 +102,19 @@
   <p id="list-count"></p>
   <ol id="list-steps"></ol>
 </div>
+<dialog id="add-dialog" class="window" aria-labelledby="add-heading">
+  <form id="add-form">
+    <h2 id="add-heading">Add a set</h2>
+    <div class="add-row"><label>Set number <input id="add-number" autocomplete="off" maxlength="20" placeholder="for example 60500"></label><button type="button" id="add-find">Find its booklets</button></div>
+    <p id="add-name"></p>
+    <p id="add-young" class="note">Booklets for young children often have no step numbers, and I cannot build from those yet.</p>
+    <ol id="add-list"></ol>
+    <p id="add-order">They are built from top to bottom, so put booklet 1 first.</p>
+    <p class="hint">Not found? Download the PDFs from <a id="add-page" target="_blank" rel="noreferrer">LEGO's page</a> and choose them here: <input id="add-files" type="file" accept=".pdf,application/pdf" multiple aria-label="Choose booklets from this PC"></p>
+    <p id="add-status" role="status"></p>
+    <div class="buttons"><button type="button" id="add-cancel">Cancel</button><button id="add-go" class="main">Add and build</button></div>
+  </form>
+</dialog>
 <dialog id="export-dialog" aria-labelledby="export-heading">
   <form method="dialog">
     <h2 id="export-heading">Which builds do you want to export?</h2>

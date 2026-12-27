@@ -40,3 +40,6 @@ __pycache__/
 # Recordings for the click sounds
 /animate/*.mp4
 /animate/*.wav
+
+# Booklets on their way in, from "Add a set" in the viewer
+/adding/

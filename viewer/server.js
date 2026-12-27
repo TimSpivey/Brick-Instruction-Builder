@@ -2,6 +2,7 @@
 // Reads ../booklets/<set>/*.pdf, ../models/<set>/<booklet>/step-NNN.ldr, the parts library in
 // ../ldraw and the results of scan.js and identify.js in ../data/<set>.
 // Writes only what is corrected or checked in the viewer: ../data/<set>/step-rectangles.json, pieces.json, checks.json and part-checks.json.
+// The "Add a set" button puts booklets in ../booklets (see add-set.js).
 // The "Report a problem" button writes a folder in ../reports (see report.js).
 // The "Build this set" button also lets build-set.js write the models that are missing.
 import http from 'node:http';
@@ -12,7 +13,9 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps, listBuilds } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
-import { buildStatus, startBuild, stopBuild } from './build-set.js';
+import { buildStatus, startBuild, stopBuild, takeBack } from './build-set.js';
+import { addStatus, cancelAdd, findBooklets, startAdd, takeBooklet } from './add-set.js';
+import { bookletsOf, inOrder } from './booklets.js';
 import { saveReport } from './report.js';
 import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
@@ -55,6 +58,12 @@ async function listFiles(base, extensions) {
     files.push({ path: path.relative(base, full).replaceAll('\\', '/'), modified: mtimeMs });
   }
   return files.sort((a, b) => a.path.localeCompare(b.path, 'en', { numeric: true }));
+}
+
+// The booklets of all sets, those of one set in building order.
+async function listBooklets() {
+  const files = await listFiles(BOOKLETS, ['.pdf']), sets = Map.groupBy(files, (f) => f.path.split('/')[0]);
+  return [...sets].flatMap(([set, own]) => { const names = inOrder(ROOT, set, own.map((f) => f.path.slice(set.length + 1))); return names.map((name) => own.find((f) => f.path === `${set}/${name}`)); });
 }
 
 const libraryCache = new Map();
@@ -310,16 +319,23 @@ async function savePartCheck(folder, { set, element, state, note, part, colour }
 }
 // "Build this set": starts or stops the builder, which goes on by itself in this server.
 function changeBuild(folder, { set, action }) {
-  if (action !== 'start' && action !== 'stop') throw bad('Unknown action');
-  try { if (action === 'start') startBuild(set); else stopBuild(set); } catch (e) { throw bad(e.message); }
+  const act = { start: () => { startBuild(set); }, stop: () => stopBuild(set), guess: () => { startBuild(set, { guess: true }); }, back: () => takeBack(set) }[action];
+  if (!act) throw bad('Unknown action');
+  try { act(); } catch (e) { throw bad(e.message); }
 }
-const SAVE = { '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+const changeAdd = (folder, body) => { if (body.stop) cancelAdd(); else startAdd(body, (set) => { startBuild(set); }); };
+const SAVE = { '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
-  const origin = req.headers.origin;
-  if (!SAVE[pathname] || !req.headers['content-type']?.startsWith('application/json')
+  const origin = req.headers.origin, booklet = pathname === '/api/booklet';
+  if (!(booklet || SAVE[pathname]) || !req.headers['content-type']?.startsWith(booklet ? 'application/pdf' : 'application/json')
     || ![`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].includes(origin)) return send(res, 403, 'text/plain', 'Not allowed');
+  if (booklet) {
+    const q = new URL(req.url, 'http://localhost').searchParams;
+    await takeBooklet(q.get('set'), q.get('file'), req);
+    return sendJson(res, { ok: true });
+  }
   let text = '';
   const most = pathname === '/api/report' ? 12e6 : 1e6; // a report has pictures
   for await (const chunk of req) if ((text += chunk).length > most) throw bad('Too much data');
@@ -395,7 +411,7 @@ async function handle(req, res) {
 
   if (pathname === '/api/files') {
     return sendJson(res, {
-      booklets: await listFiles(BOOKLETS, ['.pdf']),
+      booklets: await listBooklets(),
       models: await listFiles(MODELS, ['.ldr', '.mpd', '.dat']),
     });
   }
@@ -403,6 +419,11 @@ async function handle(req, res) {
     const set = url.searchParams.get('set') ?? '';
     return sendJson(res, /^\w+$/.test(set) ? await readSet(set) : null);
   }
+  if (pathname === '/api/find-set') {
+    const set = url.searchParams.get('set') ?? '';
+    return sendJson(res, { ...await findBooklets(set), here: bookletsOf(ROOT, set).length > 0 });
+  }
+  if (pathname === '/api/add-set') return sendJson(res, addStatus());
   if (pathname === '/api/build') {
     const set = url.searchParams.get('set') ?? '';
     if (!/^\w+$/.test(set)) throw bad('Unknown set');
