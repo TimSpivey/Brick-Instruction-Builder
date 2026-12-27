@@ -425,9 +425,15 @@ def lift(b, item, stops, start, end, by=Vector()):
     if stops[-2].y < 5: return
     low = max(v.y for v in points([item])) + stops[-2].y; up = low - max(v.y for v in points(p['before'] + p['fresh'])) + 6
     if up <= 0: return
+    p.setdefault('lifts', []).append([start, end, up]); p['settle'] = 4
+def raise_up(b, lifts):
+    """The lifts of one step. Pieces that follow each other closely share one lift, or the build would drop between them."""
     def at(up): return local(b, Matrix.Translation(Vector((0, -up, 0))) @ b.start).translation
-    move(b.root, Vector(), [(start - 3, at(0), 'CUBIC', 'EASE_IN_OUT'), (start + 5, at(up), 'CONSTANT', 'AUTO'), (end + 1, at(up), 'CUBIC', 'EASE_IN_OUT'), (end + 9, at(0), 'CONSTANT', 'AUTO')])
-    p['settle'] = 4
+    joined = []
+    for start, end, up in sorted(lifts):
+        if joined and start - 3 <= joined[-1][1] + 9: joined[-1][1:] = max(end, joined[-1][1]), max(up, joined[-1][2])
+        else: joined.append([start, end, up])
+    for start, end, up in joined: move(b.root, Vector(), [(start - 3, at(0), 'CUBIC', 'EASE_IN_OUT'), (start + 5, at(up), 'CONSTANT', 'AUTO'), (end + 1, at(up), 'CUBIC', 'EASE_IN_OUT'), (end + 9, at(0), 'CONSTANT', 'AUTO')])
 def drop(item, stops, start, first):
     show(item, start); end = start + IN + SNAP; land(end, item, 'first' if first else 'piece'); o = item.obj; place = item.at.translation
     base = item.at.to_3x3(); o.rotation_mode = 'QUATERNION'; last = None
@@ -627,6 +633,7 @@ for p in plan:
             now = end if not nxt else now if twins else now + GAP
             if item in group[:-1] and group[group.index(item) + 1].name in HEADED: now = end + 2
         before.append(item)
+    raise_up(b, p.get('lifts', []))
     now += m.get('hold', 7) + p.get('settle', 0)
     if m.get('see_both'):  # then closer, on the joined model
         shots.append(dict(shot, frame=now)); shot = frame(points(p['before'] + p['fresh'], above), [world + span * k / 12 for k in range(13)], up)
