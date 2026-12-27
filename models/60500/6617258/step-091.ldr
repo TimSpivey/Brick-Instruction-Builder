@@ -3,6 +3,8 @@
 0 // Placed by place-step.js: agreement 0.914, next best 0.906
 0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera
 0 !PRINTED 93 -34.84 35.17 0.79976 139.35 229.19 0.000245
+0 // !APART steps whose models are not shown here, and are joined later
+0 !APART 8 80
 1 14 0 0 0 1 0 0 0 1 0 0 0 1 7452.dat
 0 STEP
 1 71 30 -16 10 0 0 -1 0 1 0 1 0 0 73109.dat

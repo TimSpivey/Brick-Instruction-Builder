@@ -2,5 +2,7 @@
 0 Name: step-081.ldr
 0 // Placed by hand for the blind test
 0 !PRINTED 88 -145 35 0.82 130 230 0.000245
+0 // !APART steps whose models are not shown here, and are joined later
+0 !APART 8 80
 1 14 0 0 0 1 0 0 0 1 0 0 0 1 7452.dat
 0 STEP
