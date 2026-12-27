@@ -91,6 +91,8 @@ function pins(part) {
   }
   return between.get(part);
 }
+// The squares and the places between them where a stud can go in, for placing pieces by hand.
+export const undersides = (part) => ({ cells: cells(part), between: pins(part) });
 export function body(part, at) {
   const { studs, bottom } = shape(part);
   // A pipe takes a stud with an end that points down.

@@ -3,7 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const time = (s) => (s < 90 ? `${s} seconds` : `${Math.round(s / 60)} minutes`);
 
-// source: { set, booklet, step, save(body), open(step, booklet), nameOf(booklet), scanned() }: the set, what is open, and what to do when its steps become known.
+// source: { set, booklet, step, save(body), open(step, booklet), hand(step, booklet), busy, nameOf(booklet), scanned() }: the set, what is open, and what to do when its steps become known.
 export function createBuildBar(source) {
   let status = null, seen = null, opened = null, problem = '', turn = 0;
   const key = (s) => (s ? `${s.booklet}/${s.step}` : '');
@@ -29,7 +29,7 @@ export function createBuildBar(source) {
     if (!last || key(last) === seen) return;
     seen = key(last);
     if (opened && key(source) !== opened) $('build-follow').checked = false;
-    if (!$('build-follow').checked || !$('wrong-form').hidden || !$('report-form').hidden) return;
+    if (!$('build-follow').checked || !$('wrong-form').hidden || !$('report-form').hidden || source.busy) return;
     opened = seen;
     source.open(last.step, last.booklet);
   }
@@ -52,6 +52,7 @@ export function createBuildBar(source) {
     $('build-look').hidden = running || !stopped?.step;
     $('build-guess').hidden = running || stopped?.kind !== 'unsure';
     $('build-back').hidden = running || stopped?.kind !== 'guess';
+    $('build-hand').hidden = running || !Number.isInteger(stopped?.step) || source.busy || ['part', 'marked'].includes(stopped.kind) || /booklets before it/.test(stopped.reason);
     $('build-guess').disabled = $('build-back').disabled = !!busy;
   }
   async function act(action) {
@@ -63,6 +64,7 @@ export function createBuildBar(source) {
   $('build').onclick = () => act('start');
   $('build-guess').onclick = () => act('guess');
   $('build-back').onclick = () => act('back');
+  $('build-hand').onclick = () => source.hand(status.stopped.step, status.stopped.booklet);
   $('build-stop').onclick = () => act('stop');
   $('build-look').onclick = () => source.open(status.stopped.step, status.stopped.booklet);
   // The last step of a booklet can show the finished model and add nothing: then it is the step before that has the model.

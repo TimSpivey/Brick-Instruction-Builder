@@ -5,6 +5,7 @@ import { createChecks } from './step-checks.js';
 import { createBuildBar } from './build-bar.js';
 import { createAddSet } from './add-set.js';
 import { createReport } from './report.js';
+import { createByHand } from './by-hand.js';
 import { openPiece, closePieces } from './piece-window.js';
 import { chooseBuilds } from './export-dialog.js';
 
@@ -39,9 +40,43 @@ const buildBar = createBuildBar({
   get step() { return state.step; },
   save: (body) => post('/api/build', body),
   open: (step, booklet) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)),
+  hand: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step) placeByHand(); },
+  get busy() { return byHand.open; },
   nameOf: (booklet) => bookletName(`${setName()}/${booklet}`).toLowerCase(),
   scanned() { if (set?.unscanned && set.set === setName()) { set = null; openBooklet(state.booklet, state.page); } },
 });
+const byHand = createByHand({
+  get set() { return setName(); },
+  get booklet() { return fileName(); },
+  get step() { return state.step; },
+  save: (body) => post('/api/hand', { booklet: fileName(), step: state.step, ...body }),
+  check: (body) => post('/api/hand-check', body),
+  async leave(saved) {
+    shown = null;
+    if (saved) await refreshFiles().catch(() => {});
+    await showModel();
+    if (!saved) return;
+    const list = (n) => { // [3, 4, 5, 8] is "steps 3 to 5, 8"
+      const runs = [];
+      for (const s of n) if (runs.at(-1)?.at(-1) === s - 1) runs.at(-1).push(s); else runs.push([s]);
+      return `step${n.length > 1 ? 's' : ''} ${runs.map((r) => (r.length > 1 ? `${r[0]} to ${r.at(-1)}` : r[0])).join(', ')}`;
+    };
+    $('model-message').textContent = ['Saved.', saved.changed.length ? `The same pieces were moved in ${list(saved.changed)}.` : '', saved.stale.length ? `I could not change ${list(saved.stale)}, which still show the old model.` : '',
+      saved.joinedLater ? 'A later booklet holds a copy of this model, which was not changed.' : '', saved.viewed ? '' : 'I could not find how the model stands on this page, so the printed picture may not lie over it well.'].filter(Boolean).join(' ');
+  },
+}, modelView);
+function placeByHand() {
+  if (!Number.isInteger(state.step) || byHand.open) return;
+  closePieces();
+  checks.show(null);
+  $('compare-tools').hidden = $('model-empty').hidden = $('view-reset').hidden = $('hand').hidden = true;
+  $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
+  $('view-reset').hidden = false;
+  $('model-message').textContent = '';
+  modelView.clear();
+  byHand.start();
+}
+$('hand').onclick = placeByHand;
 const report = createReport({
   get booklet() { return fileName(); },
   get step() { return state.step; },
@@ -83,6 +118,7 @@ async function loadSet(name) {
 }
 const copy = (regions) => regions.map((r) => ({ page: r.page, rect: [...r.rect] }));
 async function openBooklet(path, page = 1, step = null) {
+  if (!byHand.leave()) { $('booklet').value = state.booklet; return; }
   closeStep();
   state.booklet = path;
   $('parts-link').href = '/parts.html?set=' + encodeURIComponent(setName());
@@ -147,14 +183,14 @@ function showStepTools() {
 }
 async function openStep(n, page) {
   const step = steps.find((s) => s.step === n);
-  if (!step) return;
+  if (!step || state.step !== n && !byHand.leave()) return;
   if (state.step !== n) closePieces();
   state.step = n;
   showModel();
   await showPage(step.regions.some((r) => r.page === page) ? page : step.regions[0].page);
 }
 function closeStep() {
-  if (!state.step) return;
+  if (!state.step || !byHand.leave()) return;
   state.step = null;
   shown = null;
   closePieces();
@@ -211,7 +247,7 @@ $('rect-reset').onclick = async () => {
 // ---- Model of the open step: models/<set>/<booklet>/step-001.ldr (or .mpd) ----
 let shown = null; // "path|step|modified" of the model on screen
 async function showModel() {
-  if (!state.step) return;
+  if (!state.step || byHand.open) return;
   const from = buildBar.modelStep(fileName(), state.step); // another step when this one only shows the finished model
   const base = `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(from).padStart(3, '0')}`;
   const file = files.models.find((m) => m.path === base + '.ldr' || m.path === base + '.mpd');
@@ -223,6 +259,7 @@ async function showModel() {
   $('model-title').textContent = `${bookletName(state.booklet)}, ${stepName(state.step).replace('Step', 'step')}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
+  $('hand').hidden = !Number.isInteger(state.step) || from !== state.step;
   $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = !file;
   if (from !== state.step) {
     $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
@@ -356,7 +393,7 @@ $('booklet').onchange = (e) => openBooklet(e.target.value);
 $('zoom-in').onclick = () => pageView.zoomBy(1.25);
 $('zoom-out').onclick = () => pageView.zoomBy(0.8);
 $('zoom-fit').onclick = () => pageView.fit();
-$('step').onchange = (e) => (steps.length && e.target.value ? openStep(clamp(e.target.valueAsNumber, 1, steps.at(-1).step)) : closeStep());
+$('step').onchange = (e) => { (steps.length && e.target.value ? openStep(clamp(e.target.valueAsNumber, 1, steps.at(-1).step)) : closeStep()); $('step').value = state.step ?? ''; };
 $('step-prev').onclick = () => moveStep(-1);
 $('step-next').onclick = () => moveStep(1);
 $('step-close').onclick = closeStep;
@@ -366,7 +403,7 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || $('export-dialog').open || $('add-dialog').open || e.target.closest?.('input, select, textarea, #divider')) return;
   const action = {
     ArrowLeft: () => moveStep(-1), ArrowRight: () => moveStep(1),
-    ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : checks.stop() || closeStep()),
+    ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : byHand.stop() || checks.stop() || closeStep()),
   }[e.key];
   if (action) { e.preventDefault(); action(); }
 });

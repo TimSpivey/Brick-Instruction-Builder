@@ -58,9 +58,22 @@ Run these inside `viewer\`:
 
 Press **Build this set** in the viewer. It reads the booklets first if that was not done yet, then builds every step that has no model, and shows each one as it is done. It goes on when you close the page, as long as the viewer's own window stays open. **Stop** ends it, and **Carry on building** starts again at the first step without a model.
 
-It stops by itself at a step it is not sure of, cannot work out or takes more than 15 minutes over, or when a piece it would build on is marked wrong, and says why. Once that step has a model, it can carry on. Models that are there already are never changed. Where it found a place but is not sure of it, **Use the best guess** puts the pieces there and stops, so that you can compare it with the page. **Take the guess back** removes that step again. The last lines of what went wrong are in `data\<set>\build.json`.
+It stops by itself at a step it is not sure of, cannot work out or takes more than 15 minutes over, or when a piece it would build on is marked wrong, and says why. Once that step has a model, it can carry on. Models that are there already are never changed. Where it found a place but is not sure of it, **Use the best guess** puts the pieces there and stops, so that you can compare it with the page. **Take the guess back** removes that step again. **Place by hand** lets you put the pieces there yourself (see below). The last lines of what went wrong are in `data\<set>\build.json`.
 
 Each booklet starts from an empty model. Where a later booklet ends by setting its model on the earlier ones, the build does that too, with `join-booklets.js`.
+
+## Placing pieces by hand
+
+When a build stops, or a piece stands in the wrong place, open that step and press **Place by hand**. The pieces of the step are listed at the top, and the one in hand is drawn next to them, seen from its recesses.
+
+- **Stud to recess:** click a stud or recess on the piece, then the one it goes with on the model, or the other way round. Only what fits together stays marked. Pins, bars and holes work the same way. The piece snaps into place, and **Turn a quarter** turns it about that stud.
+- **More pairs:** a second and third pair fix the place and the turn together, also for a piece that stands at an angle. A pair that does not agree with the others is left out, and the viewer says by how much it was off.
+- **Likely places:** where the builder found places but was not sure, **Show** and **Next** go through them, the best one first. You can move the pieces from there.
+- **Move and turn:** for a piece without studs or recesses, or for the last bit.
+
+An assembly moves as one; **Take assembly apart** gives its pieces one by one. Tick **This step starts a model of its own** when the page draws something new beside the model. The viewer tells how many studs a piece is joined by, and whether it goes into another piece.
+
+**Save this step** writes the step's model and works out how it stands on the page, so that the build can carry on from it. If later steps have a model already, a piece that you move is moved there too, but what was built on it stays where it was. The files as they were before are kept in `data\<set>\by-hand\`. Steps that join a later booklet to the earlier ones cannot be changed this way.
 
 ## Reporting a problem
 

@@ -18,6 +18,10 @@
 /data/*/build.json
 /data/*/build-logs/
 
+# Likely places for "Place by hand", and the models as they were before it changed them
+/data/*/places/
+/data/*/by-hand/
+
 # "Report a problem" in the viewer: these hold pictures of booklet pages
 /reports/
 

@@ -82,12 +82,12 @@ export async function buildStatus(set) {
 // What the user can do about a stop, in plain words. The buttons it names are those of the viewer.
 function adviceFor({ kind, step, advice }) {
   return advice ?? {
-    unsure: 'You can let me use my best guess and look at it yourself.',
-    guess: `Compare it with the page. If it is right, press Carry on building. If not, press Take the guess back.`,
-    failed: 'Press Report a problem, so that it can be looked into later. The steps before it are kept.',
-    late: 'Press Carry on building to try it once more. If it stops here again, press Report a problem.',
-    before: 'Open the step before. If a piece is wrong there, press Report a problem.',
-    marked: 'Open that step. If the mark is a mistake, press Remove mark there and then Carry on building.',
+    unsure: 'You can let me use my best guess and look at it yourself, or press Place by hand.',
+    guess: `Compare it with the page. If it is right, press Carry on building. If not, press Place by hand to put it right, or Take the guess back.`,
+    failed: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.',
+    late: 'Press Carry on building to try it once more. If it stops here again, press Place by hand.',
+    before: 'Open the step before. If a piece is wrong there, press Place by hand in that step. If that step is right, press Place by hand in this one.',
+    marked: 'Open that step and press Place by hand to put it right. If the mark is a mistake, press Remove mark there and then Carry on building.',
     part: 'Then press Carry on building.',
     'cut off': 'Press Carry on building.',
     error: 'Try it once more. If it stops here again, press Report a problem.',
@@ -117,7 +117,14 @@ export function takeBack(set) {
   const file = kind === 'guess' && path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`);
   if (!log || !fs.existsSync(file) || log.match(/^Model (\w+)/m)?.[1] !== stampOf(fs.readFileSync(file, 'utf8'))) throw new Error('That step is not my guess any more, so I left it alone');
   fs.unlinkSync(file);
-  note.stopped = { booklet, step, kind: 'refused', reason: 'My best guess for this step was wrong, and you took it back.', advice: 'Press Report a problem, so that it can be looked into later. The steps before it are kept.' };
+  note.stopped = { booklet, step, kind: 'refused', reason: 'My best guess for this step was wrong, and you took it back.', advice: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.' };
+  save({ set, note });
+}
+// A step that was placed by hand is no longer a guess, or what the build stopped at.
+export function placedByHand(set, booklet, step) {
+  const note = json(noteOf(set), {}), { stopped } = note;
+  if (job?.set === set || !stopped || stopped.booklet !== booklet || step < stopped.step - 1 || step > stopped.step) return;
+  note.stopped = null;
   save({ set, note });
 }
 const textOf = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
@@ -217,7 +224,7 @@ async function run(mine) {
       }
       for (const [n, file] of now) if (!before.has(n)) fs.unlinkSync(file); // half of them would look like a finished join
       if (mine.stopping) return user();
-      return halt(result.late ? 'late' : 'failed', `This booklet's model goes on that of the booklets before it here. ${/Two places fit/.test(result.errors) ? 'Two places fit about equally well, and I cannot tell which is right.' : 'I could not find where.'}`, result);
+      return halt(result.late ? 'late' : 'failed', `This booklet's model goes on that of the booklets before it here. ${/Two places fit/.test(result.errors) ? 'Two places fit about equally well, and I cannot tell which is right.' : 'I could not find where.'}`, result, 'Press Report a problem, so that it can be looked into later. Joining whole booklets cannot be done by hand yet.');
     }
     const guess = mine.guess && !mine.note.steps.length;
     const result = await program(mine, ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);

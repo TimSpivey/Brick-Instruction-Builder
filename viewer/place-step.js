@@ -36,6 +36,7 @@ import { isChain, hangChain } from './chain.js';
 import { swivelOn } from './swivel.js';
 import { freeTips, pinSpots, pin, pinned, long, threadSpots, outOfLine } from './pins.js';
 import { foldsOn, tiltsOn } from './fold.js';
+import { stampOf } from './report.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 import { wheelsFor } from './wheels.js';
 import { findView, evidence, placeOnPage, solid, pictured, facing, boxModel, explains } from './page-match.js';
@@ -60,6 +61,7 @@ const found = scan?.steps.find((s) => s.step === step);
 if (!found) throw new Error('Unknown step');
 const regions = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${step}`]?.regions ?? found.regions;
 let [region] = regions;
+const given = flags.includes('--base') && Number(flags[flags.indexOf('--base') + 1]) === step; // the whole model of this step is there already, as after placing it by hand
 const inRegion = ([l, t, r, b]) => (l + r) / 2 > region.rect[0] && (l + r) / 2 < region.rect[2] && (t + b) / 2 > region.rect[1] && (t + b) / 2 < region.rect[3];
 let callouts = scan.pieces.filter((p) => p.page === region.page && inRegion(p.rect));
 // --without <element,element>: goes on without pieces that the parts library does not have, or that hang from those.
@@ -70,7 +72,7 @@ let pieces = callouts.flatMap((c) => {
   if (!parts[element]) throw new Error(`No LDraw part for ${element}`);
   return Array(c.quantity).fill({ element, picture: c.picture, part: parts[element].part, colour: parts[element].colour });
 });
-if (step === 1 && (pieces.length < 1 || pieces.length > 2)) throw new Error(`Step ${step} has ${pieces.length} new pieces, which this cannot handle yet`);
+if (step === 1 && !given && (pieces.length < 1 || pieces.length > 2)) throw new Error(`Step ${step} has ${pieces.length} new pieces, which this cannot handle yet`);
 
 // A booklet's first step starts from its larger piece, whatever the order of the parts list (booklet 2 lists a round plate before its plate).
 if (step === 1 && pieces.length === 2) { const size = (p) => { const v = shape(p.part).triangles.flatMap((t) => t.v); return [0, 2].reduce((area, k) => area * (Math.max(...v.map((c) => c[k])) - Math.min(...v.map((c) => c[k]))), 1); }; if (size(pieces[1]) > size(pieces[0]) * 1.5) pieces.reverse(); }
@@ -113,14 +115,14 @@ const load = (file) => {
 };
 // --base <step> --view <file>: only finds how that step's model stands on this step's page, and writes it down (used to look ahead).
 const option = (name) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : null), viewFile = option('--view');
-if (step > 1) load(stepFile(check ? step : Number(option('--base') ?? step - 1)));
+if (step > 1 || given) load(stepFile(check ? step : Number(option('--base') ?? step - 1)));
 if (without.length && !pieces.length && step > 1) {
   const rows = fs.readFileSync(stepFile(step - 1), 'utf8').replaceAll(`Step ${step - 1} of`, `Step ${step} of`).replaceAll(path.basename(stepFile(step - 1)), path.basename(stepFile(step)));
   if (!flags.includes('--dry')) fs.writeFileSync(stepFile(step), rows.replace(/^(?=1 )/m, without.map((e) => `0 // Left out: ${e} (${parts[e]?.number ?? 'unknown'})\n`).join('')));
   console.log(`Wrote ${path.relative(ROOT, stepFile(step))}: the same as step ${step - 1}, as all its pieces are left out`);
   process.exit(0);
 }
-if (step > 1 && !check && !pieces.length) {
+if (step > 1 && !check && !given && !pieces.length) {
   if (!apart0.length) throw new Error(`Step ${step} has no new pieces, and no model waits to be joined`);
   joins = built.map(({ assembly, ...p }) => p);
   console.log(`No new pieces: the model of step ${step - 1} joins the one of step ${apart0.at(-1)}`);
@@ -506,7 +508,7 @@ if (step > 1) {
   if (joins && rect) rect = others.filter((r) => size(r) > 0.03 * size(rect)).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], rect);
   if (plain && !rect) console.log('  No picture of the model found on this page');
   // Far smaller than what is already built: this step starts something of its own, which joins the rest later.
-  if (!check && !joins && rect && (pieces.length > 1 || plain && pieces.length === 1) && !box && built.length > 3) {
+  if (!check && !given && !joins && rect && (pieces.length > 1 || plain && pieces.length === 1) && !box && built.length > 3) {
     const seen = built.flatMap((p) => shape(p.part).triangles.filter((_, i) => i % 5 === 0).map((t) => project(place(p.at, t.v[0]), { around: before[0], up: before[1] })));
     const wide = (Math.max(...seen.map((s) => s[0])) - Math.min(...seen.map((s) => s[0]))) * before[2];
     // Or nothing in the picture has a color of what is built.
@@ -578,7 +580,7 @@ const inside = rect ? (x, y) => within(rect, x + L, y + T, 2) && !boxes.some((b)
 // A first step with a red arrow is drawn like a model that begins later on, but nothing before it tells the size: the piece that lies there does.
 let opens = false;
 // A booklet can start with a pane going into its frame (step 1 of booklet 3). That is read like a picture in a box, and the frame tells where it stands.
-if (step === 1 && !dry && pieces.some((p) => p.colour > 32 && p.colour < 58)) {
+if (step === 1 && !dry && !given && pieces.some((p) => p.colour > 32 && p.colour < 58)) {
   const isClear = (p) => p.colour > 32 && p.colour < 58, glass = new Set(pieces.filter(isClear).map((p) => paletteOf.get(p.colour)));
   // Only the drawing: the parts box and the step's number are left out.
   const high = page.getViewport({ scale: 1 }).height, numbers = (await page.getTextContent()).items.filter((i) => /^\d+$/.test(i.str.trim()) && i.height > 12).map((i) => [i.transform[4] - 3, high - i.transform[5] - i.height - 3, i.transform[4] + i.width + 3, high - i.transform[5] + 5]);
@@ -630,6 +632,7 @@ if (step === 1 && pieces.length === 1) {
   }).sort((a, b) => b.score - a.score).slice(0, 4).map((o) => tune(target, model, o.camera, { around: 4, up: 2, scale: 0.04, x: 8, y: 8 })).sort((a, b) => b.score - a.score);
   const { camera: c, score } = ways[0], file = stepFile(1);
   ways.forEach((o) => console.log(`One piece on its own: around ${o.camera.around.toFixed(1)}, up ${o.camera.up.toFixed(1)}, ${(o.camera.scale / SCALE).toFixed(3)} points per unit, agreement ${o.score.toFixed(3)}`));
+  if (viewFile) { fs.writeFileSync(viewFile, JSON.stringify({ page: region.page, left: L, top: T, size: SCALE, camera: c, score })); process.exit(0); }
   if (score < GOOD) { console.log('NOT WRITTEN: the best answer does not match the page well enough'); process.exit(2); }
   if (!dry) {
     if (fs.existsSync(file) && !flags.includes('--replace')) throw new Error(`${file} exists; add --replace to overwrite it`);
@@ -1131,7 +1134,7 @@ if (view.camera.over) large.labels = large.labels.map((v) => (v === DARK ? UNSUR
 if ((line || matches || tilts.length) && !threaded) view.camera = settled(view.camera, built); // an axle alone has too few lines to measure by
 if (!view.camera.aim) view.camera = { ...view.camera, aim: middle(built) };
 if (viewFile) {
-  fs.writeFileSync(viewFile, JSON.stringify({ camera: toWhole(view.camera), score: view.score, w: whole.w, h: whole.h, box: whole.box, colours: [...paletteOf], labels: Buffer.from(whole.labels.buffer, whole.labels.byteOffset, whole.labels.byteLength).toString('base64') }));
+  fs.writeFileSync(viewFile, JSON.stringify({ page: region.page, left: L, top: T, size: SCALE, camera: toWhole(view.camera), score: view.score, w: whole.w, h: whole.h, box: whole.box, colours: [...paletteOf], labels: Buffer.from(whole.labels.buffer, whole.labels.byteOffset, whole.labels.byteLength).toString('base64') }));
   process.exit(0);
 }
 // The pins and holes that a pulled out unit is in line with, on the side it is pulled out to.
@@ -1489,6 +1492,16 @@ function byNextPicture(list) {
   }
   return list.map((o, n) => ({ ...o, next: all ? right[n] / all : 0 })).sort((a, b) => b.next - a.next);
 }
+// The likely places, for someone who places the pieces by hand (see by-hand.js): the best answer first. Each lists the pieces that the step before does not have.
+function keepPlaces(list) {
+  if (dry || viewFile) return;
+  const file = path.join(data, 'places', `${path.basename(booklet, '.pdf')}-step-${String(step).padStart(3, '0')}.json`), alone = begins || threaded, from = alone || step === 1 ? 0 : built.length, told = new Set();
+  const places = list.map((model) => ({ ...(alone && { alone }), pieces: model.slice(from).map((p) => ({ part: p.part, colour: p.colour, at: p.at.map((v) => Math.round(v * 1e4) / 1e4 || 0) })) })).filter((o) => { const key = JSON.stringify(o); return !told.has(key) && told.add(key); }).slice(0, 8);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ before: step > 1 ? stampOf(fs.readFileSync(stepFile(step - 1), 'utf8')) : null, places }));
+}
+const others = options.slice(1, 6), placedSoFar = best.model.length;
+keepPlaces([best, ...others].map((o) => o.model));
 // Pieces drawn apart from the model go on last, where their arrows point.
 for (const { blob, seen, unit } of lifted) {
   const whereSeen = toWhole(best.camera), pulled = moved(unit, seen.q, [0, 0, 0], seen.frame && [0, 0, 0, ...seen.frame.slice(3)]);
@@ -1543,11 +1556,13 @@ for (const { blob, seen, unit } of lifted) {
     return first.points.every((v) => { const [x, y, z] = project(v, whereSeen), X = Math.round(x * whereSeen.scale + whereSeen.x), Y = Math.round(y * whereSeen.scale + whereSeen.y); return X >= 0 && Y >= 0 && X < whole.w && Y < whole.h && z < depth[Y * whole.w + X] - 15; });
   })();
   if (behind) console.log('  Its studs are out of sight behind the model, and no other place is in line');
+  keepPlaces(list.slice(0, 6).map((o) => [...best.model, ...moved(unit, o.q, o.move, o.frame)]));
   if (!first || !behind && first.miss > (first.aside < 1 ? (begins && !second || second && second.miss - first.miss > 60 ? 18 : 12) : 8) || second && second.miss - first.miss < 4 && !fuller) throw new Error('Cannot tell where the arrows of the lifted piece point');
   best.placed.push({ ...first, unit });
   best.model = [...best.model, ...moved(unit, first.q, first.move, first.frame)];
 }
 const finished = performance.now();
+if (lifted.length) keepPlaces([best.model, ...others.map((o) => [...o.model, ...best.model.slice(placedSoFar)])]);
 // Answers that look the same from this side cannot be told apart by how much of the page they get right.
 const rival = options[1];
 let closeCall = false, farAhead = false;

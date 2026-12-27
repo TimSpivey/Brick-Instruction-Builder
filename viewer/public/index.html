@@ -37,6 +37,7 @@
       <button id="build-stop">Stop</button>
       <button id="build-look">Open this step</button>
       <button id="build-guess" title="Puts the pieces where I think they go, and stops so that you can look">Use the best guess</button>
+      <button id="build-hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
       <button id="build-back" title="Removes the model of this step">Take the guess back</button>
     </div>
     <form class="tools" id="report-form" hidden>
@@ -63,6 +64,7 @@
     <header>
       <h1 id="model-title"></h1>
       <button id="view-reset">Reset view</button>
+      <button id="hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
       <button id="export-step" title="LDraw file of the model as shown, as a single step">Export This Step</button>
       <button id="export-all" title="LDraw file with every step up to this one, as building steps">Export All Steps</button>
       <select id="export-format" aria-label="What to export for" title="What the export buttons save">
@@ -71,6 +73,33 @@
         <option value="">Plain LDraw (.ldr)</option>
       </select>
     </header>
+    <div id="hand-tools" hidden>
+      <div id="hand-piece" hidden><div id="hand-stage"></div><button id="hand-stage-below" title="Look at the piece from the other side">From below</button></div>
+      <div class="tools" id="hand-body">
+      <div id="hand-items"></div>
+      <p id="hand-text" role="status"></p>
+      <span class="stepper" id="hand-place"><button id="hand-place-before">Back</button><span id="hand-place-text"></span><button id="hand-place-next">Show</button></span>
+      <button id="hand-turn" title="A quarter turn about the stud it is on">Turn a quarter</button>
+      <button id="hand-back" title="Forget the pair that was clicked last">Undo last pair</button>
+      <button id="hand-off" title="Take this piece off the model again">Take off</button>
+      <button id="hand-below" title="Look at the model from below, where the recesses are">From below</button>
+      <button id="hand-split" title="Place the pieces of an assembly one by one">Take assembly apart</button>
+      <details id="hand-move">
+        <summary>Move and turn</summary>
+        <div>
+          <label>Move by <select id="hand-step"><option value="20">1 stud</option><option value="10">half a stud</option><option value="24">a brick high</option><option value="8">a plate high</option><option value="4">4 units</option><option value="1">1 unit</option></select></label>
+          <button data-move="right -1">Left</button><button data-move="right 1">Right</button><button data-move="near -1">Away</button><button data-move="near 1">Nearer</button><button data-move="up 1">Up</button><button data-move="up -1">Down</button>
+        </div>
+        <div>
+          <label>Turn by <select id="hand-angle"><option value="90">90°</option><option value="45">45°</option><option value="22.5">22.5°</option><option value="5">5°</option><option value="1">1°</option></select></label>
+          <button data-turn="up 1">Round to the left</button><button data-turn="up -1">Round to the right</button><button data-turn="right 1">Tip nearer</button><button data-turn="right -1">Tip away</button><button data-turn="near 1">Tip left</button><button data-turn="near -1">Tip right</button>
+        </div>
+      </details>
+      <label id="hand-starts"><input type="checkbox" id="hand-alone"> This step starts a model of its own</label>
+      <p id="hand-note"></p>
+      <span id="hand-end"><button id="hand-save">Save this step</button><button id="hand-cancel">Cancel</button></span>
+      </div>
+    </div>
     <div class="tools" id="compare-tools" hidden>
       <label id="placed-label">Pieces placed <input id="placed" type="range" min="1" step="1"> <output id="placed-count" for="placed"></output></label>
       <label>Printed picture on top <input id="print-mix" type="range" min="0" max="100" value="0"></label>

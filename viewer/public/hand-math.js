@@ -1,0 +1,82 @@
+// Turning and moving a piece so that its studs and recesses meet those that were clicked. No drawing and no page, so it can be tried in Node.
+// A placement is LDraw's own order: x y z, then the 3x3 turn by rows. A connector is { kind, at, way, show }, see ../connectors.js.
+export const EYE = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const spin = (m, [x, y, z]) => [m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z, m[9] * x + m[10] * y + m[11] * z];
+export const place = (m, v) => spin(m, v).map((c, k) => c + m[k]);
+export function combine(a, b) {
+  const columns = [0, 1, 2].map((c) => spin(a, [b[3 + c], b[6 + c], b[9 + c]]));
+  return [...place(a, b.slice(0, 3)), ...[0, 1, 2].flatMap((r) => columns.map((c) => c[r]))];
+}
+export const inverse = (m) => { const r = [m[3], m[6], m[9], m[4], m[7], m[10], m[5], m[8], m[11]]; return [...spin([0, 0, 0, ...r], m.slice(0, 3)).map((v) => -v), ...r]; };
+export const moveConnector = (m, c) => ({ ...c, at: place(m, c.at), way: spin(m, c.way), show: place(m, c.show) });
+// A turn about a line through "through", in degrees.
+export function about(through, axis, degrees) {
+  const n = Math.hypot(...axis), [x, y, z] = axis.map((v) => v / n), a = degrees * Math.PI / 180, exact = (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v), c = exact(Math.cos(a)), s = exact(Math.sin(a)), t = 1 - c;
+  const r = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+  return [...less(through, spin([0, 0, 0, ...r], through)), ...r];
+}
+const SQUARE = []; // the 24 ways to turn a box
+for (const x of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) for (const y of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) if (!dot(x, y)) { const z = cross(x, y); SQUARE.push([0, 0, 0, ...[0, 1, 2].flatMap((k) => [x[k], y[k], z[k]])]); }
+
+const MALE = ['stud', 'hollow', 'peg'];
+// Whether two connectors can go together, and how they then meet: a bar goes into a hollow stud from its top.
+export function meet(a, b) {
+  if (!MALE.includes(a.kind)) return MALE.includes(b.kind) ? meet(b, a)?.toReversed() ?? null : null;
+  if ((a.kind === 'stud' || a.kind === 'hollow') && (b.kind === 'recess' || b.kind === 'tube')) return [a, b];
+  if (a.kind === 'peg' && b.kind === 'hole') return [a, b];
+  const top = (s) => ({ ...s, at: s.at.map((v, k) => v + 4 * s.way[k]), way: s.way.map((v) => -v) });
+  if (a.kind === 'peg' && b.kind === 'hollow') return [a, top(b)];
+  if (a.kind === 'hollow' && b.kind === 'peg') return [top(a), b];
+  return null;
+}
+// One pair says where the piece goes and which way is up, but not how far it is turned round: of the four quarter turns, the one that turns
+// it least from how it is now. "host" is how the other piece is turned, so that they line up when that one is tilted.
+export function fromOne([mine, theirs], now, host = EYE) {
+  const lined = SQUARE.map((s) => combine([0, 0, 0, ...host.slice(3)], s)).filter((m) => dot(spin(m, mine.way), theirs.way) > 0.999);
+  const like = (m) => m.slice(3).reduce((sum, v, k) => sum + v * now[3 + k], 0);
+  let turn = lined.sort((a, b) => like(b) - like(a))[0];
+  if (!turn) { // it is at an angle to its own piece, so turn it only as far as it takes
+    const from = spin(now, mine.way), axis = cross(from, theirs.way), far = Math.atan2(Math.hypot(...axis), dot(from, theirs.way)) * 180 / Math.PI;
+    const any = Math.abs(from[0]) < 0.9 ? cross(from, [1, 0, 0]) : cross(from, [0, 0, 1]);
+    turn = combine(about([0, 0, 0], Math.hypot(...axis) > 1e-6 ? axis : any, far), [0, 0, 0, ...now.slice(3)]);
+  }
+  return [...less(theirs.at, spin(turn, mine.at)), ...turn.slice(3)];
+}
+// Two or more pairs: the turn and move that bring all of them together as closely as possible, as when two scans are laid over each other
+// (Horn, 1987). The ways the studs point count as well, so two pairs are enough and three also check each other.
+// Gives { at, off, tilt }: the placement, how far the worst pair is off in LDraw units, and its worst angle in degrees.
+export function fromMany(pairs) {
+  const LONG = 20, points = pairs.flatMap(([m, t]) => [[m.at, t.at], [m.at.map((v, k) => v + LONG * m.way[k]), t.at.map((v, k) => v + LONG * t.way[k])]]);
+  const mid = (i) => [0, 1, 2].map((k) => points.reduce((sum, p) => sum + p[i][k], 0) / points.length), a = mid(0), b = mid(1), s = [0, 1, 2].map(() => [0, 0, 0]);
+  for (const [p, q] of points) { const u = less(p, a), v = less(q, b); for (const i of [0, 1, 2]) for (const j of [0, 1, 2]) s[i][j] += u[i] * v[j]; }
+  const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = s;
+  const n = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, yy - xx - zz, yz + zy], [xy - yx, zx + xz, yz + zy, zz - xx - yy]];
+  const [w, x, y, z] = largest(n);
+  const tidy = (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) + 0 : v), r = [w * w + x * x - y * y - z * z, 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), w * w - x * x + y * y - z * z, 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), w * w - x * x - y * y + z * z].map(tidy);
+  const at = [...less(b, spin([0, 0, 0, ...r], a)).map((v) => tidy(Math.round(v * 1e6) / 1e6)), ...r];
+  return { at, off: Math.max(...pairs.map(([m, t]) => Math.hypot(...less(place(at, m.at), t.at)))), tilt: Math.max(...pairs.map(([m, t]) => Math.acos(Math.min(1, dot(spin(at, m.way), t.way))) * 180 / Math.PI)) };
+}
+// The eigenvector of the largest eigenvalue of a symmetric 4x4 matrix, by Jacobi's turns.
+function largest(m) {
+  const a = m.map((r) => [...r]), v = [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i === j ? 1 : 0)));
+  for (let round = 0; round < 60; round++) {
+    let p = 0, q = 1;
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if (Math.abs(a[i][j]) > Math.abs(a[p][q])) [p, q] = [i, j];
+    if (Math.abs(a[p][q]) < 1e-12) break;
+    const t = 0.5 * Math.atan2(2 * a[p][q], a[q][q] - a[p][p]), c = Math.cos(t), s = Math.sin(t);
+    for (let k = 0; k < 4; k++) [a[k][p], a[k][q]] = [c * a[k][p] - s * a[k][q], s * a[k][p] + c * a[k][q]];
+    for (let k = 0; k < 4; k++) [a[p][k], a[q][k]] = [c * a[p][k] - s * a[q][k], s * a[p][k] + c * a[q][k]];
+    for (let k = 0; k < 4; k++) [v[k][p], v[k][q]] = [c * v[k][p] - s * v[k][q], s * v[k][p] + c * v[k][q]];
+  }
+  const best = [0, 1, 2, 3].reduce((i, j) => (a[j][j] > a[i][i] ? j : i), 0);
+  return v.map((r) => r[best]);
+}
+// How many of a piece's connectors meet one of the others. Both lists as they stand in the model.
+export function joined(mine, theirs) {
+  let n = 0;
+  for (const a of mine) if (theirs.some((b) => { if (Math.abs(a.at[0] - b.at[0]) > 6) return false; const m = meet(a, b); return m && Math.hypot(...less(m[0].at, m[1].at)) < 0.6 && dot(m[0].way, m[1].way) > 0.999; })) n++;
+  return n;
+}

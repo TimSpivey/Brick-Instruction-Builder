@@ -66,7 +66,7 @@ export async function saveReport(folder, body, nameOf) {
   const log = Number.isInteger(step) ? await read(logOf(set, booklet, step)) : null, piece = text(body.piece, 300), note = text(body.note, 2000), app = await version();
 
   const written = log?.match(/^Model (\w+)/m)?.[1];
-  const placer = !now ? null : !written ? 'There is no record of the "Build this set" button building it: it was placed with place-step.js, by hand, or before records were kept.'
+  const placer = !now ? null : /^0 \/\/ Placed by hand in the viewer/m.test(now.text) ? 'Someone, with "Place by hand" in the viewer.' : !written ? 'There is no record of the "Build this set" button building it: it was placed with place-step.js, by hand, or before records were kept.'
     : written === stampOf(now.text) ? 'The "Build this set" button, and the model was not changed since.' : 'The "Build this set" button built this step, but its model was changed or written again since.';
 
   // ---- The summary ----

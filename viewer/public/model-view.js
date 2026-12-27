@@ -172,11 +172,12 @@ export function createModelView(stage, onView) {
     }
     render();
   }
-  let pressed = null;
+  let pressed = null, dots = null; // dots: studs and recesses that can be clicked, see showDots
   renderer.domElement.addEventListener('pointerdown', (e) => { pressed = e.button ? null : [e.clientX, e.clientY]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
     // A drag turns the model; only a click on the spot picks a piece.
-    if (!onPick || !pressed || Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 4) return;
+    if (!(onPick || dots) || !pressed || Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 4) return;
+    if (dots) { const dot = dotAt(e); if (dot) dots.onClick(dot); return; }
     const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
     const x = (e.clientX - r.left) / r.width * 2 - 1, y = 1 - (e.clientY - r.top) / r.height * 2;
     const from = new THREE.Vector3(x, y, -1).unproject(camera), to = new THREE.Vector3(x, y, 1).unproject(camera);
@@ -189,6 +190,63 @@ export function createModelView(stage, onView) {
     if (at >= 0) onPick(at);
   });
 
+  // ---- Placing by hand: loose pieces beside the model, and dots on studs and recesses ----
+  // Both are given in LDraw's own space, like the model, so they stand in a group that is turned the same way.
+  const extras = new THREE.Group(), units = new Map();
+  scene.add(extras);
+  const matrixOf = ([x, y, z, a, b, c, d, e, f, g, h, i]) => new THREE.Matrix4().set(a, b, c, x, d, e, f, y, g, h, i, z, 0, 0, 0, 1);
+  const DOTS = Object.fromEntries(Object.entries({ stud: '#1467d8', recess: '#e8720c', hole: '#9a2fc4', chosen: '#12a150' }).map(([name, color]) => [name, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })]));
+  const kindOf = (d) => (d.chosen ? 'chosen' : d.kind === 'stud' || d.kind === 'hollow' ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : 'hole');
+  const HELD = new THREE.MeshBasicMaterial({ color: '#1467d8', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
+  const discs = { big: new THREE.CircleGeometry(5, 24), small: new THREE.CircleGeometry(3, 18) };
+  function clearDots() { for (const m of dots?.meshes ?? []) { m.removeFromParent(); m.dispose(); } dots = null; renderer.domElement.style.cursor = ''; }
+  // list: connectors ({ kind, show, way }) as they stand in the model. onClick gets the one that is clicked.
+  function showDots(list, onClick) {
+    clearDots();
+    dots = { list, onClick, meshes: [] };
+    for (const [key, own] of Map.groupBy(list, (d) => `${kindOf(d)} ${d.kind === 'tube' || d.kind === 'peg' ? 'small' : 'big'}`)) {
+      const [color, size] = key.split(' '), mesh = new THREE.InstancedMesh(discs[size], DOTS[color], own.length), turned = new THREE.Quaternion(), front = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1);
+      own.forEach((d, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(...d.show), turned.setFromUnitVectors(front, new THREE.Vector3(...d.way).normalize()), one)));
+      mesh.raycast = () => {};
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2;
+      extras.add(mesh);
+      dots.meshes.push(mesh);
+    }
+    render();
+  }
+  const shownAt = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  // The dot under the pointer, or the nearest one close by that no piece hides.
+  function dotAt(e) {
+    const r = renderer.domElement.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, v = new THREE.Vector3(), near = [];
+    extras.updateMatrixWorld();
+    for (const d of dots.list) {
+      v.set(...d.show).applyMatrix4(extras.matrixWorld).project(camera);
+      const away = Math.hypot((v.x + 1) / 2 * r.width - x, (1 - v.y) / 2 * r.height - y);
+      if (away < 16) near.push({ d, away });
+    }
+    for (const { d } of near.sort((a, b) => a.away - b.away).slice(0, 12)) {
+      const spot = new THREE.Vector3(...d.show).applyMatrix4(extras.matrixWorld), flat = spot.clone().project(camera);
+      const from = new THREE.Vector3(flat.x, flat.y, -1).unproject(camera), ray = new THREE.Raycaster(from, spot.clone().sub(from).normalize(), 0, spot.distanceTo(from) - 0.2);
+      // The piece in hand is see-through, so that the studs under it can still be clicked.
+      if (![model, ...[...units.values()].filter((u) => !u.held).map((u) => u.group)].filter(Boolean).some((o) => ray.intersectObject(o).some((h) => h.object.isMesh && shownAt(h.object)))) return d;
+    }
+    return null;
+  }
+  renderer.domElement.addEventListener('pointermove', (e) => { if (dots && !e.buttons) renderer.domElement.style.cursor = dotAt(e) ? 'pointer' : ''; });
+  async function parse(text) {
+    const loader = new LDrawLoader();
+    loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+    await loader.preloadMaterials('/api/colours');
+    loader.addDefaultMaterials();
+    const made = await new Promise((resolve, reject) => loader.parse(text, resolve, reject));
+    // LDrawLoader loses the "draw both sides" flag of parts without certified
+    // winding, which leaves holes in them, so draw both sides of everything.
+    made.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.side = THREE.DoubleSide; });
+    return made;
+  }
+  function clearUnits() { clearDots(); for (const u of units.values()) { extras.remove(u.group); disposeModel(u.group); } units.clear(); }
+
   function disposeModel(root) {
     root.traverse((o) => { o.geometry?.dispose(); [o.material].flat().forEach((m) => { m?.map?.dispose(); m?.dispose(); }); });
   }
@@ -196,6 +254,7 @@ export function createModelView(stage, onView) {
   resize.observe(stage);
   function clear() {
     turn++;
+    clearUnits();
     if (model) { scene.remove(model); disposeModel(model); model = null; }
     printed = null;
     parts = []; tints = []; marked = {};
@@ -207,6 +266,59 @@ export function createModelView(stage, onView) {
     clear,
     get printed() { return printed; },
     get pieces() { return model ? model.children.length : 0; },
+    showDots, clearUnits,
+    hideDots() { clearDots(); render(); },
+    // Puts a loose piece in the scene: at a placement, or away with null. "held" is the one being placed now.
+    async setUnit(id, text, at, held) {
+      let u = units.get(id);
+      if (!u) {
+        units.set(id, u = { group: new THREE.Group() });
+        u.group.matrixAutoUpdate = false;
+        u.group.visible = false;
+        extras.add(u.group);
+        u.ready = parse(text).then((made) => {
+          u.group.add(made);
+          const meshes = [];
+          made.traverse((o) => { if (o.isMesh) meshes.push(o); });
+          u.materials = [...new Set(meshes.flatMap((m) => m.material))].map((m) => ({ m, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite }));
+          u.tints = meshes.map((m) => { const t = new THREE.Mesh(m.geometry, Array.isArray(m.material) ? m.material.map(() => HELD) : HELD); t.raycast = () => {}; m.add(t); return t; });
+        });
+      }
+      Object.assign(u, { at, held });
+      await u.ready;
+      if (units.get(id) !== u) return;
+      u.group.visible = !!u.at;
+      if (u.at) { u.group.matrix.copy(matrixOf(u.at)); u.group.matrixWorldNeedsUpdate = true; }
+      for (const t of u.tints) t.visible = !!u.held;
+      for (const { m, ...own } of u.materials) { Object.assign(m, u.held ? { transparent: true, opacity: 0.45, depthWrite: false } : own); m.needsUpdate = true; }
+      render();
+    },
+    // The box around the model, with its loose pieces, in LDraw's space.
+    get box() {
+      const box = new THREE.Box3();
+      scene.updateMatrixWorld(true);
+      for (const o of [model, ...[...units.values()].filter((u) => u.group.visible).map((u) => u.group)]) if (o) box.expandByObject(o);
+      return box.isEmpty() ? null : box.applyMatrix4(extras.matrixWorld.clone().invert());
+    },
+    // The model's three directions as they run on the screen now: { right, up, near }, each along one of LDraw's axes.
+    get directions() {
+      camera.updateMatrixWorld();
+      const back = extras.matrixWorld.clone().invert(), taken = [], along = (v) => {
+        const d = v.transformDirection(back).toArray(), k = [0, 1, 2].filter((i) => !taken.includes(i)).sort((a, b) => Math.abs(d[b]) - Math.abs(d[a]))[0];
+        taken.push(k);
+        return [0, 1, 2].map((i) => (i === k ? Math.sign(d[k]) || 1 : 0));
+      };
+      const upright = camera.matrixWorld.elements, up = [0, extras.rotation.x ? -1 : 1, 0]; // up stays up, however steeply it is looked at
+      taken.push(1);
+      return { up, right: along(new THREE.Vector3(upright[0], upright[1], upright[2])), near: along(new THREE.Vector3(upright[8], upright[9], upright[10])) };
+    },
+    // Looks at the model from above or from below, from the side it is seen from now.
+    lookFrom(below) {
+      const v = camera.position.clone().sub(controls.target), round = Math.atan2(v.x, v.z) * 180 / Math.PI;
+      camera.position.copy(direction(round, below ? -35 : 35)).multiplyScalar(radius * 8).add(controls.target);
+      controls.update();
+      render();
+    },
     // Calls back with the number of the piece that is clicked, until called again with null.
     pick(callback) { onPick = model ? callback : null; stage.classList.toggle('picking', !!onPick); },
     // Gives make() the canvas with the view as it is now. It has to be used at once: the browser clears it after drawing.
@@ -218,14 +330,13 @@ export function createModelView(stage, onView) {
     // Loads what a server address returns. Gives null if something else was opened meanwhile.
     async open(url, keepView) {
       const mine = ++turn;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(await response.text());
-      const answer = await response.json();
-      const loader = new LDrawLoader();
-      loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
-      await loader.preloadMaterials('/api/colours');
-      loader.addDefaultMaterials();
-      const next = await new Promise((resolve, reject) => loader.parse(answer.text, resolve, reject));
+      let answer = url;
+      if (typeof url === 'string') {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(await response.text());
+        answer = await response.json();
+      }
+      const next = await parse(answer.text);
       await addDecals(next, answer.decals ?? []);
       if (mine !== turn) { disposeModel(next); return null; }
       if (model) { scene.remove(model); disposeModel(model); }
@@ -234,10 +345,8 @@ export function createModelView(stage, onView) {
       findParts(answer.pieces ?? []);
       const p = answer.text.match(/^0 !PRINTED((?: -?[\d.]+){6,7})(?: over)?(?: roll -?[\d.]+)?\s*$/m)?.[1].trim().split(' ').map(Number);
       printed = p ? { page: p[0], around: p[1], up: p[2], scale: p[3], x: p[4], y: p[5], flat: p[6] ?? 0, over: /^0 !PRINTED .* over\b/m.test(answer.text), roll: Number(answer.text.match(/^0 !PRINTED .* roll (\S+)/m)?.[1] ?? 0) } : null;
-      // LDrawLoader loses the "draw both sides" flag of parts without certified
-      // winding, which leaves holes in them, so draw both sides of everything.
-      model.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.side = THREE.DoubleSide; });
       model.rotation.x = printed?.over ? 0 : Math.PI; // LDraw's Y axis points down; some steps show the model turned over
+      extras.rotation.x = model.rotation.x;
       scene.add(model);
       const box = new THREE.Box3().setFromObject(model);
       if (!box.isEmpty()) {
