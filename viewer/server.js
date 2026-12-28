@@ -323,8 +323,9 @@ async function savePartCheck(folder, { set, element, state, note, part, colour }
   });
 }
 // "Build this set": starts or stops the builder, which goes on by itself in this server.
-function changeBuild(folder, { set, action }) {
-  const act = { start: () => { startBuild(set); }, stop: () => stopBuild(set), guess: () => { startBuild(set, { guess: true }); }, back: () => takeBack(set) }[action];
+function changeBuild(folder, { set, action, booklet, step }) {
+  const at = typeof booklet === 'string' && Number.isInteger(step) ? { booklet, step } : null; // the stop that a guess is about
+  const act = { start: () => { startBuild(set); }, stop: () => stopBuild(set), guess: () => { if (!at) throw bad('Which step? Reload the page first'); startBuild(set, { guess: at }); }, back: () => takeBack(set, at) }[action];
   if (!act) throw bad('Unknown action');
   try { act(); } catch (e) { throw bad(e.message); }
 }

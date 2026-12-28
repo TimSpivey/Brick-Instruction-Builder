@@ -47,7 +47,8 @@ export async function saveReport(folder, body, nameOf) {
   const parts = { ...await json(path.join(folder, 'parts.json')), ...fixed.parts };
   const own = scan.booklets?.find((b) => b.booklet === booklet), moved = (await json(path.join(folder, 'step-rectangles.json')))[`${booklet}/${step}`];
   const regions = moved?.regions ?? own?.steps.find((s) => s.step === step)?.regions ?? [];
-  const build = await read(path.join(folder, 'build.json')), stopped = (await json(path.join(folder, 'build.json'))).stopped;
+  const build = await read(path.join(folder, 'build.json')), { stops = [] } = await json(path.join(folder, 'build.json'));
+  const stopped = stops.find((s) => s.booklet === booklet && s.step === step) ?? stops[0], others = stops.filter((s) => s !== stopped);
   const name = (line) => Promise.resolve(nameOf(line)).catch(() => line);
 
   // ---- The models, copied as they are now ----
@@ -80,7 +81,7 @@ export async function saveReport(folder, body, nameOf) {
     `Reported ${new Date().toISOString()} with the "Report a problem" button.`,
     `**What Tim wrote:** ${note || '(nothing)'}`,
     piece && `**The piece clicked:** ${await name(piece)}: \`${piece}\``,
-    stopped ? `**The last build stopped**${stopped.step ? ` at ${where(stopped.step, stopped.booklet)}` : ''} (${stopped.kind}): ${stopped.reason}` : build ? '**The last build** did not stop with a reason, or is still running. See build.json.' : '**No build** was run with the button for this set.',
+    stopped ? `**The last build stopped**${stopped.step ? ` at ${where(stopped.step, stopped.booklet)}` : ''} (${stopped.kind}): ${stopped.reason}${others.length ? ` It also stopped at ${others.map((s) => (s.step ? where(s.step, s.booklet) : s.kind)).join('; ')}.` : ''}` : build ? '**The last build** did not stop with a reason, or is still running. See build.json.' : '**No build** was run with the button for this set.',
     placer && `**Who placed this step:** ${placer}`,
     regions.length && `**On page:** ${regions.map((r) => r.page).join(', ')}`,
     `**Version:** ${app.commit}${app.changed.length ? `. Changed since: ${app.changed.join(', ')}` : ''}. The viewer's server was started ${started}.`,

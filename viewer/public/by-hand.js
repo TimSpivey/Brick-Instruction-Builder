@@ -31,12 +31,23 @@ export function createByHand(source, view) {
       if (mine !== turn) return;
       small ??= createModelView($('hand-stage'));
       session = { ...answer, options, items, baseDots: dotsOf(answer.base.pieces), current: items.find((i) => !i.at) ?? items[0], chosen: null, showing: -1, dirty: false, into: null, saving: false };
-      if (!answer.base.pieces.length && session.current && !session.current.at) { session.current.at = EYE; session.dirty = true; session.current = items.find((i) => !i.at) ?? session.current; }
+      // A new model starts with its largest piece, as the others mostly go on that. Another one can be put first instead.
+      if (!answer.base.pieces.length && items.length && !items.some((i) => i.at)) { session.current = items.reduce((a, b) => (spread(b) > spread(a) ? b : a)); session.current.at = EYE; session.dirty = true; session.current = items.find((i) => !i.at) ?? session.current; }
       await Promise.all(items.map((i) => view.setUnit(i.id, i.text, i.at, i === session.current)));
       if (!answer.base.pieces.length) view.resetView();
       say('');
       await hold(session.current);
     } catch (e) { if (mine !== turn) return; say(`This step cannot be placed by hand: ${e.message}.`.replace(/\.\.$/, '.')); render(); }
+  }
+  const spread = (item) => [0, 2].reduce((area, k) => { const v = item.dots.map((d) => d.at[k]); return v.length ? area * (Math.max(...v) - Math.min(...v) + 20) : 0; }, 1);
+  // With nothing on the canvas there is no stud to click, so the first piece just goes there.
+  const nothingYet = () => !session.base.pieces.length && !session.items.some((i) => i.at);
+  function begin() {
+    move(EYE);
+    view.resetView();
+    const next = session.items.find((i) => !i.at);
+    say('');
+    if (next) hold(next); else redo();
   }
   let message = '';
   function say(text) { message = text; $('hand-text').textContent = text; }
@@ -74,6 +85,7 @@ export function createByHand(source, view) {
   function choose(side, dot) {
     const s = session, { chosen } = s;
     say('');
+    if (nothingYet()) return begin();
     if (chosen?.side === side && same(chosen.dot, dot)) s.chosen = null; // clicked again: let go of it
     else if (!chosen || chosen.side === side) s.chosen = { side, dot };
     else pair(side === 'piece' ? dot : chosen.dot, side === 'piece' ? chosen.dot : dot);
@@ -135,6 +147,7 @@ export function createByHand(source, view) {
     redo();
   }
   const heart = (item) => { const p = item.dots.map((d) => d.at), mid = p.length ? [0, 1, 2].map((k) => (Math.min(...p.map((v) => v[k])) + Math.max(...p.map((v) => v[k]))) / 2) : [0, 0, 0]; return place(item.at, mid); };
+  $('hand-begin').onclick = begin;
   $('hand-turn').onclick = () => rotate(session.current.pairs[0]?.met[1].way ?? [0, 1, 0], 90);
   $('hand-back').onclick = () => {
     const { current } = session, pairs = current.pairs.slice(0, -1);
@@ -217,7 +230,7 @@ export function createByHand(source, view) {
   // ---- What is on screen ----
   function render() {
     const s = session, item = s?.current;
-    for (const id of ['hand-items', 'hand-place', 'hand-turn', 'hand-back', 'hand-off', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
+    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-back', 'hand-off', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
     $('hand-piece').hidden = !item;
     $('hand-starts').hidden = !s?.canStart;
     $('hand-split').hidden = !s || s.joins || !s.items.some((i) => i.pieces.length > 1);
@@ -233,11 +246,14 @@ export function createByHand(source, view) {
     const { chosen } = s, sits = item.at ? joined(standing(item), others()) : 0, last = s.items.every((i) => i.at);
     const where = item.at ? `${sits ? ` It is joined in ${count(sits, 'place')}.` : ' It is not joined to anything yet.'}${s.into ? ` It goes ${s.into.depth.toFixed(0)} units into another piece (${s.into.name}).` : ''}` : '';
     if (!message) $('hand-text').textContent = chosen ? `Now click the ${isStud(chosen.dot) ? 'recess' : nameOf(chosen.dot) === 'recess' ? 'stud' : nameOf(chosen.dot) === 'hole' ? 'pin or bar' : 'hole'} it goes with on the ${chosen.side === 'piece' ? 'model' : 'piece at the left'}.`
+      : nothingYet() ? 'Nothing stands here yet. Choose the piece to begin with, then press Start with this piece. The others go on that one.'
       : !item.dots.length ? `This piece has no studs or recesses, so use Move and turn.${where}`
         : !item.at ? 'Click a stud or a recess on the piece at the left, then the one it goes with on the model. Or the other way round.'
           : item.pairs.length === 1 ? `Is it turned the wrong way? Press Turn a quarter, or click a second pair to set the turn.${where}`
             : item.pairs.length > 1 ? `${item.pairs.length} pairs agree.${where}` : `Click a new pair to put it elsewhere, or use the buttons.${where}`;
     if (s.unknown.length && !message) $('hand-text').textContent += ` There is no LDraw part for ${s.unknown.join(', ')}, so that one is not listed.`;
+    $('hand-begin').hidden = !nothingYet();
+    $('hand-begin').disabled = s.saving;
     $('hand-turn').disabled = $('hand-off').disabled = !item.at || s.saving;
     $('hand-back').disabled = !item.pairs.length || s.saving;
     $('hand-place').hidden = !s.places.length;

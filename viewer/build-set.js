@@ -1,5 +1,6 @@
 // Builds a set step by step without anyone looking on: runs place-step.js for every step that has no model yet, booklet by booklet.
-// It stops at the first step that is refused, fails or takes too long, because every later step stands on it.
+// A step that is refused, fails or takes too long ends its own build, because every later step of that stands on it. The other builds and
+// booklets start with models of their own, so they go on. Only joining a booklet to the ones before it waits until those are finished.
 // A step that has a model is never touched, so building carries on where it stopped, also after a model was put in by hand.
 // The viewer's "Build this set" button uses this, and it works by itself as well: node build-set.js <set> [--minutes <limit per step>]
 // ../data/<set>/build-logs/ keeps what was printed for each step. ../data/<set>/build.json keeps how the last run went: the time per step, and why it stopped, with the last lines of its output.
@@ -12,7 +13,7 @@ import { logOf, stampOf, version } from './report.js';
 import { bookletsOf } from './booklets.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
-import { stepName } from './public/step-name.js';
+import { buildOf, stepName } from './public/step-name.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -31,6 +32,16 @@ const POINT = 'If you can see where building starts, press Point out step 1 and 
 const YOUNG = `${POINT} Booklets for young children (4+) have no numbered steps with a parts box, and I cannot read those yet.`;
 
 let job = null; // the run of this process
+
+// A build is what is built from a step 1 on: a booklet, or a part of one that counts from 1 again. Each has at most one place where it stopped.
+const same = (a, b) => a.booklet === b.booklet && a.step === b.step;
+const together = (a, b) => a.booklet === b.booklet && buildOf(a.step) === buildOf(b.step);
+const stopsOf = (note) => note.stops ?? (note.stopped ? [note.stopped] : []); // build.json had only one before
+function buildsOf(steps) {
+  const builds = [];
+  for (const s of steps) if (builds.length && together(builds.at(-1)[0], s)) builds.at(-1).push(s); else builds.push([s]);
+  return builds;
+}
 
 // Every numbered step of the set, in order. A minifigure's steps have names, and are not built.
 async function plan(set) {
@@ -67,18 +78,21 @@ function lies(piece, { page, rect: [l, t, r, b] }) {
 // How the building of a set stands, for the viewer.
 export async function buildStatus(set) {
   const mine = job?.set === set ? job : null, file = noteOf(set), note = mine ? mine.note : json(file, {});
-  const steps = await plan(set), next = steps.find((s) => !s.built) ?? null;
+  const steps = await plan(set);
   const elsewhere = !mine && !!note.now && Date.now() - fs.statSync(file).mtimeMs < ALIVE;
-  let stopped = note.stopped ?? null;
-  if (!mine && note.now && !elsewhere) stopped = { ...note.now, kind: 'cut off', reason: 'The build was cut off, because the viewer was closed or restarted.' };
-  // The reason no longer holds once that step has a model.
-  if (stopped?.step && stopped.kind !== 'guess' && steps.find((s) => s.booklet === stopped.booklet && s.step === stopped.step)?.built) stopped = null;
+  let stops = stopsOf(note);
+  if (!mine && note.now && !elsewhere) stops = [{ ...note.now, kind: 'cut off', reason: 'The build was cut off, because the viewer was closed or restarted.' }, ...stops.filter((s) => !same(s, note.now))];
+  // The reason no longer holds once that step has a model, or once there is something to join.
+  stops = stops.filter((s) => s.kind === 'guess' || !s.step || !(steps.find((o) => same(o, s))?.built || (s.kind === 'waits' && !unfinishedBefore(steps, s.booklet))));
+  const order = (s) => (['stopped', 'cut off', 'error'].includes(s.kind) ? -1 : steps.findIndex((o) => same(o, s))); // what holds up everything first, then as in the booklets
+  stops.sort((a, b) => order(a) - order(b));
+  const heads = buildsOf(steps).map((b) => b.find((s) => !s.built)).filter(Boolean), next = heads.find((h) => !stops.some((s) => same(s, h))) ?? heads[0] ?? null;
   const scan = path.join(dataOf(set), 'scan.json');
   return {
     read: fs.existsSync(scan) ? fs.statSync(scan).mtimeMs : null, // when the booklets were read, for a viewer that has the steps open
     running: !!mine || elsewhere, stopping: !!mine?.stopping, busy: job && !mine ? job.set : null,
     now: mine || elsewhere ? { ...note.now, seconds: seconds(note.now?.since ?? Date.now()) } : null,
-    last: note.steps?.at(-1) ?? null, stopped: stopped && { ...stopped, output: undefined, advice: adviceFor(stopped) }, next,
+    last: note.steps?.at(-1) ?? null, stops: stops.map((s) => ({ ...s, output: undefined, advice: adviceFor(s) })), next,
     built: steps.filter((s) => s.built).length, total: steps.length, booklets: new Set(steps.map((s) => s.booklet)).size, scanned: steps.length > 0,
     finished: steps.find((s) => s.finished) ?? null,
   };
@@ -93,51 +107,59 @@ function adviceFor({ kind, step, advice }) {
     late: 'Press Carry on building to try it once more. If it stops here again, press Place by hand.',
     before: 'Open the step before. If a piece is wrong there, press Place by hand in that step. If that step is right, press Place by hand in this one.',
     marked: 'Open that step and press Place by hand to put it right. If the mark is a mistake, press Remove mark there and then Carry on building.',
+    waits: 'There is nothing to do in this step yet.',
     part: 'Then press Carry on building.',
     'cut off': 'Press Carry on building.',
     error: 'Try it once more. If it stops here again, press Report a problem.',
   }[kind] ?? '';
 }
 
-// guess: the first step it comes to may be written although it is not sure of it, and then it stops for the user to look.
-export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = false } = {}) {
+// guess: { booklet, step }, a step that may be written although it is not sure of it, and then it stops for the user to look.
+export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = null } = {}) {
   if (job) throw new Error(job.set === set ? 'This set is being built already' : `Set ${job.set} is being built. Stop that first`);
   const old = json(noteOf(set), {});
   if (old.now && Date.now() - fs.statSync(noteOf(set)).mtimeMs < ALIVE) throw new Error('This set was being built a moment ago by another program. Try again in half a minute');
-  const mine = job = { set, minutes, tell, guess, child: null, stopping: false, note: { started: new Date().toISOString(), now: { since: Date.now() }, steps: [] } };
+  const mine = job = { set, minutes, tell, guess, child: null, stopping: false, note: { started: new Date().toISOString(), now: { since: Date.now() }, steps: [], stops: stopsOf(old).filter((s) => s.step && !['stopped', 'cut off'].includes(s.kind) && (guess || s.kind !== 'guess')) } }; // carrying on says that the guesses are right
   const beat = setInterval(() => fs.utimes(noteOf(set), new Date(), new Date(), () => {}), 5000);
   mine.done = run(mine).catch((e) => { console.error(e); return { kind: 'error', reason: `The builder itself went wrong: ${e.message}` }; }).then((end) => {
     clearInterval(beat);
     job = null;
-    mine.note = { ...mine.note, now: undefined, stopped: end && { ...mine.note.now, since: undefined, ...end } };
+    if (end) stopAt(mine.note, { ...mine.note.now, since: undefined, ...end }, true);
+    mine.note.now = undefined;
     save(mine);
     return mine.note;
   });
   return mine.done;
 }
+// Notes where a build stopped, instead of where it stopped before.
+function stopAt(note, stop, first = false) {
+  const at = note.stops.findIndex((s) => (stop.step ? s.step && together(s, stop) : !s.step));
+  if (at >= 0) note.stops.splice(at, 1);
+  note.stops.splice(first ? 0 : at >= 0 ? at : note.stops.length, 0, stop);
+}
 // Removes the step that was written as a guess, if it is still as it was written.
-export function takeBack(set) {
+export function takeBack(set, which) {
   if (job?.set === set) throw new Error('This set is being built');
-  const note = json(noteOf(set), {}), { kind, booklet, step } = note.stopped ?? {}, log = kind === 'guess' && textOf(logOf(set, booklet, step));
+  const note = json(noteOf(set), {}), stops = stopsOf(note), { kind, booklet, step } = stops.find((s) => s.kind === 'guess' && (!which?.step || same(s, which))) ?? {}, log = kind === 'guess' && textOf(logOf(set, booklet, step));
   const file = kind === 'guess' && path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`);
   if (!log || !fs.existsSync(file) || log.match(/^Model (\w+)/m)?.[1] !== stampOf(fs.readFileSync(file, 'utf8'))) throw new Error('That step is not my guess any more, so I left it alone');
   fs.unlinkSync(file);
-  note.stopped = { booklet, step, kind: 'refused', reason: 'My best guess for this step was wrong, and you took it back.', advice: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.' };
+  Object.assign(note, { stopped: undefined, stops });
+  stopAt(note, { booklet, step, kind: 'refused', reason: 'My best guess for this step was wrong, and you took it back.', advice: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.' });
   save({ set, note });
 }
 // A step that was placed by hand is no longer a guess, or what the build stopped at.
 export function placedByHand(set, booklet, step) {
-  const note = json(noteOf(set), {}), { stopped } = note;
-  if (job?.set === set || !stopped || stopped.booklet !== booklet || step < stopped.step - 1 || step > stopped.step) return;
-  note.stopped = null;
-  save({ set, note });
+  forget(set, (s) => s.booklet === booklet && step >= s.step - 1 && step <= s.step);
 }
 // The steps of a booklet were found again, so a reason for stopping there no longer holds.
 export function stepsChanged(set, booklet) {
-  const note = json(noteOf(set), {}), { stopped } = note;
-  if (job?.set === set || !stopped || (stopped.step && stopped.booklet !== booklet)) return;
-  note.stopped = null;
-  save({ set, note });
+  forget(set, (s) => !s.step || s.booklet === booklet);
+}
+function forget(set, which) {
+  const note = json(noteOf(set), {}), stops = stopsOf(note), left = stops.filter((s) => !which(s));
+  if (job?.set === set || left.length === stops.length) return;
+  save({ set, note: { ...note, stopped: undefined, stops: left } });
 }
 const textOf = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
 export function stopBuild(set) {
@@ -225,45 +247,68 @@ async function run(mine) {
   if (!found.inventory.length) return halt('missing', 'No parts list was found at the back of the booklets, so the pieces have no LEGO IDs.', null, 'A booklet may be missing. The list is usually at the back of the last one.');
 
   // ---- The steps ----
-  for (const { booklet, step } of await plan(set)) {
-    if (mine.stopping) return user();
-    const files = await stepFiles(modelsOf(set, booklet)); // looked at again, as it can be put in while this runs
-    if (files.has(step) || onlyShows(set, found, booklet, step, files)) continue;
-    at({ booklet, step });
-    const marked = await markedWrong(set, booklet, step, files);
-    if (marked) return halt('marked', `You marked a piece in ${stepName(marked)} as wrong, and this step would be built on top of it.`);
-    const unknown = unknownPiece(set, found, booklet, step);
-    if (unknown) return halt('part', unknown);
-    if (joinsHere(set, found, booklet, step)) {
-      const folder = modelsOf(set, booklet), before = new Set(files.keys()), result = await program(mine, ['join-booklets.js', set, booklet], Math.max(JOINING, mine.minutes));
-      const now = await stepFiles(folder);
-      if (!result.code && !result.late && !mine.stopping && now.has(step)) {
-        for (const n of now.keys()) if (!before.has(n)) mine.note.steps.push({ booklet, step: n, seconds: seconds(mine.note.now.since) });
-        mine.tell(`${booklet} joined to the booklets before it: ${seconds(mine.note.now.since)} s`);
+  const buildOn = async (steps) => {
+    for (const { booklet, step } of steps) {
+      if (mine.stopping) return user();
+      const files = await stepFiles(modelsOf(set, booklet)); // looked at again, as it can be put in while this runs
+      if (files.has(step) || onlyShows(set, found, booklet, step, files)) continue;
+      at({ booklet, step });
+      const marked = await markedWrong(set, booklet, step, files);
+      if (marked) return halt('marked', `You marked a piece in ${stepName(marked)} as wrong, and this step would be built on top of it.`);
+      const unknown = unknownPiece(set, found, booklet, step);
+      if (unknown) return halt('part', unknown);
+      if (joinsHere(set, found, booklet, step)) {
+        if (unfinishedBefore(await plan(set), booklet)) return halt('waits', 'This booklet\'s model goes on that of the booklets before it here, and those are not finished yet.');
+        const folder = modelsOf(set, booklet), before = new Set(files.keys()), result = await program(mine, ['join-booklets.js', set, booklet], Math.max(JOINING, mine.minutes));
+        const now = await stepFiles(folder);
+        if (!result.code && !result.late && !mine.stopping && now.has(step)) {
+          for (const n of now.keys()) if (!before.has(n)) mine.note.steps.push({ booklet, step: n, seconds: seconds(mine.note.now.since) });
+          mine.tell(`${booklet} joined to the booklets before it: ${seconds(mine.note.now.since)} s`);
+          continue;
+        }
+        for (const [n, file] of now) if (!before.has(n)) fs.unlinkSync(file); // half of them would look like a finished join
+        if (mine.stopping) return user();
+        return halt(result.late ? 'late' : 'failed', `This booklet's model goes on that of the booklets before it here. ${/Two places fit/.test(result.errors) ? 'Two places fit about equally well, and I cannot tell which is right.' : 'I could not find where.'}`, result, 'Press Report a problem, so that it can be looked into later. Joining whole booklets cannot be done by hand yet.');
+      }
+      const guess = !!mine.guess && same(mine.guess, { booklet, step });
+      const result = await program(mine, ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);
+      const file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`), took = seconds(mine.note.now.since);
+      await keepLog(set, booklet, step, result, took, file);
+      // Ended in the middle of writing: half a model is worse than none. Only a file this run began can be cut short.
+      if ((result.late || mine.stopping) && !/^Wrote /m.test(result.output) && fs.existsSync(file) && fs.statSync(file).birthtimeMs >= mine.note.now.since && !fs.readFileSync(file, 'utf8').endsWith('\n')) fs.unlinkSync(file);
+      if (fs.existsSync(file)) {
+        mine.note.steps.push({ booklet, step, seconds: took, ...(/^Wrote /m.test(result.output) ? {} : { elsewhere: true }) });
+        mine.tell(`S${stepName(step).slice(1)} of ${booklet}: ${took} s`);
+        if (guess && /^NOT WRITTEN: /m.test(result.output)) return halt('guess', 'This is my best guess for this step, as I am not sure of it.', result);
         continue;
       }
-      for (const [n, file] of now) if (!before.has(n)) fs.unlinkSync(file); // half of them would look like a finished join
       if (mine.stopping) return user();
-      return halt(result.late ? 'late' : 'failed', `This booklet's model goes on that of the booklets before it here. ${/Two places fit/.test(result.errors) ? 'Two places fit about equally well, and I cannot tell which is right.' : 'I could not find where.'}`, result, 'Press Report a problem, so that it can be looked into later. Joining whole booklets cannot be done by hand yet.');
+      if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.`, result);
+      return halt(result.code === 2 ? /this picture does not show/.test(result.output) ? 'before' : 'unsure' : 'failed', plainly(result, step, found.booklets.findIndex((b) => b.booklet === booklet)), result, /^Error: Step \d+ has 0 new pieces/m.test(result.errors) && YOUNG);
     }
-    const guess = mine.guess && !mine.note.steps.length;
-    const result = await program(mine, ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);
-    const file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`), took = seconds(mine.note.now.since);
-    await keepLog(set, booklet, step, result, took, file);
-    // Ended in the middle of writing: half a model is worse than none. Only a file this run began can be cut short.
-    if ((result.late || mine.stopping) && !/^Wrote /m.test(result.output) && fs.existsSync(file) && fs.statSync(file).birthtimeMs >= mine.note.now.since && !fs.readFileSync(file, 'utf8').endsWith('\n')) fs.unlinkSync(file);
-    if (fs.existsSync(file)) {
-      mine.note.steps.push({ booklet, step, seconds: took, ...(/^Wrote /m.test(result.output) ? {} : { elsewhere: true }) });
-      mine.tell(`S${stepName(step).slice(1)} of ${booklet}: ${took} s`);
-      if (guess && /^NOT WRITTEN: /m.test(result.output)) return halt('guess', 'This is my best guess for this step, as I am not sure of it.', result);
-      continue;
+    return null;
+  };
+  // What stopped before is tried again after the rest, as it will most likely stop once more. A guess is what the user waits for.
+  const stoppedBefore = [...mine.note.stops], late = (b) => (mine.guess && together(b[0], mine.guess) ? 0 : stoppedBefore.some((s) => together(s, b[0]) && b.some((o) => same(o, s) && !o.built)) ? 2 : 1);
+  let builds = buildsOf(await plan(set)).sort((a, b) => late(a) - late(b));
+  while (builds.length) {
+    const waiting = [];
+    for (const build of builds) {
+      mine.note.stops = mine.note.stops.filter((s) => !together(s, build[0]));
+      const halted = await buildOn(build);
+      if (halted?.kind === 'stopped' || halted?.kind === 'guess') return halted;
+      if (!halted) continue;
+      stopAt(mine.note, { ...mine.note.now, since: undefined, ...halted });
+      if (halted.kind === 'waits') waiting.push(build);
+      mine.tell(`Stopped at ${stepName(mine.note.now.step)} of ${mine.note.now.booklet}: ${halted.reason}`);
     }
-    if (mine.stopping) return user();
-    if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.`, result);
-    return halt(result.code === 2 ? /this picture does not show/.test(result.output) ? 'before' : 'unsure' : 'failed', plainly(result, step, found.booklets.findIndex((b) => b.booklet === booklet)), result, /^Error: Step \d+ has 0 new pieces/m.test(result.errors) && YOUNG);
+    const steps = await plan(set);
+    builds = waiting.filter((b) => !unfinishedBefore(steps, b[0].booklet)); // finished in the meantime
   }
   return null;
 }
+// Whether a booklet before this one still has steps without a model.
+const unfinishedBefore = (steps, booklet) => steps.slice(0, steps.findIndex((s) => s.booklet === booklet)).some((s) => !s.built);
 
 // For the "Report a problem" button: how this step came to be as it is, and with which version.
 async function keepLog(set, booklet, step, { output, errors, code }, took, model) {
@@ -318,7 +363,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [set, ...flags] = process.argv.slice(2), minutes = flags.includes('--minutes') ? Number(flags[flags.indexOf('--minutes') + 1]) : LIMIT;
   if (!/^\w+$/.test(set ?? '') || !(minutes > 0)) { console.error('Usage: node build-set.js <set> [--minutes <limit per step>]'); process.exit(1); }
   process.on('SIGINT', () => { try { stopBuild(set); } catch { process.exit(1); } });
-  const { stopped } = await startBuild(set, { minutes, tell: console.log }), { built, total } = await buildStatus(set);
-  console.log(stopped ? `Stopped${stopped.step ? ` at ${stepName(stopped.step)} of ${stopped.booklet}` : ''}: ${stopped.reason}` : 'Done.', `${built} of ${total} steps have a model.`);
-  process.exitCode = stopped ? 2 : 0;
+  const { stops } = await startBuild(set, { minutes, tell: console.log }), { built, total } = await buildStatus(set);
+  for (const s of stops) console.log(`Stopped${s.step ? ` at ${stepName(s.step)} of ${s.booklet}` : ''}: ${s.reason}`);
+  console.log(`${stops.length ? '' : 'Done. '}${built} of ${total} steps have a model.`);
+  process.exitCode = stops.length ? 2 : 0;
 }
