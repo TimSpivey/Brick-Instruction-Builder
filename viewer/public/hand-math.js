@@ -36,8 +36,9 @@ export function meet(a, b) {
 }
 // One pair says where the piece goes and which way is up, but not how far it is turned round: of the four quarter turns, the one that turns
 // it least from how it is now. "host" is how the other piece is turned, so that they line up when that one is tilted.
+// In an assembly it is the piece with the stud that lines up: the brick of a hinge can stand at an angle to the rest.
 export function fromOne([mine, theirs], now, host = EYE) {
-  const lined = SQUARE.map((s) => combine([0, 0, 0, ...host.slice(3)], s)).filter((m) => dot(spin(m, mine.way), theirs.way) > 0.999);
+  const own = inverse([0, 0, 0, ...(mine.host ?? EYE).slice(3)]), lined = SQUARE.map((s) => combine(combine([0, 0, 0, ...host.slice(3)], s), own)).filter((m) => dot(spin(m, mine.way), theirs.way) > 0.999);
   const like = (m) => m.slice(3).reduce((sum, v, k) => sum + v * now[3 + k], 0);
   let turn = lined.sort((a, b) => like(b) - like(a))[0];
   if (!turn) { // it is at an angle to its own piece, so turn it only as far as it takes
@@ -101,7 +102,10 @@ export function joined(mine, theirs) {
   // A clip holds a bar anywhere along it, and counts once, though it is listed for both its ends.
   const held = new Set(), clipped = (a, b) => { const d = less(b.at, a.at), t = dot(d, a.way); return meet(a, b) && Math.abs(dot(a.way, b.way)) > 0.999 && t < 0.6 && t > -a.reach - 0.6 && Math.hypot(...less(d, a.way.map((v) => v * t))) < 0.6; };
   for (const [bars, clips] of [[mine, theirs], [theirs, mine]]) for (const b of clips) if (b.kind === 'clip' && bars.some((a) => a.kind === 'peg' && clipped(a, b))) held.add(b.at.map((v) => Math.round(v)).join());
+  // So does a bar in a hole, as deep as it goes.
+  const inHole = (a, b) => a.kind === 'peg' && b.kind === 'hole' && a.reach !== undefined && b.reach !== undefined, sunk = (a, b) => { const d = less(b.at, a.at), t = dot(d, a.way); return dot(a.way, b.way) > 0.999 && t < 0.6 && t > -a.reach - 4.6 && Math.hypot(...less(d, a.way.map((v) => v * t))) < 0.6; };
+  for (const [bars, holes] of [[mine, theirs], [theirs, mine]]) for (const a of bars) if (holes.some((b) => inHole(a, b) && sunk(a, b))) held.add(`in ${a.at.map((v, k) => Math.round(v - a.way[k] * a.reach / 2)).join()}`);
   n += held.size;
-  for (const a of mine) if (a.kind !== 'clip' && theirs.some((b) => { if (b.kind === 'clip') return false; if (Math.abs(a.at[0] - b.at[0]) > 6) return false; const m = meet(a, b); return m && Math.hypot(...less(m[0].at, m[1].at)) < 0.6 && dot(m[0].way, m[1].way) > 0.999; })) n++;
+  for (const a of mine) if (a.kind !== 'clip' && theirs.some((b) => { if (b.kind === 'clip' || inHole(a, b) || inHole(b, a)) return false; if (Math.abs(a.at[0] - b.at[0]) > 6) return false; const m = meet(a, b); return m && Math.hypot(...less(m[0].at, m[1].at)) < 0.6 && dot(m[0].way, m[1].way) > 0.999; })) n++;
   return n;
 }

@@ -24,12 +24,27 @@ export function corners(part) {
   return result;
 }
 
+// How far a line runs into a hole before something closes it, or how long the hole is when nothing does.
+function deep(triangles, at, way) {
+  let stop = Infinity, end = 0;
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], from = (a, b) => a.map((v, k) => v - b[k]);
+  // Slightly beside the middle, as many faces meet there.
+  const side = cross(way, Math.abs(way[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]), start = along(along(at, side, 0.31), cross(way, side), 0.17);
+  for (const { v: [a, b, c] } of triangles) {
+    const u = from(b, a), w = from(c, a), p = cross(way, w), size = dot(u, p);
+    if (Math.abs(size) > 1e-9) { const s = from(start, a), m = dot(s, p) / size, q = cross(s, u), n = dot(way, q) / size, d = dot(w, q) / size; if (m >= 0 && n >= 0 && m + n <= 1 && d > 0.5) stop = Math.min(stop, d); }
+    for (const v of [a, b, c]) { const d = dot(from(v, at), way); if (far(v, along(at, way, d)) < 7) end = Math.max(end, d); }
+  }
+  return stop < Infinity ? { open: false, far: stop } : { open: end > 3, far: end };
+}
+
 const known = new Map(), along = (p, d, by) => p.map((v, k) => v + d[k] * by), minus = (d) => d.map((v) => -v), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const far = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
 // Each one is { kind, at, way, show }. "way" is where the stud or pin points once it is in, so that two that belong together have the same
 // "at" and "way". "show" is where it can be seen and clicked.
 // kind: "stud", "hollow" (a stud that takes a bar as well), "recess", "tube" (a recess between the squares, half a stud on), "peg" (a pin or a bar), "hole" or
-// "clip", which has its "at" in the middle and is listed twice, as a bar can go in from either end. "reach" is how much further than its "at" a bar can go through a clip.
+// "clip", which has its "at" in the middle and is listed twice, as a bar can go in from either end. "reach" is how much further than its "at" a bar can go through a clip,
+// and how deep a hole is, less 4. A hole that goes right through is listed for both its ends.
 export function connectors(part) {
   if (known.has(part)) return known.get(part);
   const { allStuds, axes, clips } = shape(part), list = [];
@@ -56,6 +71,14 @@ export function connectors(part) {
   const { bars, holes } = plugs(part);
   if (!own) for (const { foot, tip, dir, long } of bars) { const reach = Math.max(0, long - 8); add('peg', along(tip, dir, -4), dir, along(tip, dir, 0.4), reach); add('peg', along(foot, dir, 4), minus(dir), along(foot, dir, -0.4), reach); }
   for (const { tip, dir } of holes) if (!allStuds.some((s) => far(along(s.at, minus(s.down), 4), tip) < 1)) add('hole', tip, minus(dir), along(tip, dir, 0.4));
+  // Many parts say only at one end that there is a hole. If nothing closes it, something can go in from the other end as well.
+  const triangles = shape(part).triangles;
+  for (const o of list.filter((c) => c.kind === 'hole')) {
+    const end = deep(triangles, o.at, o.way);
+    o.reach = Math.max(0, end.far - 4);
+    if (end.open && !list.some((c) => c.kind === 'hole' && dot(c.way, o.way) < -0.99 && far(c.at, along(o.at, o.way, dot(c.at.map((v, k) => v - o.at[k]), o.way))) < 1)) { const at = along(o.at, o.way, end.far); add('hole', at, minus(o.way), along(at, o.way, 0.4), o.reach); }
+  }
+  for (const o of list) if (o.kind === 'hole' && deep(triangles, o.at, o.way).open) o.reach = 1000;
   if (!own) for (const { at, dir, long } of clips) for (const way of [dir, minus(dir)]) add('clip', at, way, along(at, way, -long / 2 - 0.4));
   // Nothing to go by at all: it is taken to stand on studs with the squares it covers.
   if (!list.length) {

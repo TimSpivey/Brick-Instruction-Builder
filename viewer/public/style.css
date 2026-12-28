@@ -141,7 +141,7 @@ h1, h2 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; min-height: 32px
 #hand-items button > span:not(.state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 #hand-items button[aria-pressed=true] { border-color: #1e5aa8; box-shadow: inset 0 0 0 1px #1e5aa8; }
 #hand-items img { width: 40px; height: 40px; object-fit: contain; }
-#hand-text { flex: 1 0 100%; margin: 0; min-height: 2.8em; } /* two lines, so that the model does not jump while it is being clicked */
+#hand-text { flex: 1 0 100%; margin: 0; min-height: 4.2em; } /* three lines, so that the model does not jump while it is being clicked */
 #hand-note { flex: 1 0 100%; margin: 0; padding: 6px 10px; background: #fff4d6; border-radius: 4px; }
 #hand-note:empty { display: none; }
 #hand-move summary { cursor: pointer; line-height: 32px; }
@@ -153,6 +153,7 @@ h1, h2 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; min-height: 32px
 #hand-save, #hand-begin { background: #1e5aa8; border-color: #1e5aa8; color: #fff; }
 #hand-save:hover:not(:disabled), #hand-begin:hover:not(:disabled) { background: #184a8a; }
 #hand-piece { position: relative; flex: 0 0 min(250px, 40%); min-height: 210px; border-right: 1px solid var(--line); overflow: hidden; }
+#hand-piece.wide { flex-basis: min(520px, 50%); min-height: 380px; }
 #hand-stage { position: absolute; inset: 0; }
 #hand-stage canvas { position: absolute; inset: 0; touch-action: none; }
 #hand-stage-below { position: absolute; right: 6px; bottom: 6px; z-index: 1; }

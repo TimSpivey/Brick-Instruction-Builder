@@ -8,6 +8,8 @@ const make = (name, properties, ...children) => { const node = Object.assign(doc
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const isStud = (d) => d.kind === 'stud' || d.kind === 'hollow', nameOf = (d) => (d.kind === 'corner' ? 'corner' : isStud(d) ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : d.kind === 'peg' ? 'pin or bar' : d.kind === 'clip' ? 'clip' : 'hole');
 const inClip = (p) => p.met.some((c) => c.kind === 'clip'), round = (p) => p.met.some((c) => c.kind === 'peg'); // held so that it can turn to any angle
+// How far a bar can go on from where it was clicked: through a clip up to its other end, into a hole until its foot or the bottom is reached.
+const roomOf = ({ met }) => { const [bar, other] = met[0].kind === 'peg' ? met : met.toReversed(); return bar.reach === undefined ? 0 : other.kind === 'clip' ? bar.reach : other.kind === 'hole' ? Math.min(bar.reach + 4, other.reach ?? 0) : 0; };
 
 // source: { set, booklet, step, title, save(body), check(body), leave(saved) }; view: the big model view.
 export function createByHand(source, view) {
@@ -65,7 +67,7 @@ export function createByHand(source, view) {
     if (item) {
       await small.open({ text: item.text });
       if (session !== s || s.current !== item) return;
-      belowSmall = !item.byCorner && !item.dots.some((d) => isStud(d) && d.way[1] < -0.9); // without studs on top, its recesses are what matters
+      belowSmall = !item.byCorner && (s.joins || !item.dots.some((d) => isStud(d) && d.way[1] < -0.9)); // without studs on top, its recesses are what matters, and a finished part mostly goes on with its underside
       small.lookFrom(belowSmall);
       render();
     }
@@ -74,13 +76,17 @@ export function createByHand(source, view) {
   const standing = (i, which = 'dots') => i[which].map((d) => ({ ...moveConnector(i.at, d), host: combine(i.at, d.host) }));
   const others = (which = 'dots') => [...(which === 'dots' ? session.baseDots : session.baseCorners), ...session.items.filter((i) => i !== session.current && i.at).flatMap((i) => standing(i, which))];
   const same = (a, b) => a.kind === b.kind && Math.hypot(...less(a.show, b.show)) < 0.1;
+  // The lower end of a hole can be in the same spot as a recess. One dot then stands for both, and what it is joined with decides.
+  const twins = (one, all) => [one, ...all.filter((d) => d !== one && ['hole', 'recess', 'tube'].includes(d.kind) && ['hole', 'recess', 'tube'].includes(one.kind) && Math.hypot(...less(d.at, one.at)) < 1 && dot(d.way, one.way) > 0.99)];
+  const mate = (chosen, d) => chosen.all.find((c) => meet(c, d));
   // Once a stud is chosen on one side, only what it can go with is shown on the other.
   function dots() {
     const { current, chosen, saving } = session;
     if (!current || saving) { view.hideDots(); small.hideDots(); return; }
     const used = (side, d) => current.pairs.some((p) => same(p[side], d));
-    const which = current.byCorner ? 'corners' : 'dots', own = current[which].filter((d) => (chosen?.side === 'model' ? meet(d, chosen.dot) : true)).map((d) => ({ ...d, chosen: chosen?.side === 'piece' && same(chosen.dot, d) || used('mine', d) }));
-    const there = others(which).filter((d) => (chosen?.side === 'piece' ? meet(chosen.dot, d) : current[which].some((o) => meet(o, d)))).map((d) => ({ ...d, chosen: chosen?.side === 'model' && same(chosen.dot, d) || used('theirs', d) }));
+    const which = current.byCorner ? 'corners' : 'dots', shown = (d, all) => d.kind !== 'hole' || twins(d, all).length < 2; // the recess is drawn for both
+    const own = current[which].filter((d) => (chosen?.side === 'model' ? mate(chosen, d) : shown(d, current[which]))).map((d) => ({ ...d, chosen: chosen?.side === 'piece' && same(chosen.dot, d) || used('mine', d) }));
+    const all = others(which), there = all.filter((d) => (chosen?.side === 'piece' ? mate(chosen, d) : shown(d, all.filter((o) => current[which].some((c) => meet(c, o)))) && current[which].some((o) => meet(o, d)))).map((d) => ({ ...d, chosen: chosen?.side === 'model' && same(chosen.dot, d) || used('theirs', d) }));
     small.showDots(own, (d) => choose('piece', d));
     view.showDots(there, (d) => choose('model', d));
   }
@@ -89,8 +95,8 @@ export function createByHand(source, view) {
     say('');
     if (nothingYet()) return begin();
     if (chosen?.side === side && same(chosen.dot, dot)) s.chosen = null; // clicked again: let go of it
-    else if (!chosen || chosen.side === side) s.chosen = { side, dot };
-    else pair(side === 'piece' ? dot : chosen.dot, side === 'piece' ? chosen.dot : dot);
+    else if (!chosen || chosen.side === side) s.chosen = { side, dot, all: twins(dot, side === 'piece' ? s.current[s.current.byCorner ? 'corners' : 'dots'] : others(s.current.byCorner ? 'corners' : 'dots')) };
+    else pair(side === 'piece' ? dot : mate(chosen, dot), side === 'piece' ? mate(chosen, dot) : dot);
     render();
     dots();
   }
@@ -116,6 +122,8 @@ export function createByHand(source, view) {
       }
       move(at, pairs);
       if (inClip(pairs[0])) slide(through(met));
+      // A short pin goes in all the way, and so does any bar in a hole with a bottom.
+      else if (met.some((c) => c.kind === 'hole' && c.reach < 1000) || met.some((c) => c.kind === 'peg' && c.reach <= 4)) slide(roomOf(pairs[0]));
     }
     else {
       const { at, off, tilt } = fromMany(pairs.map((p) => p.met));
@@ -163,10 +171,18 @@ export function createByHand(source, view) {
     move(at, first && (first.mine.kind === 'corner' || Math.abs(axis[0] * first.met[1].way[0] + axis[1] * first.met[1].way[1] + axis[2] * first.met[1].way[2]) > 0.999) ? [first] : []);
     redo();
   }
+  // The same pair, with the hole's other end.
+  function otherEnd({ mine, theirs }) {
+    const over = (hole, all) => all.find((c) => { const d = less(c.at, hole.at), t = dot(d, hole.way); return c.kind === 'hole' && dot(c.way, hole.way) < -0.999 && t > 1 && Math.hypot(...less(d, hole.way.map((v) => v * t))) < 0.6; });
+    const own = mine.kind === 'hole' && over(mine, session.current.dots), other = theirs.kind === 'hole' && over(theirs, others());
+    return own ? { mine: own, theirs } : other ? { mine, theirs: other } : null;
+  }
   // End for end. In a clip the bar then goes in from the other side.
   $('hand-over').onclick = () => {
     const { current } = session, [first] = current.pairs;
     if (!first || first.mine.kind === 'corner') return rotate(view.directions.right, 180);
+    const end = otherEnd(first);
+    if (end) { say(''); pair(end.mine, end.theirs); return redo(); }
     const way = first.met[1].way, side = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => moveConnector([0, 0, 0, ...first.theirs.host.slice(3)], { at: v, way: v, show: v }).way).find((v) => Math.abs(dot(v, way)) < 0.1) ?? view.directions.right;
     const other = (c) => (c.kind === 'clip' ? { ...c, way: c.way.map((v) => -v), show: c.show.map((v, k) => 2 * c.at[k] - v) } : c), mine = other(first.mine), theirs = other(first.theirs), met = first.met.map(other);
     move(fromOne(met, combine(about(first.met[1].at, side, 180), current.at), theirs.host), [{ ...first, mine, theirs, met }]);
@@ -177,7 +193,7 @@ export function createByHand(source, view) {
   $('hand-little').onclick = () => rotate(session.current.pairs[0].met[1].way, 15);
   // Moves a bar on through the clip that holds it, or a clip along its bar.
   function slide(by) {
-    const { current } = session, [first] = current.pairs, peg = first.met.find((c) => c.kind === 'peg'), now = first.slid ?? 0, slid = Math.max(0, Math.min(peg.reach, now + by));
+    const { current } = session, [first] = current.pairs, peg = first.met.find((c) => c.kind === 'peg'), now = first.slid ?? 0, slid = Math.max(0, Math.min(roomOf(first), now + by));
     if (slid === now) return;
     const mine = first.met[0] === peg, way = first.met[1].way, back = (c) => (c === peg ? { ...c, at: c.at.map((v, k) => v - (slid - now) * c.way[k]) } : c);
     move([...current.at.slice(0, 3).map((v, k) => v + (mine ? 1 : -1) * (slid - now) * way[k]), ...current.at.slice(3)], [{ ...first, met: first.met.map(back), slid }]);
@@ -273,6 +289,7 @@ export function createByHand(source, view) {
     const s = session, item = s?.current;
     for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slide', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
     $('hand-piece').hidden = !item;
+    $('hand-piece').classList.toggle('wide', item?.pieces.length > 6); // a whole part of the model needs room for its studs
     $('hand-starts').hidden = !s?.canStart;
     $('hand-split').hidden = !s || s.joins || !s.items.some((i) => i.pieces.length > 1);
     if (!item) return;
@@ -286,14 +303,14 @@ export function createByHand(source, view) {
     }));
     const { chosen } = s, sits = item.at ? joined(standing(item), others()) : 0, last = s.items.every((i) => i.at);
     const where = item.at ? `${sits ? ` It is joined in ${count(sits, 'place')}.` : item.pairs.some((p) => p.mine.kind === 'corner') ? '' : ' It is not joined to anything yet.'}${s.into ? ` It goes ${s.into.depth.toFixed(0)} units into another piece (${s.into.name}).` : ''}` : '';
-    const only = item.at && item.pairs.length === 1 ? item.pairs[0] : null, clip = only && inClip(only), reach = clip ? only.met.find((c) => c.kind === 'peg').reach : 0;
+    const only = item.at && item.pairs.length === 1 ? item.pairs[0] : null, clip = only && inClip(only), reach = only && round(only) ? roomOf(only) : 0, over = only && !clip && !!otherEnd(only);
     if (!message) $('hand-text').textContent = chosen ? `Now click the ${chosen.dot.kind === 'corner' ? 'corner' : isStud(chosen.dot) ? 'recess' : nameOf(chosen.dot) === 'recess' ? 'stud' : ['hole', 'clip'].includes(nameOf(chosen.dot)) ? 'pin or bar' : 'clip or hole'} it goes with on the ${chosen.side === 'piece' ? 'model' : 'piece at the left'}.`
       : nothingYet() ? 'Nothing stands here yet. Choose the piece to begin with, then press Start with this piece. The others go on that one.'
       : item.byCorner && item.corners.length ? !item.at || !item.pairs.length ? `Click a corner on the piece at the left, then the corner of the model it should touch.${where}` : `${item.pairs.length === 1 ? 'Is it turned the wrong way? Press Turn a quarter, or click a second pair of corners to set the turn.' : `${item.pairs.length} pairs agree.`}${where}`
       : !item.dots.length ? `This piece has no studs or recesses. Press Use corners, or use Move and turn.${where}`
         : !item.at ? `Click a stud or a recess on the piece at the left, then the one it goes with on the model. Or the other way round.${item.dots.some((d) => ['peg', 'hole', 'clip'].includes(d.kind)) ? ' Pins, bars, clips and holes are purple. A bar can go into a clip from either end.' : ''}`
           : item.pairs.length === 1 && inClip(item.pairs[0]) ? `The clip holds it. Is it upside down? Press Turn over. ${reach ? 'Slide moves it along. ' : ''}Turn a quarter and Turn 15° turn it round.${where}`
-          : item.pairs.length === 1 ? `Is it turned the wrong way? Press Turn a quarter, or click a second pair to set the turn.${where}`
+          : item.pairs.length === 1 ? `${over ? 'Is it upside down? Press Turn over. ' : ''}Is it turned the wrong way? Press Turn a quarter, or click a second pair to set the turn.${where}`
             : item.pairs.length > 1 ? `${item.pairs.length} pairs agree.${where}` : `Click a new pair to put it elsewhere, or use the buttons.${where}`;
     if (s.unknown.length && !message) $('hand-text').textContent += ` There is no LDraw part for ${s.unknown.join(', ')}, so that one is not listed.`;
     $('hand-corners').hidden = !item.corners.length || nothingYet();
@@ -302,7 +319,7 @@ export function createByHand(source, view) {
     $('hand-begin').hidden = !nothingYet();
     $('hand-begin').disabled = s.saving;
     $('hand-turn').disabled = $('hand-off').disabled = !item.at || s.saving;
-    $('hand-over').hidden = !(item.at && !item.pairs.length || clip || only?.mine.kind === 'corner');
+    $('hand-over').hidden = !(item.at && !item.pairs.length || clip || over || only?.mine.kind === 'corner');
     $('hand-little').hidden = !(only && round(only));
     $('hand-slide').hidden = !reach;
     $('hand-over').disabled = $('hand-little').disabled = s.saving;
