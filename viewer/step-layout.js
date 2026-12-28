@@ -1,4 +1,7 @@
+import { RUN } from './public/step-name.js';
+
 // First guess at the rectangle each step covers. Tim's corrections are kept separately.
+export const LAYOUT = 2; // goes up when this program finds steps in another way, so that a set without models is read again
 const FOOTER = 24; // height of the progress bar strip at the bottom of a page
 
 // Gives each number on a page its rectangle: side by side in columns, and above each other within one.
@@ -30,18 +33,39 @@ function arrange(page, numbers) {
   }
 }
 
-export function layoutSteps(pages) {
-  const steps = [], numbered = (t) => t.size >= 25 && t.size <= 28 && /^\d+$/.test(t.s), boxed = (page, t) => page.pieces.some((p) => !p.element && p.label[0] > t.x - 6 && p.label[3] <= t.y - t.size * 0.8 + 4 && t.y - t.size * 0.8 - p.label[3] < 40);
-  let expected = 1, current = null, figures = 0;
+// starts: where the user said that a build begins: [{ page, rect, only }]. "only": nothing before it counts.
+export function layoutSteps(pages, starts = []) {
+  const from = Math.max(0, ...starts.filter((s) => s.only).map((s) => s.page));
+  let size = null; // of the step numbers, where the user pointed at a number of another size
+  const numbered = (t) => /^\d+$/.test(t.s) && (size ? Math.abs(t.size - size) < 0.7 : t.size >= 25 && t.size <= 28), textsOf = (page) => (size ? page.digits : page.big);
+  const boxed = (page, t) => page.pieces.some((p) => !p.element && p.label[0] > t.x - 6 && p.label[3] <= t.y - t.size * 0.8 + 4 && t.y - t.size * 0.8 - p.label[3] < 40);
+  const steps = [], runs = [{ base: 0, expected: 1 }]; // a run is a build with its own numbers
+  let run = runs[0], current = null, figures = 0;
   for (const page of pages) {
-    const numbers = [], own = [];
-    for (const t of page.big) {
-      if (t.size < 25 || t.size > 28 || !/^\d+$/.test(t.s)) continue;
+    if (page.page < from) continue;
+    const start = starts.find((s) => s.page === page.page);
+    // The cover shows the numbers of the bags, as large as those of steps.
+    if (page.page === 1 && !start && !page.pieces.some((p) => !p.element)) continue;
+    const within = (t) => start && t.x > start.rect[0] - 3 && t.x < start.rect[2] && t.y > start.rect[1] && t.y < start.rect[3] + 3;
+    const pointed = start && page.digits.filter((t) => t.s === '1' && within(t)).sort((a, b) => b.size - a.size)[0];
+    if (pointed) size = pointed.size >= 25 && pointed.size <= 28 ? null : pointed.size;
+    const has = (p, s) => textsOf(p).some((t) => numbered(t) && t.s === s && boxed(p, t));
+    if (start || (run.expected > 1 && has(page, '1') && pages.some((p) => p.page >= page.page && p.page <= page.page + 3 && has(p, '2')))) {
+      if (steps.some((s) => Number.isInteger(s.step))) runs.push(run = { base: runs.length * RUN, expected: 1 });
+      current = null;
+    }
+    const numbers = [], own = [], fits = (r, n) => n >= r.expected && n <= r.expected + 6;
+    if (start && !pointed) numbers.push({ n: 1, run, x: start.rect[0], top: start.rect[1] });
+    for (const t of [...textsOf(page)].sort((a, b) => Number(a.s) - Number(b.s))) {
+      if (!numbered(t)) continue;
       const n = Number(t.s);
-      if (n < expected || n > expected + 6 || numbers.some((o) => o.n === n)) continue;
+      if (start && (n === 1 ? t !== pointed && !(pointed && t.s === pointed.s && within(t) && Math.abs(t.x - pointed.x) < 1) : !numbers.some((o) => o.n === n - 1))) continue; // what else is on that page belongs to the build before
+      // After a small build of its own, the numbers can go on where the one before it was left.
+      const mine = fits(run, n) ? run : boxed(page, t) ? runs.findLast((r) => r !== run && n > r.expected && fits(r, n)) : null;
+      if (!mine || numbers.some((o) => o.n === n)) continue;
       // The pictures of a minifigure can be numbered as large as steps. The step itself comes a page or so later, under the pieces it needs.
-      if (!boxed(page, t) && pages.some((p) => p.page > page.page && p.page <= page.page + 3 && p.big.some((o) => numbered(o) && o.s === t.s && boxed(p, o)))) { own.push({ n: `Minifigure ${n}`, x: t.x, top: t.y - t.size * 0.8 }); continue; }
-      numbers.push({ n, x: t.x, top: t.y - t.size * 0.8 });
+      if (!(start && n === 1) && !boxed(page, t) && pages.some((p) => p.page > page.page && p.page <= page.page + 3 && textsOf(p).some((o) => numbered(o) && o.s === t.s && boxed(p, o)))) { own.push({ n: `Minifigure ${n}`, x: t.x, top: t.y - t.size * 0.8 }); continue; }
+      numbers.push({ n, run: mine, x: t.x, top: t.y - t.size * 0.8 });
     }
     if (page.big.some((t) => t.size > 35 && /^\d+$/.test(t.s))) current = null; // a new bag starts
     // A minifigure's numbers start over, so its steps go by a name of their own.
@@ -56,7 +80,7 @@ export function layoutSteps(pages) {
     if (!numbers.length) {
       // Pages without a number carry on the step before them.
       // After the last step only one such page counts: it shows the finished model, then come adverts.
-      const last = !pages.some((p) => p.page > page.page && p.big.some((t) => t.size >= 25 && t.size <= 28 && /^\d+$/.test(t.s)));
+      const last = !pages.some((p) => p.page > page.page && textsOf(p).some(numbered));
       if (current && page.page === current.regions.at(-1).page + 1 && !(last && current.ended) && !page.pieces.some((p) => p.element)) {
         current.ended = last;
         current.regions.push({ page: page.page, rect: [0, 0, page.width, page.height - FOOTER] });
@@ -69,12 +93,18 @@ export function layoutSteps(pages) {
       if (box) step.top = box[1];
     }
     arrange(page, numbers);
-    for (const step of numbers.sort((a, b) => a.n - b.n)) {
-      const known = steps.find((s) => s.step === step.n);
-      if (known) known.regions.push({ page: page.page, rect: step.rect });
-      else steps.push({ step: step.n, regions: [{ page: page.page, rect: step.rect }] });
+    if (start) {
+      // What the user drew counts, unless the rectangle found around that number has all of the same pieces.
+      const first = numbers.find((s) => s.n === 1), lies = (p, [l, t, r, b]) => p.rect && (p.rect[0] + p.rect[2]) / 2 > l && (p.rect[0] + p.rect[2]) / 2 < r && (p.rect[1] + p.rect[3]) / 2 > t && (p.rect[1] + p.rect[3]) / 2 < b;
+      if (!pointed || page.pieces.some((p) => lies(p, start.rect) && !lies(p, first.rect))) first.rect = [...start.rect];
     }
-    expected = Math.max(...numbers.map((s) => s.n)); // a step can repeat its number on the next page
+    for (const step of numbers.sort((a, b) => a.run.base + a.n - b.run.base - b.n)) {
+      const id = step.run.base + step.n, known = steps.find((s) => s.step === id);
+      if (known) known.regions.push({ page: page.page, rect: step.rect });
+      else steps.push({ step: id, regions: [{ page: page.page, rect: step.rect }] });
+      step.run.expected = Math.max(step.run.expected, step.n); // a step can repeat its number on the next page
+      run = step.run;
+    }
     current = steps.at(-1);
   }
   for (const s of steps) delete s.ended;

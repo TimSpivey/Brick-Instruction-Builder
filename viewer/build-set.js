@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { logOf, stampOf, version } from './report.js';
 import { bookletsOf } from './booklets.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
+import { LAYOUT } from './step-layout.js';
+import { stepName } from './public/step-name.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -25,7 +27,8 @@ const modelsOf = (set, booklet) => path.join(ROOT, 'models', set, path.basename(
 const seconds = (since) => Math.round((Date.now() - since) / 1000);
 const pdfs = (set) => bookletsOf(ROOT, set);
 
-const YOUNG = 'Booklets for young children (4+) are laid out differently, and I cannot read those yet. Nothing is wrong with your files. Try a set for age 5 or older.';
+const POINT = 'If you can see where building starts, press Point out step 1 and draw a box around it.';
+const YOUNG = `${POINT} Booklets for young children (4+) have no numbered steps with a parts box, and I cannot read those yet.`;
 
 let job = null; // the run of this process
 
@@ -46,7 +49,7 @@ async function plan(set) {
 // Its model is that of the step before, so it needs none of its own. In a later booklet such a last step joins its model to the others.
 function onlyShows(set, scan, booklet, step, files) {
   const own = scan.booklets[0], before = files.get(step - 1);
-  if (own.booklet !== booklet || step !== own.steps.at(-1).step || !before) return false;
+  if (own.booklet !== booklet || own.steps.some((s) => s.step === step + 1) || !before) return false;
   const regions = regionsOf(set, own, step);
   return !own.pieces.some((p) => regions.some((r) => lies(p, r))) && !/^0 !APART /m.test(fs.readFileSync(before, 'utf8')); // !APART: another model still waits to be joined
 }
@@ -70,7 +73,9 @@ export async function buildStatus(set) {
   if (!mine && note.now && !elsewhere) stopped = { ...note.now, kind: 'cut off', reason: 'The build was cut off, because the viewer was closed or restarted.' };
   // The reason no longer holds once that step has a model.
   if (stopped?.step && stopped.kind !== 'guess' && steps.find((s) => s.booklet === stopped.booklet && s.step === stopped.step)?.built) stopped = null;
+  const scan = path.join(dataOf(set), 'scan.json');
   return {
+    read: fs.existsSync(scan) ? fs.statSync(scan).mtimeMs : null, // when the booklets were read, for a viewer that has the steps open
     running: !!mine || elsewhere, stopping: !!mine?.stopping, busy: job && !mine ? job.set : null,
     now: mine || elsewhere ? { ...note.now, seconds: seconds(note.now?.since ?? Date.now()) } : null,
     last: note.steps?.at(-1) ?? null, stopped: stopped && { ...stopped, output: undefined, advice: adviceFor(stopped) }, next,
@@ -124,6 +129,13 @@ export function takeBack(set) {
 export function placedByHand(set, booklet, step) {
   const note = json(noteOf(set), {}), { stopped } = note;
   if (job?.set === set || !stopped || stopped.booklet !== booklet || step < stopped.step - 1 || step > stopped.step) return;
+  note.stopped = null;
+  save({ set, note });
+}
+// The steps of a booklet were found again, so a reason for stopping there no longer holds.
+export function stepsChanged(set, booklet) {
+  const note = json(noteOf(set), {}), { stopped } = note;
+  if (job?.set === set || !stopped || (stopped.step && stopped.booklet !== booklet)) return;
   note.stopped = null;
   save({ set, note });
 }
@@ -194,6 +206,14 @@ async function run(mine) {
     if (mine.stopping) return user();
     if (result.late || result.code) return halt('error', reading ? 'The booklets could not be read.' : 'The parts could not be looked up.', result);
   }
+  // This program has learned to find steps better since the set was read. Only for a set without models, as those belong to the steps they were made for.
+  if (json(scan, null).layout !== LAYOUT && !(await plan(set)).some((s) => s.built)) {
+    at({ doing: 'Finding the steps in the booklets' });
+    const result = await program(mine, ['scan.js', set, '--steps'], 30);
+    if (!result.code && !mine.stopping) await program(mine, ['identify.js', set], 30); // it may know more parts by now
+    if (mine.stopping) return user();
+    if (result.late || result.code) return halt('error', 'The booklets could not be read.', result);
+  }
   const found = json(scan, null);
   // A new set can have pieces that were not in the tables yet when those were downloaded.
   const lacks = () => { const all = json(parts, {}); return found.inventory.filter((p) => !all[p.element]).length; };
@@ -211,7 +231,7 @@ async function run(mine) {
     if (files.has(step) || onlyShows(set, found, booklet, step, files)) continue;
     at({ booklet, step });
     const marked = await markedWrong(set, booklet, step, files);
-    if (marked) return halt('marked', `You marked a piece in step ${marked} as wrong, and this step would be built on top of it.`);
+    if (marked) return halt('marked', `You marked a piece in ${stepName(marked)} as wrong, and this step would be built on top of it.`);
     const unknown = unknownPiece(set, found, booklet, step);
     if (unknown) return halt('part', unknown);
     if (joinsHere(set, found, booklet, step)) {
@@ -234,13 +254,13 @@ async function run(mine) {
     if ((result.late || mine.stopping) && !/^Wrote /m.test(result.output) && fs.existsSync(file) && fs.statSync(file).birthtimeMs >= mine.note.now.since && !fs.readFileSync(file, 'utf8').endsWith('\n')) fs.unlinkSync(file);
     if (fs.existsSync(file)) {
       mine.note.steps.push({ booklet, step, seconds: took, ...(/^Wrote /m.test(result.output) ? {} : { elsewhere: true }) });
-      mine.tell(`Step ${step} of ${booklet}: ${took} s`);
+      mine.tell(`S${stepName(step).slice(1)} of ${booklet}: ${took} s`);
       if (guess && /^NOT WRITTEN: /m.test(result.output)) return halt('guess', 'This is my best guess for this step, as I am not sure of it.', result);
       continue;
     }
     if (mine.stopping) return user();
     if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.`, result);
-    return halt(result.code === 2 ? /this picture does not show/.test(result.output) ? 'before' : 'unsure' : 'failed', plainly(result, step, found.booklets.findIndex((b) => b.booklet === booklet)), result, /Step 1 has 0 new pieces/.test(result.errors) && YOUNG);
+    return halt(result.code === 2 ? /this picture does not show/.test(result.output) ? 'before' : 'unsure' : 'failed', plainly(result, step, found.booklets.findIndex((b) => b.booklet === booklet)), result, /^Error: Step \d+ has 0 new pieces/m.test(result.errors) && YOUNG);
   }
   return null;
 }
@@ -284,14 +304,14 @@ function plainly({ output, errors, code }, step, index) {
   if (refused.length) return refused.map((r) => (r.includes('does not match') ? 'I found a place for the new pieces, but it does not look enough like the picture.'
     : r.includes('arrows do not end') ? 'A piece is drawn lifted off the model, and I cannot find the place its arrows point to.'
     : r.includes('rival') ? 'Two places for the new pieces fit the picture about equally well, and I cannot tell which is right.'
-      : /this picture does not show/.test(r) ? `Step ${step - 1} looks wrong: this picture does not show ${r.match(/show (\S+)/)[1]} where that step has it. Look at step ${step - 1} first.` : r)).join(' ');
+      : /this picture does not show/.test(r) ? `S${stepName(step - 1).slice(1)} looks wrong: this picture does not show ${r.match(/show (\S+)/)[1]} where that step has it. Look at that step first.` : r)).join(' ');
   const [, type, text] = errors.match(/^(?:Uncaught )?(\w*Error)(?: \[\w+\])?: (.*)$/m) ?? [];
   if (type !== 'Error') return `The program broke down on this step${text ? ` (${text})` : ` (it ended with code ${code})`}. That is a fault in the program, not in the booklet.`;
   if (/no new pieces, and no model waits/.test(text)) return index > 0 ? 'It adds no pieces. It probably joins this booklet\'s model to that of the booklets before it, and I could not tell how.' : 'It adds no pieces, and I do not know what it changes.';
-  const many = text.match(/^Step 1 has (\d+) new pieces/);
+  const many = text.match(/^Step \d+ has (\d+) new pieces/);
   if (many) return many[1] === '0' ? 'I found no new pieces for it on the page.' : `It starts with ${many[1]} pieces at once, and I can only start from one or two.`;
   if (/No red line/.test(text)) return 'I cannot see which pieces are new in this picture: there is no red line around them.';
-  return `I could not work it out: ${text.replace(/\.$/, '')}.`;
+  return `I could not work it out: ${text.replace(/\.$/, '').replace(/^Step \d+/, `S${stepName(step).slice(1)}`)}.`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -299,6 +319,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!/^\w+$/.test(set ?? '') || !(minutes > 0)) { console.error('Usage: node build-set.js <set> [--minutes <limit per step>]'); process.exit(1); }
   process.on('SIGINT', () => { try { stopBuild(set); } catch { process.exit(1); } });
   const { stopped } = await startBuild(set, { minutes, tell: console.log }), { built, total } = await buildStatus(set);
-  console.log(stopped ? `Stopped${stopped.step ? ` at step ${stopped.step} of ${stopped.booklet}` : ''}: ${stopped.reason}` : 'Done.', `${built} of ${total} steps have a model.`);
+  console.log(stopped ? `Stopped${stopped.step ? ` at ${stepName(stopped.step)} of ${stopped.booklet}` : ''}: ${stopped.reason}` : 'Done.', `${built} of ${total} steps have a model.`);
   process.exitCode = stopped ? 2 : 0;
 }

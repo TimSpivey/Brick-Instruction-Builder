@@ -22,6 +22,7 @@
         <button id="list-open" popovertarget="step-list">Step list</button>
         <a class="button" id="parts-link" href="/parts.html">Parts list</a>
       </div>
+      <button id="start" title="For when the steps were not found where building starts">Point out step 1</button>
       <button id="build" hidden>Build this set</button>
       <button id="report" title="Save what is on screen, so that Claude can look into it later">Report a problem</button>
       <div class="stepper">
@@ -36,10 +37,19 @@
       <label id="build-following"><input id="build-follow" type="checkbox" checked> Show each step as it is built</label>
       <button id="build-stop">Stop</button>
       <button id="build-look">Open this step</button>
+      <button id="build-start" title="Show me on the page where building starts">Point out step 1</button>
       <button id="build-guess" title="Puts the pieces where I think they go, and stops so that you can look">Use the best guess</button>
       <button id="build-hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
       <button id="build-back" title="Removes the model of this step">Take the guess back</button>
     </div>
+    <form class="tools" id="start-form" hidden>
+      <span id="start-text" role="status"></span>
+      <span class="stepper"><button type="button" id="start-before" aria-label="Page before" title="Page before (Left arrow)">&#8249;</button><label>Page <input id="start-page" type="number" min="1"></label><span id="start-pages"></span><button type="button" id="start-next" aria-label="Next page" title="Next page (Right arrow)">&#8250;</button></span>
+      <button id="start-save">This is step 1</button>
+      <button type="button" id="start-more">A second build starts here</button>
+      <button type="button" id="start-undo" title="Forget what was pointed out in this booklet">Let the app find step 1</button>
+      <button type="button" id="start-cancel">Cancel</button>
+    </form>
     <form class="tools" id="report-form" hidden>
       <span id="report-about"></span><span id="report-piece" role="status"></span>
       <textarea id="report-note" maxlength="2000" rows="2" aria-label="What is wrong" placeholder="What is wrong? (optional)"></textarea>

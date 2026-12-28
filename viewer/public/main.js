@@ -8,6 +8,8 @@ import { createReport } from './report.js';
 import { createByHand } from './by-hand.js';
 import { openPiece, closePieces } from './piece-window.js';
 import { chooseBuilds } from './export-dialog.js';
+import { createStartStep } from './start-step.js';
+import { RUN, buildOf, numberOf, stepName } from './step-name.js';
 
 const $ = (id) => document.getElementById(id);
 const saved = new URLSearchParams(location.hash.slice(1));
@@ -43,7 +45,8 @@ const buildBar = createBuildBar({
   hand: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step) placeByHand(); },
   get busy() { return byHand.open; },
   nameOf: (booklet) => bookletName(`${setName()}/${booklet}`).toLowerCase(),
-  scanned() { if (set?.unscanned && set.set === setName()) { set = null; openBooklet(state.booklet, state.page); } },
+  scanned(read) { if (set?.set === setName() && !byHand.open && !pointer.open && read !== undefined && (set.read ?? null) !== read) reread(state.page, state.step); },
+  async point({ booklet } = {}) { if (booklet && booklet !== fileName()) await openBooklet(`${setName()}/${booklet}`); pointer.begin(); },
 });
 const byHand = createByHand({
   get set() { return setName(); },
@@ -59,12 +62,23 @@ const byHand = createByHand({
     const list = (n) => { // [3, 4, 5, 8] is "steps 3 to 5, 8"
       const runs = [];
       for (const s of n) if (runs.at(-1)?.at(-1) === s - 1) runs.at(-1).push(s); else runs.push([s]);
-      return `step${n.length > 1 ? 's' : ''} ${runs.map((r) => (r.length > 1 ? `${r[0]} to ${r.at(-1)}` : r[0])).join(', ')}`;
+      return `step${n.length > 1 ? 's' : ''} ${runs.map((r) => (r.length > 1 ? `${numberOf(r[0])} to ${numberOf(r.at(-1))}` : numberOf(r[0]))).join(', ')}`;
     };
     $('model-message').textContent = ['Saved.', saved.changed.length ? `The same pieces were moved in ${list(saved.changed)}.` : '', saved.stale.length ? `I could not change ${list(saved.stale)}, which still show the old model.` : '',
       saved.joinedLater ? 'A later booklet holds a copy of this model, which was not changed.' : '', saved.viewed ? '' : 'I could not find how the model stands on this page, so the printed picture may not lie over it well.'].filter(Boolean).join(' ');
   },
 }, modelView);
+const reread = (page, step = null) => { set = null; return openBooklet(state.booklet, page, step); }; // the steps were found again
+const pointer = createStartStep($('overlay'), {
+  get page() { return state.page; },
+  get pages() { return pageView.count; },
+  get starts() { return set?.starts?.[fileName()] ?? []; },
+  before: (page) => steps.filter((s) => Number.isInteger(s.step) && s.regions[0].page < page).length,
+  show: showPage,
+  changed() { closeStep(); showOverlay(); },
+  save: (start) => post('/api/start', { booklet: fileName(), start }),
+  async saved(page) { await reread(page); const first = steps.findLast((s) => numberOf(s.step) === 1 && s.regions[0].page <= page) ?? steps[0]; if (first) await openStep(first.step); await buildBar.load(); },
+});
 function placeByHand() {
   if (!Number.isInteger(state.step) || byHand.open) return;
   closePieces();
@@ -80,14 +94,13 @@ $('hand').onclick = placeByHand;
 const report = createReport({
   get booklet() { return fileName(); },
   get step() { return state.step; },
-  get title() { return state.step ? `${stepName(state.step).replace('Step', 'step')} of ${bookletName(state.booklet).toLowerCase()}` : `${bookletName(state.booklet).toLowerCase()} (no step is open)`; },
+  get title() { return state.step ? `${stepName(state.step)} of ${bookletName(state.booklet).toLowerCase()}` : `${bookletName(state.booklet).toLowerCase()} (no step is open)`; },
   get regions() { return activeStep()?.regions ?? []; },
   get hasModel() { return !!state.step && $('model-empty').hidden; },
   save: (body) => post('/api/report', body),
 }, checks, pageView, modelView);
 // "Booklet 2": where a booklet comes in its set.
 const bookletName = (path, paths = files.booklets.map((b) => b.path)) => `Booklet ${paths.filter((p) => p.split('/')[0] === path.split('/')[0]).indexOf(path) + 1}`;
-const stepName = (step) => (Number.isInteger(step) ? `Step ${step}` : step);
 const activeStep = () => steps.find((s) => s.step === state.step) ?? null;
 
 function saveState() {
@@ -119,6 +132,7 @@ async function loadSet(name) {
 const copy = (regions) => regions.map((r) => ({ page: r.page, rect: [...r.rect] }));
 async function openBooklet(path, page = 1, step = null) {
   if (!byHand.leave()) { $('booklet').value = state.booklet; return; }
+  pointer.close();
   closeStep();
   state.booklet = path;
   $('parts-link').href = '/parts.html?set=' + encodeURIComponent(setName());
@@ -135,7 +149,6 @@ async function openBooklet(path, page = 1, step = null) {
       return { step: s.step, detected: s.regions, corrected: !!mine, regions: copy(mine?.regions ?? s.regions) };
     });
     checks.load();
-    $('step-count').textContent = steps.length ? `of ${steps.at(-1).step}` : '';
     if (!await pageView.open('/booklets/' + path.split('/').map(encodeURIComponent).join('/'))) return;
     if (step && steps.some((s) => s.step === step)) await openStep(step, page);
     else await showPage(page);
@@ -145,9 +158,10 @@ async function openBooklet(path, page = 1, step = null) {
 
 // ---- Page ----
 function showOverlay() {
+  if (pointer.open) return pointer.draw(drawn?.page === state.page ? drawn : null);
   if (!drawn || drawn.page !== state.page) return overlay.render(null);
   const active = activeStep(), rect = active?.regions.find((r) => r.page === state.page)?.rect;
-  const all = set.booklets.find((b) => b.booklet === fileName())?.pieces ?? [];
+  const all = set?.booklets.find((b) => b.booklet === fileName())?.pieces ?? [];
   const pieces = rect ? all.filter((p) => p.page === state.page && contains(rect, [(p.rect[0] + p.rect[2]) / 2, (p.rect[1] + p.rect[3]) / 2])) : [];
   overlay.render(drawn, steps, active, pieces);
 }
@@ -163,16 +177,21 @@ async function showPage(page) {
 }
 
 // ---- Step ----
+// A booklet can have several builds that each count from 1: the one that is open, or else the one on this page.
+const buildHere = () => buildOf(state.step ?? steps.findLast((s) => Number.isInteger(s.step) && s.regions[0].page <= state.page)?.step ?? 1);
 function showStepTools() {
   const step = activeStep();
   report.moved();
-  $('step').value = Number.isInteger(step?.step) ? step.step : ''; // a minifigure's steps have names
+  pointer.render();
+  $('step').value = Number.isInteger(step?.step) ? numberOf(step.step) : ''; // a minifigure's steps have names
+  const build = buildHere(), many = steps.some((s) => buildOf(s.step) > 1);
+  $('step-count').textContent = steps.length ? `of ${numberOf(steps.findLast((s) => Number.isInteger(s.step) && buildOf(s.step) === build)?.step ?? steps.at(-1).step)}${many ? `, build ${build}` : ''}` : '';
   $('step-tools').hidden = !step;
   $('split').classList.toggle('with-step', !!step);
   if (!step) return;
   const pages = step.regions.map((r) => r.page);
   // A step over several pages gets a button for each of them.
-  $('step-pages').replaceChildren(`${stepName(step.step)} on page${pages.length > 1 ? 's' : ''} `, ...(pages.length < 2 ? pages : pages.map((page) => {
+  $('step-pages').replaceChildren(`${stepName(step.step).replace(/^s/, 'S')} on page${pages.length > 1 ? 's' : ''} `, ...(pages.length < 2 ? pages : pages.map((page) => {
     const button = Object.assign(document.createElement('button'), { textContent: page, onclick: () => showPage(page) });
     button.setAttribute('aria-pressed', page === state.page);
     return button;
@@ -182,6 +201,7 @@ function showStepTools() {
   $('rect-reset').hidden = !step.corrected;
 }
 async function openStep(n, page) {
+  pointer.close();
   const step = steps.find((s) => s.step === n);
   if (!step || state.step !== n && !byHand.leave()) return;
   if (state.step !== n) closePieces();
@@ -256,14 +276,14 @@ async function showModel() {
   const again = !!file && !!shown?.startsWith(`${file.path}|${state.step}|`);
   shown = key;
   if (!again) checks.show(null);
-  $('model-title').textContent = `${bookletName(state.booklet)}, ${stepName(state.step).replace('Step', 'step')}`;
+  $('model-title').textContent = `${bookletName(state.booklet)}, ${stepName(state.step)}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
   $('hand').hidden = !Number.isInteger(state.step) || from !== state.step;
   $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = !file;
   if (from !== state.step) {
     $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
-    $('model-message').textContent = `This step adds no pieces. It shows the finished model of step ${from}.`;
+    $('model-message').textContent = `This step adds no pieces. It shows the finished model of ${stepName(from)}.`;
   }
   if (!again) { $('compare-tools').hidden = true; $('print-mix').value = 0; }
   if (!file) {
@@ -393,7 +413,11 @@ $('booklet').onchange = (e) => openBooklet(e.target.value);
 $('zoom-in').onclick = () => pageView.zoomBy(1.25);
 $('zoom-out').onclick = () => pageView.zoomBy(0.8);
 $('zoom-fit').onclick = () => pageView.fit();
-$('step').onchange = (e) => { (steps.length && e.target.value ? openStep(clamp(e.target.valueAsNumber, 1, steps.at(-1).step)) : closeStep()); $('step').value = state.step ?? ''; };
+$('step').onchange = (e) => {
+  const build = buildHere(), own = steps.filter((s) => Number.isInteger(s.step) && buildOf(s.step) === build);
+  if (own.length && e.target.value) openStep((build - 1) * RUN + clamp(e.target.valueAsNumber, 1, numberOf(own.at(-1).step))); else closeStep();
+  $('step').value = Number.isInteger(state.step) ? numberOf(state.step) : '';
+};
 $('step-prev').onclick = () => moveStep(-1);
 $('step-next').onclick = () => moveStep(1);
 $('step-close').onclick = closeStep;
@@ -401,10 +425,10 @@ $('view-reset').onclick = () => modelView.resetView();
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || $('export-dialog').open || $('add-dialog').open || e.target.closest?.('input, select, textarea, #divider')) return;
-  const action = {
+  const action = (pointer.open ? { ArrowLeft: () => pointer.turn(-1), ArrowRight: () => pointer.turn(1), Escape: pointer.close } : {
     ArrowLeft: () => moveStep(-1), ArrowRight: () => moveStep(1),
     ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : byHand.stop() || checks.stop() || closeStep()),
-  }[e.key];
+  })[e.key];
   if (action) { e.preventDefault(); action(); }
 });
 

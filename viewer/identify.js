@@ -14,6 +14,7 @@ const LIBRARY = path.join(ROOT, 'ldraw'), UNOFFICIAL = path.join(ROOT, 'ldraw-un
 const OTHER_NUMBER = {
   36752: ['36752c02', 'LDraw has several versions of these wands, and this one looks closest'],
   98560: ['3684c', 'LDraw files it under 3684c'],
+  '30237b': ['30237', 'LDraw only has it with the older U-shaped clip'],
   92338: ['92338-f1', 'LDraw shows the chain pulled straight'],
 };
 

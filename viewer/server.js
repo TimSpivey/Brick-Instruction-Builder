@@ -4,6 +4,7 @@
 // Writes only what is corrected or checked in the viewer: ../data/<set>/step-rectangles.json, pieces.json, checks.json and part-checks.json.
 // The "Add a set" button puts booklets in ../booklets (see add-set.js).
 // The "Report a problem" button writes a folder in ../reports (see report.js).
+// "Point out step 1" writes ../data/<set>/starts.json and finds the steps of that booklet again (see start-step.js).
 // "Place by hand" writes the model of one step, and changes the later steps that show its pieces (see by-hand.js).
 // The "Build this set" button also lets build-set.js write the models that are missing.
 import http from 'node:http';
@@ -14,10 +15,12 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps, listBuilds } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
-import { buildStatus, placedByHand, startBuild, stopBuild, takeBack } from './build-set.js';
+import { buildStatus, placedByHand, startBuild, stepsChanged, stopBuild, takeBack } from './build-set.js';
 import { addStatus, cancelAdd, findBooklets, startAdd, takeBooklet } from './add-set.js';
 import { bookletsOf, inOrder } from './booklets.js';
 import { saveReport } from './report.js';
+import { saveStart } from './start-step.js';
+import { isFirst } from './public/step-name.js';
 import { handCheck, handSession, saveByHand } from './by-hand.js';
 import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
@@ -155,7 +158,7 @@ async function readSet(set) {
   const saved = await readJson(path.join(folder, 'pieces.json'), {});
   const parts = await readJson(path.join(folder, 'parts.json'), {}); // made by identify.js
   Object.assign(parts, saved.parts);
-  return { ...scan, rectangles: await readJson(path.join(folder, 'step-rectangles.json'), {}), parts, elements: saved.elements ?? {} };
+  return { ...scan, read: (await fsp.stat(path.join(folder, 'scan.json'))).mtimeMs, starts: await readJson(path.join(folder, 'starts.json'), {}), rectangles: await readJson(path.join(folder, 'step-rectangles.json'), {}), parts, elements: saved.elements ?? {} };
 }
 
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -253,7 +256,7 @@ async function readChecks(set, booklet) {
   for (const [step, model] of models) {
     const { state, changed, gone, wrong, earlier, except } = judged.get(step), before = models.get(step - 1);
     const worth = []; // why this step is a good one to check
-    if (before || step === 1) {
+    if (before || isFirst(step)) {
       const added = addedIn(models, step), small = (await Promise.all(added.map(isSmall))).filter(Boolean).length;
       if (small) worth.push(small > 1 ? `${small} small pieces` : 'a small piece');
       if (added.length > 2) worth.push(`${added.length} pieces at once`);
@@ -332,7 +335,12 @@ async function saveHand(folder, body) {
   placedByHand(body.set, body.booklet, body.step);
   return done;
 }
-const SAVE = { '/api/hand': saveHand, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+async function changeStart(folder, body) {
+  if ((await buildStatus(body.set)).running) throw bad('This set is being built. Stop the build first');
+  await saveStart(folder, body);
+  stepsChanged(body.set, body.booklet);
+}
+const SAVE = { '/api/start': changeStart, '/api/hand': saveHand, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.

@@ -1,4 +1,6 @@
 // The Checked, Wrong piece and Wrong orientation buttons of the open step, and the list of steps with what is known about them.
+import { buildOf, numberOf, stepName } from './step-name.js';
+
 const $ = (id) => document.getElementById(id);
 const make = (name, properties, ...children) => { const node = Object.assign(document.createElement(name), properties); node.append(...children); return node; };
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -62,8 +64,8 @@ export function createChecks(source, view) {
     $('wrong-form').hidden = !picked;
     if (picked) $('wrong-name').textContent = picked.name;
     $('wrong-list').replaceChildren(...[...c.wrong, ...c.earlier].map((m) => {
-      const line = make('li', {}, make('span', { textContent: `${m.step ? `Step ${m.step}: ` : ''}${m.name}${m.kind === 'orientation' ? `, wrong orientation${m.hint ? ` (${m.hint})` : ''}` : ''}${m.note ? `: “${m.note}”` : ''}` }));
-      line.append(m.step ? make('button', { textContent: `Open step ${m.step}`, onclick: () => source.open(m.step) })
+      const line = make('li', {}, make('span', { textContent: `${m.step ? `S${stepName(m.step).slice(1)}: ` : ''}${m.name}${m.kind === 'orientation' ? `, wrong orientation${m.hint ? ` (${m.hint})` : ''}` : ''}${m.note ? `: “${m.note}”` : ''}` }));
+      line.append(m.step ? make('button', { textContent: `Open ${stepName(m.step)}`, onclick: () => source.open(m.step) })
         : make('button', { textContent: 'Remove mark', onclick: () => save({ action: 'unmark', piece: m.piece }) }));
       return line;
     }));
@@ -97,12 +99,13 @@ export function createChecks(source, view) {
     const had = document.activeElement?.closest?.('#list-steps button')?.dataset.step;
     $('list-steps').replaceChildren(...rows.flatMap(({ step, booklet, number, c }, i) => {
       const state = c ? stateOf(c) : 'empty';
-      const button = make('button', { onclick: () => source.open(step, booklet) }, make('b', { textContent: step }), make('span', { className: 'state ' + state, textContent: c ? labelOf(c) : STATES.empty }),
+      const button = make('button', { onclick: () => source.open(step, booklet) }, make('b', { textContent: numberOf(step) }), make('span', { className: 'state ' + state, textContent: c ? labelOf(c) : STATES.empty }),
         make('span', { className: 'why', textContent: !c || state === 'checked' ? '' : c.worth.join(', ') }));
       button.dataset.step = `${booklet}/${step}`;
       if (step === source.step && booklet === source.booklet) button.setAttribute('aria-current', 'step');
       const row = make('li', {}, button);
-      return rows[i - 1]?.booklet === booklet ? [row] : [make('li', {}, make('h3', { textContent: `Booklet ${number} (${booklet.replace(/\.pdf$/i, '')})` })), row];
+      const before = rows[i - 1]?.booklet === booklet ? rows[i - 1].step : null, builds = rows.some((r) => r.booklet === booklet && buildOf(r.step) > 1);
+      return before !== null && buildOf(before) === buildOf(step) ? [row] : [make('li', {}, make('h3', { textContent: `Booklet ${number} (${booklet.replace(/\.pdf$/i, '')})${builds ? `, build ${buildOf(step)}` : ''}` })), row];
     }));
     if (had) $('list-steps').querySelector(`[data-step="${had}"]`)?.focus({ preventScroll: true });
   }

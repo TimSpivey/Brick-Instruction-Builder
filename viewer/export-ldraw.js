@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { strips, modelNames } from './public/decal-shape.js';
+import { RUN, buildOf, numberOf, stepName } from './public/step-name.js';
 import { compare, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 import { zip, zipWithParts } from './zip-parts.js';
 import { place, shape } from './ldraw-shape.js';
@@ -32,12 +33,14 @@ const cannot = (message) => Object.assign(new Error(message), { status: 400 }); 
 const isStep = (line) => /^\s*0\s+STEP\b/i.test(line);
 
 async function readSteps(set, name, until) {
-  const files = [...await stepFiles(path.join(ROOT, 'models', set, name))].filter(([step]) => until === null || step <= until);
+  let files = [...await stepFiles(path.join(ROOT, 'models', set, name))];
+  const build = buildOf(until ?? files.at(-1)?.[0]), start = (build - 1) * RUN; // a build with its own numbers is exported by itself
+  files = files.filter(([step]) => buildOf(step) === build && (until === null || step <= until));
   if (!files.length) throw cannot('No step has a model yet');
-  if (until !== null && files.at(-1)[0] !== until) throw cannot(`Step ${until} has no model`);
+  if (until !== null && files.at(-1)[0] !== until) throw cannot(`S${stepName(until).slice(1)} has no model`);
   const steps = new Map();
   for (const [step, file] of files) {
-    if (step !== steps.size + 1) throw cannot(`Step ${steps.size + 1} has no model`);
+    if (step !== start + steps.size + 1) throw cannot(`S${stepName(start + steps.size + 1).slice(1)} has no model`);
     const [main, ...submodels] = splitSections(await fsp.readFile(file, 'utf8'), path.basename(file));
     const apart = main.lines.flatMap((l) => l.match(/^\s*0 !APART\s+(\d[\d\s,]*)$/)?.[1].trim().split(/[\s,]+/).map(Number) ?? []);
     steps.set(step, { step, apart, onto: main.lines.some((l) => /^\s*0 !ONTO\s/.test(l)), lines: main.lines.filter(isPiece).map((l) => l.trim()), all: await readPlacements(file),
@@ -86,7 +89,7 @@ async function writeBuild(build, steps, name, about, beside = []) {
   const out = [`0 FILE ${name}`, `0 ${about}`, `0 Name: ${name}`, '0 Author: Brick Instruction Builder'];
   const others = (list) => list.flatMap((b) => [`0 // ${stepRange(b.build)}, a separate build`, b.line, '0 STEP']);
   out.push(...others(beside.filter((b) => b.build.number < build.number)));
-  for (const [step, lines] of starts) if (lines.length) out.push(`0 // Step ${step}`, ...lines, '0 STEP');
+  for (const [step, lines] of starts) if (lines.length) out.push(`0 // Step ${numberOf(step)}`, ...lines, '0 STEP');
   out.push(...others(beside.filter((b) => b.build.number > build.number)));
   const joined = new Map(); // submodel -> the build it is
   for (const { step, build: other } of build.joined) {
@@ -100,7 +103,8 @@ async function writeBuild(build, steps, name, about, beside = []) {
   for (const b of beside) out.push('', ...await writeBuild(b.build, steps, b.name, `${stepRange(b.build)}, a separate build`));
   return out;
 }
-const stepRange = ({ steps }) => (steps.length > 1 ? `Steps ${steps[0]} to ${steps.at(-1)}` : `Step ${steps[0]}`);
+const ofBuild = (step) => (buildOf(step) > 1 ? ` of build ${buildOf(step)}` : '');
+const stepRange = ({ steps }) => (steps.length > 1 ? `Steps ${numberOf(steps[0])} to ${numberOf(steps.at(-1))}` : `Step ${numberOf(steps[0])}`);
 
 // The box around placed pieces: [lowest x y z, highest x y z]. In LDraw y points down.
 function boxAround(pieces) {
@@ -304,12 +308,12 @@ export async function exportSteps(set, booklet, until = null, format = null, cho
   if (!builds.length) throw cannot('Pick at least one build');
   if (builds.length > 1 && (choice.oneFile ?? await inOneFile(set))) {
     const size = (b) => steps.get(b.steps.at(-1)).all.length, main = builds.reduce((a, b) => (size(b) > size(a) ? b : a));
-    const beside = standBeside(main, builds.filter((b) => b !== main), steps), last = Math.max(...builds.flatMap((b) => b.steps)), which = builds.length === every.length ? `steps 1 to ${last}` : `builds ${builds.map((b) => b.number).join(' and ')} up to step ${last}`, title = `${set}-${name}-${which.replaceAll(' ', '-')}.ldr`, all = [...steps.get(main.steps.at(-1)).all];
+    const beside = standBeside(main, builds.filter((b) => b !== main), steps), last = Math.max(...builds.flatMap((b) => b.steps)), which = builds.length === every.length ? `steps 1 to ${numberOf(last)}${ofBuild(last)}` : `builds ${builds.map((b) => b.number).join(' and ')} up to ${stepName(last)}`, title = `${set}-${name}-${which.replaceAll(' ', '-')}.ldr`, all = [...steps.get(main.steps.at(-1)).all];
     for (const b of beside) all.push(...await readPlacements('beside.ldr', ['0 FILE beside.ldr', b.line, `0 FILE ${b.name}`, ...steps.get(b.build.steps.at(-1)).all.map((p) => `1 ${p}`)].join('\n')));
     return [await finish(title, await writeBuild(main, steps, title, `Set ${set}, booklet ${name}, ${which}`, beside), { step: last, all }, set, name, format)];
   }
   return Promise.all(builds.map(async (build) => {
-    const first = build.steps[0], end = build.steps.at(-1), range = first === end ? `step ${end}` : `steps ${first} to ${end}`, part = every.length > 1 ? `-build-${build.number}` : '';
+    const first = build.steps[0], end = build.steps.at(-1), range = `${first === end ? `step ${numberOf(end)}` : `steps ${numberOf(first)} to ${numberOf(end)}`}${ofBuild(end)}`, part = every.length > 1 ? `-build-${build.number}` : '';
     const title = `${set}-${name}${part}-${range.replaceAll(' ', '-')}.ldr`;
     return finish(title, await writeBuild(build, steps, title, `Set ${set}, booklet ${name}, ${range}`), steps.get(build.steps.at(-1)), set, name, format);
   }));
@@ -327,10 +331,10 @@ export async function listBuilds(set, booklet, until) {
 
 // The model as it stands at one step.
 export async function exportStep(set, booklet, step, format = null) {
-  const name = booklet.replace(/\.pdf$/i, ''), steps = await readSteps(set, name, step), model = steps.get(step), title = `${set}-${name}-step-${step}.ldr`;
+  const name = booklet.replace(/\.pdf$/i, ''), steps = await readSteps(set, name, step), model = steps.get(step), title = `${set}-${name}-${stepName(step).replaceAll(' ', '-')}.ldr`;
   const older = new Set([...steps.values()].slice(0, -1).flatMap((s) => [...s.submodels.keys()]));
   for (const [sub, lines] of model.submodels) if (older.has(sub)) model.submodels.set(sub, lines.filter((l) => !isStep(l)));
-  return finish(title, [`0 FILE ${title}`, `0 Set ${set}, booklet ${name}, the model at step ${step}`, `0 Name: ${title}`, '0 Author: Brick Instruction Builder',
+  return finish(title, [`0 FILE ${title}`, `0 Set ${set}, booklet ${name}, the model at ${stepName(step)}`, `0 Name: ${title}`, '0 Author: Brick Instruction Builder',
     ...model.lines, '0 STEP', ...await writeSubmodels(model)], model, set, name, format);
 }
 

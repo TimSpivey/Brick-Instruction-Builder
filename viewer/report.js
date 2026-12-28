@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { compare, describeMark, readPlacements, stepFiles } from './placements.js';
+import { isFirst, stepName } from './public/step-name.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -57,7 +58,7 @@ export async function saveReport(folder, body, nameOf) {
     if (copy !== null) models.push({ step: n, file: path.basename(file), text: copy, saved: (await fsp.stat(file)).mtime.toISOString(), pieces: await readPlacements(file, copy) });
   }
   const now = models.find((m) => m.step === step), before = models.find((m) => m.step === step - 1);
-  const change = now && (before || step === 1) ? compare(before?.pieces ?? [], now.pieces) : null;
+  const change = now && (before || isFirst(step)) ? compare(before?.pieces ?? [], now.pieces) : null;
   const expected = await Promise.all((own?.pieces ?? []).filter((p) => regions.some((r) => inBox(p, r))).map(async (p) => {
     const element = fixed.elements?.[p.picture] ?? p.element, { part, colour } = parts[element] ?? {};
     return `${p.quantity} x ${part ? `${await name(`${colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${part}.dat`)} (LEGO ID ${element}, part ${part}, color ${colour})` : `LEGO ID ${element ?? 'not recognized'}, no LDraw part`}${p.sure || fixed.elements?.[p.picture] ? '' : ', ID read from the picture, not sure'}`;
@@ -73,7 +74,7 @@ export async function saveReport(folder, body, nameOf) {
   const list = (lines, none) => (lines.length ? lines.map((l) => `- ${l}`).join('\n') : none);
   const placed = async (lines, none) => list(await Promise.all(lines.map(async (l) => `${await name(l)}: \`${l}\``)), none);
   const fence = (lines) => ['```', ...lines, '```'].join('\n');
-  const where = (s, b) => `step ${s} of ${b}`;
+  const where = (s, b) => `${stepName(s)} of ${b}`;
   const summary = [
     `# Set ${set}, ${step === null ? booklet : where(step, booklet)}`,
     `Reported ${new Date().toISOString()} with the "Report a problem" button.`,
@@ -92,7 +93,7 @@ export async function saveReport(folder, body, nameOf) {
       `The step on the page: ${JSON.stringify(regions)}${moved ? ', corrected by hand' : ''}`,
     ],
     '## Files',
-    list([...models.map((m) => `${m.file}: the model of step ${m.step}, ${m.pieces.length} pieces, saved ${m.saved}`), ...pictures.map(([f]) => `${f}: ${f === 'view.jpg' ? 'the 3D view as it was on screen' : `the step on page ${f.match(/\d+/)[0]}`}`),
+    list([...models.map((m) => `${m.file}: the model of ${stepName(m.step)}, ${m.pieces.length} pieces, saved ${m.saved}`), ...pictures.map(([f]) => `${f}: ${f === 'view.jpg' ? 'the 3D view as it was on screen' : `the step on page ${f.match(/\d+/)[0]}`}`),
       build && 'build.json: how the last build went, with the last lines of its output', log && 'step.log: what the program printed when the button built this step'].filter(Boolean), 'None.'),
     text(body.screen, 4000) && `## Messages on screen\n\n${fence(text(body.screen, 4000).split('\n'))}`,
     text(body.errors, 6000) && `## Errors in the page\n\n${fence(text(body.errors, 6000).split('\n'))}`,

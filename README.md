@@ -22,6 +22,8 @@ To look at the sets that are in this repository already, run `get-downloads.cmd`
 
 If LEGO's website does not list the set, choose the PDFs from your PC in the same window. Booklets without step numbers, as in sets for age 4+, cannot be read yet.
 
+If the app missed where building starts, press **Point out step 1**, go to the page with the arrows, and drag a box around step 1: its parts, its number and its picture. The steps are then found again from there. If the app had found steps before that page, choose whether to leave them out, or whether this is one more build in the same booklet that starts counting at 1 again. A booklet with several builds shows them as "build 1" and "build 2"; their files are `step-001.ldr` and `step-10001.ldr`. Steps that have a model already never move to another page.
+
 ## What is where
 
 | Folder | What it holds | In this repository |
@@ -30,6 +32,7 @@ If LEGO's website does not list the set, choose the PDFs from your PC in the sam
 | `models\<set>\<booklet>\step-NNN.ldr` | One LDraw model per step | Yes |
 | `data\<set>\scan.json` | Steps and pieces found in the booklets | Yes |
 | `data\<set>\parts.json` | LEGO ID to LDraw part and color | Yes |
+| `data\<set>\starts.json` | Where step 1 was pointed out by hand | Yes |
 | `data\<set>\step-rectangles.json`, `pieces.json` | Corrections made by hand in the viewer | Yes |
 | `data\<set>\checks.json` | Steps confirmed as right and pieces marked wrong, with their exact placements | Yes |
 | `data\<set>\pieces\` | Piece pictures cut out of the booklets | No, LEGO's artwork |

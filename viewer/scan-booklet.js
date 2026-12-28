@@ -1,6 +1,6 @@
 // Reads one booklet and prints what it finds as JSON: step numbers, parts boxes,
 // the pieces in them and (in the last booklet) the parts list at the back.
-// Usage: node scan-booklet.js <pdf> <folder for piece pictures>
+// Usage: node scan-booklet.js <pdf> <folder for piece pictures, or --steps to cut none out>
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
@@ -12,7 +12,8 @@ const SCALE = 4;          // pixels per PDF point for the piece pictures
 const { OPS } = pdfjs;
 
 const doc = await pdfjs.getDocument({ url: pdf, verbosity: 0, standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' }).promise;
-fs.mkdirSync(crops, { recursive: true });
+const bare = crops === '--steps';
+if (!bare) fs.mkdirSync(crops, { recursive: true });
 const pages = [];
 
 for (let n = 1; n <= doc.numPages; n++) {
@@ -21,10 +22,10 @@ for (let n = 1; n <= doc.numPages; n++) {
   const texts = (await page.getTextContent()).items.filter((t) => t.str.trim()).map((t) => ({
     s: t.str.trim(), size: t.height, x: t.transform[4], y: height - t.transform[5], w: t.width,
   }));
-  const { images, lines } = await pictures(page, height, OPS);
+  const { images, lines, frames } = await pictures(page, height, OPS);
   const unique = new Map(texts.map((t) => [`${t.s}|${t.size.toFixed(0)}|${t.x.toFixed(0)}|${t.y.toFixed(0)}`, t]));
   const all = [...unique.values()];
-  const out = { page: n, width, height, lines, big: all.filter((t) => t.size > 20), pieces: [], boxes: [], substeps: 0 };
+  const out = { page: n, width, height, lines, big: all.filter((t) => t.size > 20), digits: all.filter((t) => t.size > 11 && /^\d+$/.test(t.s)), pieces: [], boxes: [], substeps: 0 };
 
   // A picture can be cut into slices side by side, where the page lays another one over it.
   for (let i = 0; i < images.length; i++) for (const o of images) {
@@ -51,12 +52,13 @@ for (let n = 1; n <= doc.numPages; n++) {
   for (const p of out.pieces) {
     if (p.element) continue;
     const [x, y] = [(p.label[0] + p.label[2]) / 2, (p.label[1] + p.label[3]) / 2];
-    const box = images.filter((r) => r[2] - r[0] > 40 && r[2] - r[0] < width * 0.97 && r[3] - r[1] > 25 && r[3] - r[1] < height * 0.6 && r[0] < x && r[2] > x && r[1] < y && r[3] > y + 1)
+    const around = (list) => list.filter((r) => r[2] - r[0] > 40 && r[2] - r[0] < width * 0.97 && r[3] - r[1] > 25 && r[3] - r[1] < height * 0.6 && r[0] < x && r[2] > x && r[1] < y && r[3] > y + 1)
       .sort((a, b) => (a[2] - a[0]) * (a[3] - a[1]) - (b[2] - b[0]) * (b[3] - b[1]))[0];
+    const box = around(images) ?? around(frames); // some booklets draw the parts box as a shape (60494)
     if (box && !out.boxes.some((b) => b.every((v, i) => Math.abs(v - box[i]) < 3))) out.boxes.push(box);
   }
 
-  if (out.pieces.some((p) => p.rect)) {
+  if (!bare && out.pieces.some((p) => p.rect)) {
     const viewport = page.getViewport({ scale: SCALE });
     const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
     await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;

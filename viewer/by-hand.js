@@ -12,12 +12,14 @@ import { connectors } from './connectors.js';
 import { overlap } from './overlaps.js';
 import { compare, readPlacement, readPlacements, stepFiles } from './placements.js';
 import { stampOf } from './report.js';
+import { buildOf, isFirst, stepName } from './public/step-name.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const EYE = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } };
+const after = (step, n) => n > step && buildOf(n) === buildOf(step); // a later step of the same build
 const number = (step) => String(step).padStart(3, '0');
 const folderOf = (set, booklet) => path.join(ROOT, 'models', set, path.basename(booklet, '.pdf'));
 const placesOf = (set, booklet, step) => path.join(ROOT, 'data', set, 'places', `${path.basename(booklet, '.pdf')}-step-${number(step)}.json`);
@@ -49,8 +51,8 @@ async function look(set, booklet, step, alone, split) {
   if (!own) throw bad('Unknown step');
   const files = await stepFiles(folderOf(set, booklet)), fixed = json(path.join(data, 'pieces.json')), parts = { ...json(path.join(data, 'parts.json')), ...fixed.parts };
   const read = async (n) => (files.has(n) ? { file: files.get(n), text: await fsp.readFile(files.get(n), 'utf8') } : null);
-  const now = await read(step), prior = step > 1 ? await read(step - 1) : null;
-  if (step > 1 && !prior) throw bad(`Step ${step - 1} has no model yet, and this step stands on it`);
+  const now = await read(step), prior = !isFirst(step) ? await read(step - 1) : null;
+  if (!isFirst(step) && !prior) throw bad(`S${stepName(step - 1).slice(1)} has no model yet, and this step stands on it`);
   if ([now, prior].some((m) => m && /^0 !ONTO /m.test(m.text))) throw bad('In this step a whole booklet is joined to the others. That cannot be changed by hand yet');
   const regions = json(path.join(data, 'step-rectangles.json'))[`${booklet}/${step}`]?.regions ?? own.regions;
   const lies = (p, { page, rect: [l, t, r, b] }) => { const x = (p.rect[0] + p.rect[2]) / 2, y = (p.rect[1] + p.rect[3]) / 2; return p.page === page && x > l && x < r && y > t && y < b; };
@@ -60,10 +62,10 @@ async function look(set, booklet, step, alone, split) {
   const priorApart = prior ? apartOf(prior.text) : [], nowApart = now && apartOf(now.text);
   const joins = !listed.length && priorApart.length > 0;
   if (!listed.length && !joins && !now) throw bad('This step adds no pieces, so there is nothing to place');
-  if (now) alone = step > 1 && nowApart.length > priorApart.length;
-  alone = !!alone && !joins && step > 1;
+  if (now) alone = !isFirst(step) && nowApart.length > priorApart.length;
+  alone = !!alone && !joins && !isFirst(step);
   const waits = joins ? await read(priorApart.at(-1)) : null;
-  if (joins && !waits) throw bad(`The model of step ${priorApart.at(-1)}, which this one joins, is not there`);
+  if (joins && !waits) throw bad(`The model of ${stepName(priorApart.at(-1))}, which this one joins, is not there`);
   const apart = joins ? apartOf(waits.text) : alone ? [...priorApart, step - 1] : priorApart;
   const before = joins ? waits : alone ? null : prior;
 
@@ -107,9 +109,9 @@ export async function handSession({ set, booklet, step, alone, split }, pack, na
   for (const { part } of all) if (!join[part]) { try { join[part] = connectors(part).map((c) => [c.kind, ...c.at, ...c.way, ...c.show]); } catch { join[part] = []; } }
   return {
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },
-    items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins ? `The model of step ${step - 1}, ${i.pieces.length} pieces` : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
-    connectors: join, places: found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: step > 1 && !mine.now && !mine.joins, unknown: mine.unknown, stamp: mine.stamp,
-    exists: !!mine.now, joins: mine.joins, later: [...files.keys()].filter((n) => n > step).length,
+    items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins ? `The model of ${stepName(step - 1)}, ${i.pieces.length} pieces` : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
+    connectors: join, places: found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, unknown: mine.unknown, stamp: mine.stamp,
+    exists: !!mine.now, joins: mine.joins, later: [...files.keys()].filter((n) => after(step, n)).length,
   };
 }
 
@@ -158,7 +160,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
   const guess = guessView(mine, pieces);
   await change(file, text(guess, ''));
   const later = old.length ? await carryOn(files, step, old, anew, change) : { changed: [], stale: [] };
-  if (!old.length && moved.some(({ k }) => places[k])) later.stale = [...files.keys()].filter((n) => n > step);
+  if (!old.length && moved.some(({ k }) => places[k])) later.stale = [...files.keys()].filter((n) => after(step, n));
   // A step that had a model already knows how it stands on the page.
   const known = now && /^0 !PRINTED /m.test(now.text) && !/ is a guess$/m.test(now.text), seen = known ? guess : await viewOf(set, booklet, step);
   await writeWhole(file, text(seen ?? guess, seen ? '' : '; how it stands on the page is a guess'));
@@ -170,7 +172,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
 async function carryOn(files, step, old, fresh, change) {
   const changed = [], stale = [], was = old.map((p) => lineOf(p).slice(2));
   for (const [n, file] of files) {
-    if (n <= step) continue;
+    if (!after(step, n)) continue;
     const text = await fsp.readFile(file, 'utf8');
     if (apartOf(text).some((s) => s >= step)) continue; // this model waits there, and is not in it
     const { rows, inner } = await open(file, text).catch(() => ({ rows: [], inner: new Map() }));

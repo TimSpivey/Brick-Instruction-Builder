@@ -1,5 +1,7 @@
 // Draws the steps of a page on top of it: clickable outlines while no step is open,
 // otherwise the mask, the adjustable rectangle and the clickable pieces.
+import { stepName } from './step-name.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const make = (name, attributes, parent) => {
   const node = document.createElementNS(NS, name);
@@ -24,7 +26,7 @@ export function createOverlay(svg, { onStep, onPiece, onChange }) {
         if (region.page !== view.page) continue;
         const node = make('rect', { class: 'step' }, svg);
         place(node, region.rect);
-        make('title', {}, node).textContent = Number.isInteger(step.step) ? `Open step ${step.step}` : `Open ${step.step}`;
+        make('title', {}, node).textContent = `Open ${stepName(step.step)}`;
         node.addEventListener('click', () => onStep(step.step));
       }
     };

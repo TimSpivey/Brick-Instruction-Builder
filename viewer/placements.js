@@ -10,6 +10,7 @@
 // matter how the file is written or in which order. Try it with: node check-models.js <set>
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { buildOf } from './public/step-name.js';
 
 export const normalize = (name) => name.trim().replaceAll('\\', '/').toLowerCase();
 
@@ -105,8 +106,9 @@ function findMarked(mark, pieces) {
 // state: "wrong" (a marked piece is still there), "checked", "again" (it changed since) or null.
 export function judge(checks, booklet, models) {
   const result = new Map();
-  let known = []; // wrong pieces marked in earlier steps
+  let known = [], build = 1; // wrong pieces marked in earlier steps of the same build
   for (const [step, pieces] of [...models].sort((a, b) => a[0] - b[0])) {
+    if (buildOf(step) !== build) { known = []; build = buildOf(step); }
     const saved = checks[`${booklet}/${step}`] ?? {};
     const marks = (saved.wrong ?? []).map((mark) => ({ ...mark, now: findMarked(mark, pieces) }));
     const wrong = marks.filter((m) => m.now);
