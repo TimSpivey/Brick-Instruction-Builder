@@ -4,7 +4,7 @@ import { undersides } from './joints.js';
 import { ends } from './ends.js';
 import { pin, mouths } from './pins.js';
 import { plugs } from './plugs.js';
-import { recesses, rods } from './shadow.js';
+import { recesses, rods, hangs } from './shadow.js';
 
 // The corners of a part, for a piece that no stud holds: { kind: "corner", at, way, show }, "way" pointing out of the piece.
 // Only those on its outside count. A round piece has none, so there the middles of its underside and its top stand in for them.
@@ -91,6 +91,12 @@ export function connectors(part) {
   }
   for (const o of list) if (o.kind === 'hole' && deep(triangles, o.at, o.way).open) o.reach = 1000;
   if (!own) for (const { at, dir, long } of clips) for (const way of [dir, minus(dir)]) add('clip', at, way, along(at, way, -long / 2 - 0.4));
+  // A door: its hinge pins at the top and the bottom, which go into the holes of the frame. Then it is in its place, and can still swing.
+  for (const { x, y, z, long, whole } of hangs(part).filter((h) => h.group === 'door')) for (const way of [up, minus(up)]) {
+    const at = [x, y + way[1] * long / 2, z], near = (o) => (o.kind === 'peg' || o.kind === 'hole') && Math.hypot(o.at[0] - x, o.at[2] - z) < 2 && Math.abs(dot(o.way, up)) > 0.99 && Math.abs(o.at[1] - at[1]) < long / 3;
+    for (let i = list.length - 1; i >= 0; i--) if (near(list[i])) list.splice(i, 1); // not found as well as this
+    list.push({ kind: whole ? 'peg' : 'hole', at, way, show: along(at, way, whole ? 0.4 : -0.4) });
+  }
   // Nothing to go by at all: it is taken to stand on studs with the squares it covers.
   if (!list.length) {
     const points = shape(part).triangles.flatMap((t) => t.v), [x, y, z] = [0, 1, 2].map((k) => points.reduce(([a, b], v) => [Math.min(a, v[k]), Math.max(b, v[k])], [Infinity, -Infinity])), line = ([a, b]) => { const n = Math.max(1, Math.round((b - a) / 20)); return Array.from({ length: n }, (_, i) => (a + b) / 2 + (i - (n - 1) / 2) * 20); };

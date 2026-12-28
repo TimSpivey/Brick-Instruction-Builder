@@ -132,8 +132,22 @@ function outlined(model, piece, camera, { w, h, labels }) {
 const name = (p) => `${p.element} (${p.part})`;
 const lead = (list, best) => list.find((o) => o.piece.element !== best.piece.element)?.score.toFixed(3) ?? 'none';
 
+// A piece of a door, swung further open by some degrees.
+export function swingDoor(at, { x, z, way }, by) {
+  const a = by * way * Math.PI / 180, c = Math.cos(a), t = Math.sin(a);
+  return combine([x - c * x + t * z, 0, z - t * x - c * z, c, 0, -t, 0, 1, 0, t, 0, c], at).map((v) => Math.round(v * 1e6) / 1e6 || 0);
+}
 export function buildAssembly(pictures, pieces, views, clear = new Set(), log = console.log) {
   let left = [...pieces], built = [], camera = null, looked = 0;
+  // A door that hangs in its frame: which pieces turn with it, about which line, and how far it stands open.
+  let door = null;
+  const kept = () => door && { on: door.on.map((p) => built.indexOf(p)), x: door.x, z: door.z, way: door.way, deg: door.deg };
+  const hang = (leaf, frame, { x, z, shut, out }) => { const [px, , pz] = place(frame, [x, 0, z]); door = { on: [leaf], x: px, z: pz, way: shut[0] * out[1] - shut[1] * out[0], deg: 0 }; };
+  const swing = (deg) => {
+    if (!door || deg === door.deg) return;
+    for (const p of built) if (door.on.includes(p)) p.at = swingDoor(p.at, door, deg - door.deg);
+    door.deg = deg;
+  };
   const use = (piece, at) => { built.push({ ...piece, at }); left = left.filter((p) => p !== piece); };
   const bodies = () => built.map((p) => body(p.part, p.at));
   const colours = () => [0, ...built.map((p) => p.label)];
@@ -147,7 +161,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
       camera = ways[0].c;
     }
     // One piece and nothing left to add: this picture shows a sticker going on it (step 88).
-    if (built.length === 1 && !left.length) return;
+    if ((built.length === 1 || door) && !left.length) { if (built.length > 1) log(`Box ${n + 1}: nothing left to add, so this shows a sticker`); return; }
     const least = picture.w * picture.h * 0.004;
     const strokes = shapes(picture, (v) => v === RED, 12), least0 = Math.max(least / 8, 40), heads = strokes.filter((s) => s.dots.length >= least0);
     // The shaft can be cut off from its head by a pixel or two (step 34 of booklet 4).
@@ -548,7 +562,18 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
           else for (const h of hosts.filter((o, i) => o.score > 0.4 && hosts.findIndex((x) => x.q === o.q) === i)) ways.push({ host, guest, fit, q: h.q, score: h.score + like + drawnLines(host, h) });
         } else for (const h of hosts.filter((o, i) => hosts.findIndex((x) => x.q === o.q) === i)) {
           const g = built.length ? lay(cutOut(picture, other), built, camera, colours(), new Set()).score : recognise(picture, other, [guest], camera).find((o) => o.q === (h.q + fit.q) % 4)?.score ?? 0;
-if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit, q: h.q, score: h.score + g + drawnLines(host, h) }); continue; }
+if (!built.length) {
+            // The leaf is drawn as it hangs: shut, or swung open a quarter turn. The arrows end where its hinge goes into the frame.
+            const poses = [[(h.q + fit.q) % 4, g, 'shut']], frame = turned(h.q), at = combine(frame, fit.at), { hinge } = fit;
+            const dir = ([x, z]) => [frame[3] * x + frame[5] * z, frame[9] * x + frame[11] * z], shut = dir(hinge.shut), out = dir(hinge.out), turn = shut[0] * out[1] - shut[1] * out[0];
+            const swungAt = combine([0, 0, 0, 0, 0, -turn, 0, 1, 0, turn, 0, 0], [0, 0, 0, ...at.slice(3)]), open = [0, 1, 2, 3].find((q) => turned(q).slice(3).every((v, k) => Math.abs(v - swungAt[3 + k]) < 0.01));
+            poses.push([open, recognise(picture, other, [guest], camera).find((o) => o.q === open)?.score ?? 0, 'open']);
+            const mx = (other.box[0] + other.box[2]) / 2, my = (other.box[1] + other.box[3]) / 2, ends = hinge.y.map((y) => project(place(frame, [hinge.x, y, hinge.z]), camera)).map(([x, y]) => [h.x + x * camera.scale, h.y + y * camera.scale]);
+            const tips = arrows.map(({ box: [l, t, r, b] }) => [Math.abs(l - mx) > Math.abs(r - mx) ? l : r, Math.abs(t - my) > Math.abs(b - my) && arrows.length < 2 ? t : null, (t + b) / 2]);
+            const miss = tips.reduce((sum, [x]) => sum + Math.min(...ends.map((e) => Math.abs(e[0] - x))), 0) / tips.length / camera.scale;
+            for (const [, seen, told] of poses) if (h.score > 0.3 && seen > 0.3) ways.push({ host, guest, fit, q: h.q, score: h.score + seen + drawnLines(host, h) - miss / 40, told: `drawn ${told}, arrows end ${miss.toFixed(1)} off its hinge` });
+            continue;
+          }
           if (h.score < 0.2 || g < 0.4) continue;
           // The leaf is drawn as it hangs: closed, or swung open a quarter turn towards the side of the frame with the holes.
           const leaf = [guest.at[3], guest.at[9]], frame = turned(h.q), side = Math.sign(fit.at[2]) || 1, out = [frame[5] * side, frame[11] * side], own = combine(frame, fit.at);
@@ -570,11 +595,22 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
         const seat = combine(turned(q), fit.at);
         use(host, [...guest.at.slice(0, 3).map((v, k) => v - seat[k]), ...turned(q).slice(3)]);
       } else { use(host, turned(q)); use(guest, combine(turned(q), fit.at)); }
+      if (fit.kind === 'leaf') { const at = (p) => built.find((o) => o.element === p.element); hang(at(guest), at(host).at, fit.hinge); }
       const next = ways.find((o) => o !== best && (o.host !== host || o.guest !== guest || o.q !== q || o.fit !== fit));
       log(`Box ${n + 1}: ${name(guest)} goes into the opening of ${name(host)}${q === null ? '' : `, turn ${q}`}${best.told ? `, ${best.told}` : ''}, agreement ${best.score.toFixed(3)}, next best ${next?.score.toFixed(3) ?? 'none'}`);
       return true;
     }
     function inPlace(some = false) { for (;;) {
+      // A door can stand open in this picture, by any angle.
+      if (door && door.seen !== n) {
+        door.seen = n;
+        const look = (deg) => { swing(deg); const o = lay(picture, built, camera, colours(), new Set(left.map((p) => p.label))); return { deg, score: o.score + outlined(built.filter((p) => !door.on.includes(p)), door.on[0], o.camera, picture) }; };
+        const ways = Array.from({ length: 13 }, (_, k) => look(k * 7.5)).sort((a, b) => b.score - a.score), shut = ways.find((o) => !o.deg);
+        for (const by of [-5, -2.5, 2.5, 5]) if (ways[0].deg + by >= 0) ways.push(look(ways[0].deg + by));
+        const [open] = ways.sort((a, b) => b.score - a.score);
+        swing(open.score > shut.score + 0.02 ? open.deg : 0);
+        log(`Box ${n + 1}: the door stands ${door.deg ? `${door.deg} degrees open` : 'shut'}, agreement ${open.score.toFixed(3)}, shut ${shut.score.toFixed(3)}`);
+      }
       // Several clear pieces can be new at once, so then the first piece with a color of its own shows where the model is.
       const anchor = clear.size && !clear.has(built[0].label) && ![...built.slice(1), ...left].some((p) => p.element === built[0].element) && startOf(picture, { dots: Array.from(picture.labels.keys()).filter((i) => picture.labels[i]) }, [built[0]], camera, clear).find((o) => String(turned(o.q)) === String(built[0].at));
       const view = anchor?.score > 0.4 ? { camera: { ...camera, x: anchor.x, y: anchor.y } } : lay(picture, built, camera, colours(), new Set(left.map((p) => p.label)));
@@ -595,7 +631,7 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
           if (camera.roll === undefined) camera = { ...camera, around: fit.camera.around, up: fit.camera.up, scale: fit.camera.scale, roll: fit.camera.roll };
         }
       }
-      const now = draw(built, view.camera, picture.w, picture.h), open = picture.labels.map((v, i) => (v && !skip(v) && v !== DARK && !now[i] ? 1 : 0));
+      const now = draw(built, view.camera, picture.w, picture.h); let open = picture.labels.map((v, i) => (v && !skip(v) && v !== DARK && !now[i] ? 1 : 0));
       // Black pieces are printed as dark as the sides of studs, so each way to add one is drawn, and what gets dark there is compared.
       if (left.length && left.every((p) => p.colour === 0) && !clear.size) {
         const kinds = [...new Map(left.map((p) => [p.element, p])).values()], darkAt = (x, y) => x >= 0 && y >= 0 && x < picture.w && y < picture.h && picture.labels[y * picture.w + x] === DARK && now[y * picture.w + x] !== DARK;
@@ -623,7 +659,13 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       // A drawing never fits to the pixel, so slivers along the edges do not count.
       let core = open;
       for (let by = 0; by < 3; by++) core = core.map((v, i) => (v && core[i - 1] && core[i + 1] && core[i - picture.w] && core[i + picture.w] ? 1 : 0));
-      const [largest] = shapes({ ...picture, labels: core }, (v) => v, least / 6).sort((a, b) => b.dots.length - a.dots.length);
+      let [largest] = shapes({ ...picture, labels: core }, (v) => v, least / 6).sort((a, b) => b.dots.length - a.dots.length);
+      // The handle of a door lies wholly in front of the model. Then its color tells, when nothing built has it. (Without a door this found pieces a picture too early.)
+      if (door && !largest && !some && left.length && !clear.size) {
+        const fresh = new Set(left.map((p) => p.label).filter((v) => v !== DARK && !built.some((p) => p.label === v)));
+        const over = picture.labels.map((v, i) => (fresh.has(v) && now[i] ? 1 : 0)), [spot] = shapes({ ...picture, labels: over }, (v) => v, least / 6).sort((a, b) => b.dots.length - a.dots.length);
+        if (spot) { largest = spot; open = over; log(`Box ${n + 1}: a new piece in front of the model`); }
+      }
       if (!largest || (some && left.length < 2)) return;
       if (!left.length && largest.dots.length < 0.01 * picture.labels.filter((v) => v).length) return;
       if (!left.length) {
@@ -754,9 +796,16 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       const best = drawn[0], where = (o) => `${o.piece.element} turn ${o.q} at ${o.move.join(',')}`;
       use({ ...best.piece, shown: { n, camera: view.camera }, ...(best.on && best.at ? { pivot: best.on.at } : {}) }, best.at ?? landing(best.q, best.move, best.frame));
       left = left.filter((p) => p !== best.piece);
+      // What goes on the door turns with it.
+      if (door) { const p = built.at(-1); if (joinSpotsOn(door.on, [{ ...p, at: turned(best.q) }]).some((o) => landing(best.q, o.move, o.frame).every((v, k) => Math.abs(v - p.at[k]) < 0.1))) door.on.push(p); }
       log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, ${best.level} at ${best.move.join(',')}, agreement ${best.score.toFixed(3)}; ${drawn.length} of ${options.length} drawn${drawn[1] ? `, next ${where(drawn[1])} ${drawn[1].score.toFixed(3)}` : ''}`);
     } }
   });
+  if (door?.deg) {
+    // Half open is only for showing how it goes; it stands open for good when the last picture shows that.
+    if (door.seen === pictures.length - 1 && door.deg > 20) log(`The door stays ${door.deg} degrees open, as in the last picture`);
+    else swing(0);
+  }
   // The same piece again, without a word: when the parts list has more of it for each copy of the assembly, and there are exactly
   // as many places left beside the one that is there, it fills those (the stove's burners in step 102, the backs of the chairs in 117).
   const count = (list, p) => list.filter((o) => o.element === p.element).length, copies = Math.min(...built.map((p) => Math.floor(count(pieces, p) / count(built, p))));
@@ -782,5 +831,5 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
     log(`${name(ring[0])}: ${ring.length} around a ring, fanned out at ${ways[0].by} degrees ${ways[0].score.toFixed(3)}, at ${ways[1].by} ${ways[1].score.toFixed(3)}, square ${square.toFixed(3)}`);
     if (ways[0].score > square + 0.005) built = ways[0].model;
   }
-  return { built, left, camera }; // more pieces than the box shows can be loose, or the same assembly again
+  return { built, left, camera, door: kept() }; // more pieces than the box shows can be loose, or the same assembly again
 }

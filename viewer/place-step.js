@@ -22,7 +22,7 @@ import { shape, place, combine, inverse, turned, draw, layer, partLines, fit, pr
 import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed, turnSigns, redFaces, paintedArrows, fillWhite, fillStickers, redArrows, arrowHeads } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
-import { buildAssembly } from './assembly.js';
+import { buildAssembly, swingDoor } from './assembly.js';
 import { placeUnits, moved, landing } from './place-units.js';
 import { hingeOf, isTop, swing, sideways, ontoHinges, hung } from './hinges.js';
 import { takeLifted, recogniseLifted, seat } from './lifted.js';
@@ -265,6 +265,7 @@ if (joins) {
   if (region !== regions[0]) await open();
 }
 // A step can take a page of its own for numbered pictures of an assembly, and show on the next page where it goes (step 86).
+let doorway = null; // how the door of an assembly hangs, when it has one
 let benched = null, twice = 1, wheels = null;
 if (!opening && !joins && regions.length > 1) {
   const height = page.getViewport({ scale: 1 }).height;
@@ -355,7 +356,8 @@ if (onPole) {
   const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));
   const quick = byHand ? asGiven(rest) : plain ? boxModel(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: PARTS_VIEW[0], up: PARTS_VIEW[1], scale: before[2] * SCALE }) : null;
   if (quick) console.log(`  Pictures: ${quick.made.map((p) => `${p.part} ${p.at.slice(0, 3).join(',')}`).join('; ')}, explains ${quick.score.toFixed(3)} of the last one`);
-  const { built: made, left } = quick?.score > 0.7 ? { built: quick.made, left: quick.left } : buildAssembly(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views, see);
+  const { built: made, left, door } = quick?.score > 0.7 ? { built: quick.made, left: quick.left } : buildAssembly(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views, see);
+  if (door && made.length > door.on.length && !panes.length && twice === 1) doorway = door;
   for (const { pane, frame } of panes) {
     const at = made.find((p) => p.element === frame.element && !p.glazed);
     if (!at) throw new Error(`No frame left for ${pane.element}`);
@@ -743,6 +745,26 @@ function byEnds(blob, list, unit) {
   if (ends.length > 1 && ends[0].lines - ends[1].lines < 0.02) throw new Error(`Cannot tell which end of ${unit[0].element} shows`);
   return ends[0];
 }
+// The red shapes that are lines around a piece and not arrows. An arrow has a solid head and is straight; a line is thin all over and bends around its piece, and is open where the piece meets the model.
+function redLines({ w, h, labels }, unit) {
+  const seen = new Uint8Array(w * h), keep = new Uint8Array(w * h), red = (i) => labels[i] === RED;
+  let count = 0;
+  for (let from = 0; from < w * h; from++) {
+    if (!red(from) || seen[from]) continue;
+    const list = [from]; seen[from] = 1;
+    for (let n = 0; n < list.length; n++) { const x = list[n] % w; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = list[n] + dy * w + dx; if (x + dx >= 0 && x + dx < w && j >= 0 && j < w * h && red(j) && !seen[j]) { seen[j] = 1; list.push(j); } } }
+    if (list.length < 8 * unit * unit) continue;
+    // Its thickest place, and the room that its outer edge takes in.
+    const half = (i) => { for (let r = 1; ; r++) for (const d of [-r, r, -r * w, r * w, r * w + r, r * w - r, -r * w + r, -r * w - r]) if (!red(i + d)) return r; };
+    const thick = Math.max(...list.map(half)), points = list.map((i) => [i % w, Math.floor(i / w)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const side = (all) => { const out = []; for (const c of all) { while (out.length > 1 && (out.at(-1)[0] - out.at(-2)[0]) * (c[1] - out.at(-2)[1]) - (out.at(-1)[1] - out.at(-2)[1]) * (c[0] - out.at(-2)[0]) <= 0) out.pop(); out.push(c); } return out.slice(0, -1); };
+    const hull = [...side(points), ...side([...points].reverse())], area = Math.abs(hull.reduce((sum, a, n) => { const b = hull[(n + 1) % hull.length]; return sum + a[0] * b[1] - a[1] * b[0]; }, 0)) / 2;
+    if (thick > 1.2 * unit || area < 2.5 * list.length) continue;
+    count++;
+    for (const i of list) keep[i] = 1;
+  }
+  return { count, keep };
+}
 // The second picture has a red frame. What is outside it counts for nothing, as the frame cuts the model off.
 const settles = folds.length + tilts.length > 0;
 if (settles) {
@@ -757,7 +779,12 @@ const uncut = crooked.length ? new Uint16Array(whole.labels) : null;
 let blobs = settles || plain ? [] : threaded ? startOnAxle() : !opening || opens ? takeLifted(whole, 60 * SCALE * SCALE, [[0, -1], ...(before ? framesOf(built).map((f) => { const [x, y] = project(f.at.slice(3).filter((_, k) => k % 3 === 1).map((v) => -v), { around: before[0], up: before[1] }), n = Math.hypot(x, y) || 1; return [x / n, y / n]; }) : [])], begins ? units.length : 0, ghost && begins, new Set(begins ? units.flat().map((p) => p.label).filter((v) => v !== DARK && v !== built[0].label) : [])) : []; // new pieces drawn apart from the model
 if (uncut && blobs.length === 1 && blobs[0].beside > 0.03) { console.log(`  It stands against the model for ${(100 * blobs[0].beside).toFixed()}% of its edge, so it is in place`); whole.labels.set(uncut); blobs = []; }
 // What is left of the arrows lies over the pieces that are in place already, and is no line around them.
-if (ghost && begins && blobs.length && blobs.length < units.length) whole.labels.forEach((v, i) => { if (v === RED) whole.labels[i] = UNSURE; });
+// Lines around the pieces that are in place already stay, though (the pins of step 124 of 6650710.pdf).
+if (ghost && begins && blobs.length && blobs.length < units.length) {
+  const lines = redLines(whole, SCALE);
+  if (lines.count) console.log(`  ${lines.count} red lines go around pieces that are in place already`);
+  whole.labels.forEach((v, i) => { if (v === RED && !lines.keep[i]) whole.labels[i] = UNSURE; });
+}
 // About two pixels per point, however large the model gets.
 const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = !settles && !plain && whole.labels.includes(RED), matches = plain && !settles && !threaded && !onPole; // matches: the page tells by itself what is new
 large.cut = Boolean(rect) && rect[3] > region.rect[3] - 1; // the picture runs off the bottom of the page
@@ -1315,6 +1342,7 @@ const folded = () => {
   if (next) best.duel = duelOf(best, next);
   return list;
 };
+const asBuilt = units[0]; // before any other way to turn it is tried
 const stemmed = !pulledPeg && line && !joins && units.length === 1 && units[0].some((p) => stalk(p.part)); // no studs hold it, so it has a way of its own below
 const roof = line && !joins && !onPole && ontoHinges(built, units); // onto hinges that are there already, at an angle
 let options = matches ? matched() : stemmed || pulledPeg || onPole || roof ? [] : tilts.length ? tilted() : folds.length ? folded() : chained ? hungChain(view.camera) : slow && !line ? [] : line || begins && !units.length ? (crooked.length ? followCrooked(view.camera) : units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
@@ -1365,6 +1393,24 @@ if (line && !joins && units.length === 1 && units[0].length === 1 && !(options[0
     .filter(({ at, c }) => built.every((p, i) => { const o = overlap({ part: own.part, at }, p, 1); return !o.count || o.depth < (i === c.piece ? 4 : 2); }));
   for (const o of list.slice(0, 3)) console.log(`  In the clip of ${built[o.c.piece].part}, at ${o.at.slice(0, 3).map((v) => Math.round(v * 10) / 10).join(',')}${o.at[7] < -0.9 ? ', upside down' : ''}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`);
   if (list[0]?.follows > (options[0]?.follows ?? 0) + 0.1) options = list.slice(0, 5).map((o) => ({ ...judge({ model: [...built, ...o.model], follows: o.follows }, view.camera), rank: o.rank, placed: [{ unit: 0, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a clip', covers: [], holds: [] }] }));
+}
+// A finished door can stand open in the model's picture, and then its outline is that of the open door (step 46 of build 2 of 6650709.pdf).
+if (doorway && line && !joins && units.length === 1) {
+  const own = asBuilt, fit = redFit(built, view.camera, { ...large, labels: large.printed ?? large.labels }), bodies = built.map((p) => body(p.part, p.at));
+  const open = (deg) => own.map((p, i) => ({ ...p, label: paletteOf.get(p.colour), at: doorway.on.includes(i) ? swingDoor(p.at, doorway, deg - doorway.deg) : p.at }));
+  const look = ({ q, move, covers, holds }, deg) => { const unit = open(deg), model = moved(unit, q, move), seen = fit.look(model); return seen && { q, move, covers, holds, deg, unit, ...seen, model, ...judge({ model: [...built, ...model], follows: seen.follows }, view.camera) }; };
+  const frame = own.filter((_, i) => !doorway.on.includes(i));
+  const spots = [0, 1, 2, 3].flatMap((q) => joinSpots(bodies, moved(frame, q, [0, 0, 0]).map((p) => body(p.part, p.at))).map((o) => ({ q, move: o.move, covers: o.covers, holds: o.holds }))), held = Math.max(0, ...spots.map((o) => o.covers.length + o.holds.length));
+  let list = spots.filter((o) => o.covers.length + o.holds.length >= held / 2).map((o) => look(o, 0)).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 8);
+  list = list.flatMap((o) => [0, 7.5, 15, 22.5, 30, 45, 60, 75, 90].map((deg) => look(o, deg))).filter(Boolean).sort((a, b) => b.score - a.score);
+  const other = (a, b) => a.q !== b.q || String(a.move) !== String(b.move), ways = [];
+  for (const o of list) if (ways.every((w) => other(w, o))) ways.push([-5, -2.5, 0, 2.5, 5].filter((by) => o.deg + by >= 0).map((by) => look(o, o.deg + by)).filter(Boolean).sort((a, b) => b.score - a.score)[0]);
+  ways.sort((a, b) => b.score - a.score);
+  for (const o of ways.slice(0, 4)) console.log(`  With the door ${o.deg} degrees open, turn ${o.q} at ${o.move.join(',')}, over ${o.covers.length} studs: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, agreement ${o.score.toFixed(3)}`);
+  if (ways[0]?.score > (options[0]?.score ?? 0)) {
+    units[0] = ways[0].unit;
+    options = ways.slice(0, 5).map((o) => ({ ...judge({ model: [...built, ...o.model], follows: o.follows }, view.camera), rank: o.rank, placed: [{ unit: 0, q: o.q, move: o.move, level: 'on top', covers: o.covers, holds: o.holds }] }));
+  }
 }
 // The same, with the piece drawn pulled out along the stud (step 166).
 if (pulledPeg) {
@@ -1709,9 +1755,23 @@ if (best.freely) {
   best.follows = near / Math.max(1, red); best.score = (compare(large, best.model, best.camera) + best.follows) / 2;
   console.log(`After turning freely: red line ${best.follows.toFixed(3)}, agreement ${best.score.toFixed(3)}`);
 }
+// Black pins on a black piece have no colors to compare. There the pins have to account for the red lines on the page instead.
+const lined = (() => {
+  if (!(line && begins && built[0].label === DARK && best.placed.length && best.placed.every((o) => o.level === 'in a hole' || o.slid != null) && best.placed.some((o) => o.level === 'in a hole'))) return 0;
+  const { w, h } = whole, seenFrom = toWhole(best.camera), all = layer(best.model, seenFrom, w, h).depth, old = layer(built, seenFrom, w, h).depth, far = 2 * SCALE, mine = (i) => all[i] > old[i] + 0.05;
+  let red = 0, near = 0;
+  for (let y = far; y < h - far; y++) for (let x = far; x < w - far; x++) {
+    const i = y * w + x;
+    if (whole.labels[i] !== RED) continue;
+    red++;
+    for (let d = 0; d <= far; d++) if ([d, -d, d * w, -d * w, d * w + d, d * w - d, -d * w + d, -d * w - d].some((k) => mine(i + k))) { near++; break; }
+  }
+  console.log(`The new pieces account for ${(100 * near / Math.max(1, red)).toFixed()}% of the red lines`);
+  return red ? near / red : 0;
+})();
 // What slid along an axle was recognised by itself, and stood in line with that axle.
 const doubt = firstLead !== null ? (best.score < GOOD || best.lines < 0.5 ? 'does not match the page well enough' : firstLead < CLEAR ? 'has a rival that fits about as well' : null) : matches ? best.fresh < (best.alone ? 0.5 : 0.7) ? 'does not match the page well enough' : best.close ? 'has a rival that fits about as well' : best.miss > 7.5 ? 'puts the lifted piece where its arrows do not end' : null : tilts.length && best.score < 0.4 ? 'does not match the page well enough' : pulledPeg ? (pulledPeg.sure ? null : 'does not match the page well enough') : threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < (begins && built[0].label === DARK && lifted.every((l) => l.seen.score > 0.6) || lifted.every((l) => l.seen.score > 0.7) ? 0.4 : 0.5) ? // black pieces are printed with white lines, which count as wrong
-   'does not match the page well enough' : null) : line && (best.score < GOOD - (view.camera.over ? 0.08 : 0) && !farAhead ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
+   'does not match the page well enough' : null) : line && (best.score < GOOD - (lined > 0.8 ? 0.1 : view.camera.over ? 0.08 : 0) && !farAhead ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
 if (matches && (flags.includes('--trial') || flags.includes('--compare'))) {
   const mine = best.model.slice(built.length), kept = built.length;
   load(stepFile(step)); // built is now the saved model of this step

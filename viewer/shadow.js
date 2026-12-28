@@ -40,7 +40,7 @@ function kept(scale, at) {
 }
 const here = (o) => grid(o.grid).map((g) => { const at = [...numbers(o.pos ?? '0 0 0'), ...numbers(o.ori ?? '1 0 0 0 1 0 0 0 1')]; return combine(at, [...g, ...FLAT.slice(3)]); });
 
-const own = (o) => here(o).map((at) => ({ kind: o.kind.toLowerCase(), id: o.id, group: o.group, gender: (o.gender ?? 'M').toUpperCase(), caps: (o.caps ?? 'one').toLowerCase(), slide: o.slide === 'true', center: o.center === 'true', scale: o.scale, radius: Number(o.radius ?? 0), length: Number(o.length ?? 0),
+const own = (o) => here(o).map((at) => ({ kind: o.kind.toLowerCase(), id: o.id, group: o.group, gender: (o.gender ?? 'M').toUpperCase(), caps: (o.caps ?? 'one').toLowerCase(), slide: o.slide === 'true', center: o.center === 'true', scale: o.scale, radius: Number(o.radius ?? 0), length: Number(o.length ?? 0), fingers: numbers(o.seq ?? '0'),
   secs: [...(o.secs ?? '').matchAll(/(\w+)\s+([\d.]+)\s+([\d.]+)/g)].map((m) => ({ shape: m[1].toUpperCase(), radius: Number(m[2]), length: Number(m[3]) })), at }));
 // What the library itself says in one file. SNAP_INCL takes over what another of its files says.
 function said(name, list = [], deep = 0) {
@@ -106,4 +106,9 @@ export function stopped(part) {
   const rest = s.secs.filter((o) => !stop(o)), axle = rest.every((o) => o.shape === 'A');
   if (!axle && !rest.some((o) => o.shape === 'R' && o.radius === 6)) return null;
   return { ends: [stop(first) ? tip : foot], span, collar: stop(first) ? foot : tip, ...(axle && { axle }) };
+}
+// Upright hinge lines, such as those of a door and its frame. Two belong together when their group, radius and length are the same.
+export function hangs(part) {
+  if (!hasShadow()) return [];
+  return snaps(part).filter((s) => s.kind === 'fgr' && Math.abs(s.at[7]) > 0.99 && s.fingers.length % 2 && s.fingers.length < 4).map((s) => ({ x: s.at[0], y: s.at[1], z: s.at[2], group: s.group ?? '', radius: s.radius, long: Math.max(...s.fingers), whole: s.fingers.length === 1 }));
 }

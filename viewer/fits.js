@@ -1,6 +1,7 @@
 // Pieces that go into an opening of another piece, with no stud between them: a pane that lies against the ledge of a window hole,
 // and a door leaf whose hinge pins stand in the holes at the top and bottom of its frame.
 import { shape, partLines, combine, turned } from './ldraw-shape.js';
+import { hangs } from './shadow.js';
 
 const size = (part) => { const v = shape(part).triangles.flatMap((t) => t.v); return [0, 1, 2].map((k) => [Math.min(...v.map((c) => c[k])), Math.max(...v.map((c) => c[k]))]); };
 const mid = ([a, b]) => (a + b) / 2, long = ([a, b]) => b - a;
@@ -60,6 +61,9 @@ function hinges(part) {
   return spots;
 }
 
+// How a leaf hangs, as seen from its frame: the line it swings about, its top and bottom, which way it lies when shut, and the side it swings out to.
+const hinge = (at, own, well) => ({ x: well.x, z: well.z, y: own[1].map((v) => v + at[1]), shut: [Math.sign(at[3] * (own[0][0] + own[0][1]) / 2 + at[0] - well.x) || 1, 0], out: [0, Math.sign(well.z) || 1] });
+
 // Every way `guest` goes into `host`: its place as seen from the host.
 export function fits(host, guest) {
   const hole = opening(host), own = size(guest), wide = size(host);
@@ -76,10 +80,18 @@ export function fits(host, guest) {
     }
   }
   // A leaf fills the opening, with its pins in the holes on one side of it.
-  if (over.every((o) => Math.abs(o) < 8)) for (const pin of hinges(guest)) for (const well of hinges(host)) for (const q of [0, 2]) {
+  if (over.every((o) => Math.abs(o) < 8)) {
+    // The connection library knows where the hinge of a door goes in its frame.
+    const hung = hangs(host).flatMap((well) => hangs(guest).filter((pin) => pin.group === well.group && pin.radius === well.radius && pin.long === well.long && Math.abs(pin.x - mid(own[0])) > 0.35 * long(own[0])).flatMap((pin) => [0, 2].flatMap((q) => {
+      const t = turned(q), at = [well.x - t[3] * pin.x - t[5] * pin.z, well.y - pin.y, well.z - t[9] * pin.x - t[11] * pin.z, ...t.slice(3)], ends = own[0].map((v) => t[3] * v + at[0]);
+      return Math.min(...ends) > hole[0][0] - 3 && Math.max(...ends) < hole[0][1] + 3 ? [{ kind: 'leaf', q, at, hinge: hinge(at, own, well) }] : [];
+    })));
+    if (hung.length) return [...list, ...hung];
+    for (const pin of hinges(guest)) for (const well of hinges(host)) for (const q of [0, 2]) {
     const t = turned(q), x = t[3] * pin.x + t[5] * pin.z, z = t[9] * pin.x + t[11] * pin.z, at = [well.x - x, mid(hole[1]) - mid(own[1]), well.z - z, ...t.slice(3)];
     const ends = own[0].map((v) => t[3] * v + at[0]);
-    if (Math.min(...ends) > hole[0][0] - 3 && Math.max(...ends) < hole[0][1] + 3) list.push({ kind: 'leaf', q, at });
+    if (Math.min(...ends) > hole[0][0] - 3 && Math.max(...ends) < hole[0][1] + 3) list.push({ kind: 'leaf', q, at, hinge: hinge(at, own, well) });
+    }
   }
   return list;
 }
