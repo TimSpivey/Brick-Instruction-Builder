@@ -29,6 +29,9 @@
 /data/*/places/
 /data/*/by-hand/
 
+# What the small pictures of a step lead to, with those pictures
+/data/*/substeps/
+
 # "Report a problem" in the viewer: these hold pictures of booklet pages
 /reports/
 

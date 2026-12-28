@@ -12,8 +12,9 @@ import { connectors, corners } from './connectors.js';
 import { overlap } from './overlaps.js';
 import { compare, readPlacement, readPlacements, stepFiles } from './placements.js';
 import { stampOf } from './report.js';
-import { buildOf, isFirst, stepName } from './public/step-name.js';
+import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
 import { submodelsOf } from './submodels.js';
+import { finished, readSubsteps, writeSubsteps } from './substeps.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -72,6 +73,11 @@ async function look(set, booklet, step, alone, split) {
   const before = joins ? waits : alone ? null : prior;
 
   let base = { rows: [], inner: new Map(), all: [] }, items = wanted;
+  // What the small pictures of this step lead to, once that is known, goes on the model as one.
+  if (!now) for (const list of finished(readSubsteps(ROOT, set, booklet, step))) {
+    const left = [...items], own = list.map((p) => { const k = left.findIndex((w) => w.element === p.element && w.pieces.length === 1); return k < 0 ? null : left.splice(k, 1)[0]; });
+    if (own.every(Boolean)) items = [{ picture: null, pieces: list.map((p) => ({ part: p.part, colour: p.colour, at: combine(inverse(list[0].at), p.at) })), at: null }, ...left];
+  }
   const elementFor = (p) => wanted.find((w) => w.pieces[0].part === p.part && w.pieces[0].colour === p.colour);
   if (now) {
     const model = await open(now.file, now.text), fresh = compare(before ? await readPlacements(before.file, before.text) : [], model.all).fresh, mine = [];
@@ -92,8 +98,26 @@ async function look(set, booklet, step, alone, split) {
   if (split && !joins) items = items.flatMap((i) => (i.pieces.length < 2 ? [i] : i.pieces.map((p) => ({ picture: elementFor(p)?.picture ?? null, pieces: [{ ...p, at: EYE }], at: i.at && combine(i.at, p.at) }))));
   // "0 STEP" keeps the order the pieces were placed in: one after each of them.
   const kept = base.rows.filter((r, i, all) => !HEAD.test(r.row) && !(/^0 STEP/.test(r.row) && !all.slice(0, i).findLast((o) => o.pieces.length || /^0 STEP/.test(o.row))?.pieces.length));
-  return { files, base: { ...base, rows: kept }, items, joins, alone, apart, unknown, now, prior, before, regions, stamp: stampOf(`${now?.text ?? ''}|${before?.text ?? ''}|${prior?.text ?? ''}`), stuck: before?.text.match(/^0 !STICKERS .*$/m)?.[0] };
+  return { files, wanted, base: { ...base, rows: kept }, items, joins, alone, apart, unknown, now, prior, before, regions, stamp: stampOf(`${now?.text ?? ''}|${before?.text ?? ''}|${prior?.text ?? ''}`), stuck: before?.text.match(/^0 !STICKERS .*$/m)?.[0] };
 }
+
+// One small picture of a step: on what the picture before it leads to go the pieces that this one adds.
+async function lookSmall(set, booklet, step, small) {
+  const all = readSubsteps(ROOT, set, booklet, step), own = all?.pictures[small - 1];
+  if (!own) throw bad('This step has no such small picture');
+  const mine = await look(set, booklet, step), before = all.pictures.slice(0, small - 1).filter((p) => p.box === own.box).at(-1);
+  if (before && !before.pieces) throw bad(`Picture ${small - 1} comes first, as this one goes on from there`);
+  const wanted = mine.wanted.map((w) => ({ ...w })), take = (list, p) => { const k = list.findIndex((w) => w.element === p.element); return k < 0 ? null : list.splice(k, 1)[0]; };
+  // What another box uses is not for this one.
+  for (const [box, list] of Map.groupBy(all.pictures, (p) => p.box)) if (box !== own.box) for (const p of list.findLast((o) => o.pieces)?.pieces ?? []) take(wanted, p);
+  const base = (before?.pieces ?? []).map((p) => ({ part: p.part, colour: p.colour, element: p.element, at: p.at }));
+  for (const p of base) take(wanted, p);
+  const items = [], had = [...(own.pieces ?? [])].filter((p) => !base.some((b) => b.element === p.element && b.at.every((v, k) => Math.abs(v - p.at[k]) < 0.01)));
+  for (const p of had) { const w = take(wanted, p); if (w) items.push({ ...w, at: p.at }); }
+  items.push(...wanted.map((w) => ({ ...w, at: null })));
+  return { ...mine, all, own, base, items, stamp: stampOf(JSON.stringify(all)) };
+}
+const smallNames = (step, all) => (all?.pictures ?? []).map((p, k) => ({ name: `${numberOf(step)}.${k + 1}`, image: p.image, state: p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : p.nothing ? 'missed' : 'none' }));
 
 // The places the builder found likely (place-step.js keeps them), if they still go with the step before.
 function likely(set, booklet, step, { prior }) {
@@ -102,7 +126,18 @@ function likely(set, booklet, step, { prior }) {
 }
 
 // pack(text) gives a model with its parts in one text, nameOf(line) a piece's name.
-export async function handSession({ set, booklet, step, alone, split }, pack, nameOf) {
+export async function handSession({ set, booklet, step, alone, split, small }, pack, nameOf) {
+  if (small) {
+    const mine = await lookSmall(set, booklet, step, small), all = [...mine.base, ...mine.items.flatMap((i) => i.pieces)], join = {}, edges = {};
+    const tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.reach === undefined ? [] : [c.reach])]), line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`;
+    for (const { part } of all) if (!join[part]) { try { join[part] = tell(connectors(part)); } catch { join[part] = []; } try { edges[part] = tell(corners(part)); } catch { edges[part] = []; } }
+    return {
+      base: { ...await pack(mine.base.map(line).join('\n') || '0 Empty'), pieces: mine.base.map((p) => ({ ...p, piece: line(p).slice(2) })) },
+      items: await Promise.all(mine.items.map(async (i, n) => ({ ...i, id: n, name: await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
+      connectors: join, corners: edges, places: [], alone: false, canStart: false, unknown: mine.unknown, stamp: mine.stamp, exists: false, joins: false, later: 0,
+      small, pictures: smallNames(step, mine.all), stepExists: !!mine.now,
+    };
+  }
   const found = likely(set, booklet, step, { prior: await stepFiles(folderOf(set, booklet)).then(async (f) => (f.has(step - 1) ? { text: await fsp.readFile(f.get(step - 1), 'utf8') } : null)) });
   const mine = await look(set, booklet, step, alone ?? (found.length > 0 && !!found[0].alone), split), { base, items, files } = mine;
   const printed = (mine.now ?? mine.before ?? mine.prior)?.text.match(/^0 !PRINTED \S+ .*$/m)?.[0] ?? '';
@@ -113,7 +148,7 @@ export async function handSession({ set, booklet, step, alone, split }, pack, na
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },
     items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins ? `The model of ${stepName(step - 1)}, ${i.pieces.length} pieces` : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
     connectors: join, corners: edges, places: found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, unknown: mine.unknown, stamp: mine.stamp,
-    exists: !!mine.now, joins: mine.joins, later: [...files.keys()].filter((n) => after(step, n)).length,
+    pictures: smallNames(step, readSubsteps(ROOT, set, booklet, step)), exists: !!mine.now, joins: mine.joins, later: [...files.keys()].filter((n) => after(step, n)).length,
   };
 }
 
@@ -134,7 +169,8 @@ const isAt = (at) => {
 const writeWhole = async (file, text) => { await fsp.mkdir(path.dirname(file), { recursive: true }); await fsp.writeFile(file + '.tmp', text); await fsp.rename(file + '.tmp', file); };
 
 // body: { set, booklet, step, alone, split, stamp, places }: where each item goes, or null for one that is left out.
-export async function saveByHand({ set, booklet, step, alone, split, stamp, places }) {
+export async function saveByHand({ set, booklet, step, alone, split, stamp, places, small }) {
+  if (small) return saveSmall({ set, booklet, step, small, stamp, places });
   const mine = await look(set, booklet, step, alone, split), { base, items, files, now } = mine;
   if (stamp !== mine.stamp) throw bad('The model has just changed. Close this and start again');
   if (!Array.isArray(places) || places.length !== items.length || !places.every((p) => p === null || isAt(p))) throw bad('Bad places');
@@ -168,6 +204,22 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
   await writeWhole(file, text(seen ?? guess, seen ? '' : '; how it stands on the page is a guess'));
   const joinedLater = await onto(set, booklet);
   return { step, viewed: !!seen, changed: later.changed, stale: later.stale, joinedLater };
+}
+
+// What one small picture leads to. The pictures after it in the same box have to be done again, as they go on from here.
+async function saveSmall({ set, booklet, step, small, stamp, places }) {
+  const { all, own, base, items, now, stamp: is } = await lookSmall(set, booklet, step, small);
+  if (stamp !== is) throw bad('This picture has just changed. Close this and start again');
+  if (now) throw bad('This step has its model already. Change that one with Whole step');
+  if (!Array.isArray(places) || places.length !== items.length || !places.every((p) => p === null || isAt(p))) throw bad('Bad places');
+  if (!base.length && places.every((p) => p === null)) throw bad('No piece is placed yet');
+  own.pieces = [...base, ...items.flatMap((i, k) => (places[k] ? [{ part: i.pieces[0].part, colour: i.pieces[0].colour, element: i.element, at: places[k] }] : []))];
+  own.by = 'hand';
+  delete own.nothing;
+  const after = all.pictures.slice(small).filter((p) => p.box === own.box);
+  for (const p of after) { p.pieces = null; delete p.by; delete p.nothing; }
+  writeSubsteps(ROOT, set, booklet, step, all);
+  return { step, small, next: after.length ? small + 1 : null };
 }
 
 // The steps after this one show its pieces too: there they go to their new place. "stale" are the steps where that did not work.

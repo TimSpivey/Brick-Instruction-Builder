@@ -13,7 +13,7 @@ const roomOf = ({ met }) => { const [bar, other] = met[0].kind === 'peg' ? met :
 
 // source: { set, booklet, step, title, save(body), check(body), leave(saved) }; view: the big model view.
 export function createByHand(source, view) {
-  let session = null, small = null, turn = 0;
+  let session = null, small = null, turn = 0, told = ''; // told: said when the next picture opens
 
   async function start(options = {}) {
     const mine = ++turn, { set, booklet, step } = source;
@@ -41,6 +41,7 @@ export function createByHand(source, view) {
       if (!answer.base.pieces.length) view.resetView();
       say('');
       await hold(session.current);
+      if (told) { $('hand-text').textContent = `${told} ${$('hand-text').textContent}`; told = ''; }
     } catch (e) { if (mine !== turn) return; say(`This step cannot be placed by hand: ${e.message}.`.replace(/\.\.$/, '.')); render(); }
   }
   const spread = (item) => [0, 2].reduce((area, k) => { const v = item.dots.map((d) => d.at[k]); return v.length ? area * (Math.max(...v) - Math.min(...v) + 20) : 0; }, 1);
@@ -259,6 +260,19 @@ export function createByHand(source, view) {
     session.dirty = dirty;
     redo();
   };
+  // The small pictures of this step, each to be opened, checked and placed by itself, and the step as a whole.
+  const STATE = { built: 'Built', hand: 'Placed by hand', missed: 'Piece not found', none: 'Not built' };
+  function pictures() {
+    const s = session, list = s?.pictures ?? [], src = (p) => `/data/${encodeURIComponent(source.set)}/substeps/${encodeURIComponent(p.image)}`;
+    $('hand-small').hidden = !list.length;
+    if (!list.length) return;
+    const chip = (name, n, state, ok, image) => {
+      const button = make('button', { type: 'button', disabled: s.saving, onclick: () => { if ((s.small ?? null) !== n && sureToDrop()) start(n ? { small: n } : {}); } }, ...(image ? [make('img', { src: image, alt: '' })] : []), make('span', { textContent: name }), ...(state ? [make('span', { className: ok ? 'state checked' : 'state', textContent: state })] : []));
+      button.setAttribute('aria-pressed', (s.small ?? null) === n);
+      return button;
+    };
+    $('hand-small').replaceChildren(...list.map((p, k) => chip(p.name, k + 1, STATE[p.state], p.state === 'built' || p.state === 'hand', src(p))), chip('Whole step', null, '', false), ...(s.small ? [make('img', { src: src(list[s.small - 1]), alt: `Small picture ${list[s.small - 1].name}` })] : []));
+  }
   const sureToDrop = () => !session?.dirty || confirm('The pieces you placed in this step are not saved. Leave them?');
   function close(saved = null) {
     turn++; asked++;
@@ -273,14 +287,18 @@ export function createByHand(source, view) {
   }
   $('hand-cancel').onclick = () => { if (sureToDrop()) close(); };
   $('hand-save').onclick = async () => {
-    const s = session, body = { ...(s.options.alone || s.alone ? { alone: s.alone } : {}), ...('split' in s.options && { split: true }), stamp: s.stamp, places: s.items.map((i) => i.at) };
+    const s = session, body = { ...(s.small && { small: s.small }), ...(s.options.alone || s.alone ? { alone: s.alone } : {}), ...('split' in s.options && { split: true }), stamp: s.stamp, places: s.items.map((i) => i.at) };
     s.saving = true;
-    say('Saving, and finding how the model stands on the page. This can take a minute…');
+    say(s.small ? 'Saving…' : 'Saving, and finding how the model stands on the page. This can take a minute…');
     render();
     dots();
     try {
       const done = await source.save(body);
-      if (session === s) close(done);
+      if (session !== s) return;
+      if (!s.small) return close(done);
+      s.dirty = false;
+      told = done.next ? `${s.pictures[s.small - 1].name} is saved. Now ${s.pictures[done.next - 1].name}, or press Cancel and let the app build on from here.` : `${s.pictures[s.small - 1].name} is saved. Now the finished part goes on the model, or press Cancel and let the app place it.`;
+      await start(done.next ? { small: done.next } : {});
     } catch (e) { if (session !== s) return; s.saving = false; say(`Not saved: ${e.message}.`.replace(/\.\.$/, '.')); render(); dots(); }
   };
 
@@ -288,6 +306,7 @@ export function createByHand(source, view) {
   function render() {
     const s = session, item = s?.current;
     for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slide', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
+    pictures();
     $('hand-piece').hidden = !item;
     $('hand-piece').classList.toggle('wide', item?.pieces.length > 6); // a whole part of the model needs room for its studs
     $('hand-starts').hidden = !s?.canStart;
@@ -335,10 +354,10 @@ export function createByHand(source, view) {
     $('hand-stage-below').textContent = belowSmall ? 'From above' : 'From below';
     $('hand-below').textContent = below ? 'From above' : 'From below';
     const missing = s.items.filter((i) => !i.at).length;
-    $('hand-save').textContent = last || missing === s.items.length ? 'Save this step' : `Save without ${count(missing, 'piece')}`;
-    $('hand-save').disabled = s.saving || missing === s.items.length || !s.dirty;
+    $('hand-save').textContent = last || missing === s.items.length ? (s.small ? `Save ${s.pictures[s.small - 1].name}` : 'Save this step') : `Save ${s.small ? `${s.pictures[s.small - 1].name} ` : ''}without ${count(missing, 'piece')}`;
+    $('hand-save').disabled = s.saving || (s.small ? s.stepExists : missing === s.items.length) || !s.dirty;
     $('hand-cancel').disabled = s.saving;
-    $('hand-note').textContent = s.exists && s.later && s.dirty ? `${count(s.later, 'later step')} ${s.later === 1 ? 'has' : 'have'} a model already. A piece that you move here moves there too, but what was built on it stays where it is.` : '';
+    $('hand-note').textContent = s.small ? s.stepExists ? 'This step has its model already. Here you can only look. Whole step changes the model.' : missing ? 'Place only what this picture adds. The other pieces come in the next ones.' : '' : s.exists && s.later && s.dirty ? `${count(s.later, 'later step')} ${s.later === 1 ? 'has' : 'have'} a model already. A piece that you move here moves there too, but what was built on it stays where it is.` : '';
   }
   return {
     start,

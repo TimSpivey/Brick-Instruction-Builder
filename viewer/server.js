@@ -333,7 +333,7 @@ const changeAdd = (folder, body) => { if (body.stop) cancelAdd(); else startAdd(
 async function saveHand(folder, body) {
   if ((await buildStatus(body.set)).running) throw bad('This set is being built. Stop the build first');
   const done = await saveByHand(body);
-  placedByHand(body.set, body.booklet, body.step);
+  if (!body.small) placedByHand(body.set, body.booklet, body.step);
   return done;
 }
 async function changeStart(folder, body) {
@@ -455,7 +455,7 @@ async function handle(req, res) {
   }
   if (pathname === '/api/hand') { // everything needed to place the pieces of a step by hand
     const q = url.searchParams, alone = q.get('alone');
-    return sendJson(res, await handSession({ set: q.get('set'), booklet: q.get('booklet'), step: Number(q.get('step')), alone: alone === null ? undefined : alone === 'yes', split: q.has('split') }, (text) => packModel(text, path.join(MODELS, 'hand.ldr')), pieceName));
+    return sendJson(res, await handSession({ set: q.get('set'), booklet: q.get('booklet'), step: Number(q.get('step')), alone: alone === null ? undefined : alone === 'yes', split: q.has('split'), small: Number(q.get('small')) || null }, (text) => packModel(text, path.join(MODELS, 'hand.ldr')), pieceName));
   }
   if (pathname === '/api/checks') {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';

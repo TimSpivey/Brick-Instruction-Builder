@@ -74,6 +74,8 @@ Each booklet starts from an empty model. Where a later booklet ends by setting i
 
 When a build stops, or a piece stands in the wrong place, open that step and press **Place by hand**. The pieces of the step are listed at the top, and the one in hand is drawn next to them, seen from its recesses.
 
+When a step has small numbered pictures, **Place by hand** shows a button for each of them: 12.1, 12.2, 12.3. Each opens what is built up to that picture, and says whether the app built it. Place only what that picture adds and save it. Then go on with the next one yourself, or let the app build on from there. The finished part goes on the model as one piece. The step numbers of the booklet stay as they are.
+
 - **Stud to recess:** click a stud or recess on the piece, then the one it goes with on the model, or the other way round. Only what fits together stays marked. Pins, bars and holes work the same way. The piece snaps into place, and **Turn a quarter** turns it about that stud.
 - **More pairs:** a second and third pair fix the place and the turn together, also for a piece that stands at an angle. A pair that does not agree with the others is left out, and the viewer says by how much it was off.
 - **Likely places:** where the builder found places but was not sure, **Show** and **Next** go through them, the best one first. You can move the pieces from there.

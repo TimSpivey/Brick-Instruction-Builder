@@ -13,7 +13,7 @@ import { logOf, stampOf, version } from './report.js';
 import { bookletsOf } from './booklets.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
-import { buildOf, stepName } from './public/step-name.js';
+import { buildOf, numberOf, stepName } from './public/step-name.js';
 import { lookedFor, submodelsOf } from './submodels.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -392,7 +392,8 @@ function unknownPiece(set, scan, booklet, step) {
 // Why place-step.js did not write a step, in words for someone who does not know the program.
 function plainly({ output, errors, code }, step, index) {
   const refused = [...output.matchAll(/^NOT WRITTEN: (.*)$/gm)].map((m) => m[1]);
-  if (refused.length) return refused.map((r) => (r.includes('does not match') ? 'I found a place for the new pieces, but it does not look enough like the picture.'
+  const missed = output.match(/^Picture (\d+) adds a piece, and none was found$/m);
+  if (refused.length) return (missed ? `I could not find what small picture ${numberOf(step)}.${missed[1]} adds. Place by hand can do just that picture. ` : '') + refused.map((r) => (r.includes('does not match') ? 'I found a place for the new pieces, but it does not look enough like the picture.'
     : r.includes('arrows do not end') ? 'A piece is drawn lifted off the model, and I cannot find the place its arrows point to.'
     : r.includes('rival') ? 'Two places for the new pieces fit the picture about equally well, and I cannot tell which is right.'
       : /this picture does not show/.test(r) ? `S${stepName(step - 1).slice(1)} looks wrong: this picture does not show ${r.match(/show (\S+)/)[1]} where that step has it. Look at that step first.` : r)).join(' ');
@@ -402,6 +403,8 @@ function plainly({ output, errors, code }, step, index) {
   const many = text.match(/^Step \d+ has (\d+) new pieces/);
   if (many) return many[1] === '0' ? 'I found no new pieces for it on the page.' : `It starts with ${many[1]} pieces at once, and I can only start from one or two.`;
   if (/No red line/.test(text)) return 'I cannot see which pieces are new in this picture: there is no red line around them.';
+  const small = [...output.matchAll(/^Picture (\d+) adds a piece, and none was found$/gm)].at(-1);
+  if (small) return `I could not find what small picture ${numberOf(step)}.${small[1]} adds. Place by hand can do just that picture.`;
   return `I could not work it out: ${text.replace(/\.$/, '').replace(/^Step \d+/, `S${stepName(step).slice(1)}`)}.`;
 }
 

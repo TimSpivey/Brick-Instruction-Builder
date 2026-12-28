@@ -39,6 +39,7 @@ import { swivelOn } from './swivel.js';
 import { freeTips, pinSpots, pin, pinned, long, threadSpots, outOfLine } from './pins.js';
 import { foldsOn, tiltsOn } from './fold.js';
 import { stampOf } from './report.js';
+import { handStart, imageFile, imageName, readSubsteps, writeSubsteps } from './substeps.js';
 import { isFirst, numberOf } from './public/step-name.js';
 import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 import { wheelsFor } from './wheels.js';
@@ -265,6 +266,27 @@ if (joins) {
   if (region !== regions[0]) await open();
 }
 // A step can take a page of its own for numbered pictures of an assembly, and show on the next page where it goes (step 86).
+// The small pictures of this step, one box after another. What each leads to is kept, also when a later one does not work out.
+const smallOnes = [], keptOnes = readSubsteps(ROOT, set, booklet, step);
+function keepingEach(photos, pieces, build) {
+  const box = new Set(smallOnes.map((p) => p.box)).size, first = smallOnes.length, stages = [], start = handStart(keptOnes, box, pieces);
+  if (start) console.log(`Picture ${start.from} was placed by hand, so that stays`);
+  photos.forEach((image, i) => smallOnes.push({ image: imageName(booklet, step, first + i), box, pieces: null }));
+  let made;
+  const plain = ({ part, colour, element, at }) => ({ part, colour, element, at });
+  try { return made = build(start, stages); } finally {
+    const own = smallOnes.slice(first), had = start ? keptOnes.pictures.filter((p) => p.box === box) : [];
+    for (let i = 0; i < (start?.from ?? 0); i++) Object.assign(own[i], had[i], { image: own[i].image });
+    for (const s of stages) Object.assign(own[s.n], { pieces: s.pieces, by: 'app', ...(s.nothing && { nothing: true }) });
+    if (made && own.at(-1).by !== 'hand') Object.assign(own.at(-1), { pieces: made.built.map(plain), by: 'app' }); // with what goes there without a picture of its own
+    const missed = own.findIndex((p) => p.nothing);
+    if (made?.left.length && missed >= 0) console.log(`Picture ${first + missed + 1} adds a piece, and none was found`);
+    if (!dry && photos.length > 1) {
+      writeSubsteps(ROOT, set, booklet, step, { pictures: smallOnes });
+      photos.forEach((image, i) => { const c = createCanvas(image.width, image.height); c.getContext('2d').putImageData(image, 0, 0); fs.writeFileSync(imageFile(ROOT, set, own[i].image), c.toBuffer('image/png')); });
+    }
+  }
+}
 let doorway = null; // how the door of an assembly hangs, when it has one
 let benched = null, twice = 1, wheels = null;
 if (!opening && !joins && regions.length > 1) {
@@ -356,7 +378,8 @@ if (onPole) {
   const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));
   const quick = byHand ? asGiven(rest) : plain ? boxModel(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: PARTS_VIEW[0], up: PARTS_VIEW[1], scale: before[2] * SCALE }) : null;
   if (quick) console.log(`  Pictures: ${quick.made.map((p) => `${p.part} ${p.at.slice(0, 3).join(',')}`).join('; ')}, explains ${quick.score.toFixed(3)} of the last one`);
-  const { built: made, left, door } = quick?.score > 0.7 ? { built: quick.made, left: quick.left } : buildAssembly(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views, see);
+  const labelled = rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) }));
+  const { built: made, left, door } = keepingEach(benched, labelled, (start, stages) => (!start && quick?.score > 0.7 ? { built: quick.made, left: quick.left } : buildAssembly(crops, labelled, views, see, console.log, { start, stages })));
   if (door && made.length > door.on.length && !panes.length && twice === 1) doorway = door;
   for (const { pane, frame } of panes) {
     const at = made.find((p) => p.element === frame.element && !p.glazed);
@@ -478,8 +501,9 @@ if (!opening) {
     if (plain && !byHand && !(quick?.score > 0.7)) { const other = from(before); if (other?.score > (quick?.score ?? 0)) quick = other; }
     if (quick) console.log(`  Box${times > 1 ? `, ${times} times` : ''}: ${quick.made.map((p) => `${p.part} ${p.at.slice(0, 3).join(',')}`).join('; ')}, explains ${quick.score.toFixed(3)} of its picture`);
     if (quick?.score > 0.7) { const all = [...loose]; for (const p of quick.made) all.splice(all.findIndex((o) => o.element === p.element), 1); quick.left = all; }
-    const { built: made, left } = quick?.score > 0.7 ? { built: quick.made, left: quick.left } : buildAssembly(crops, (times > 1 ? share : loose).map((p) => ({ ...p, label: paletteOf.get(p.colour) })), views, clear);
-    if (times > 1 && !(quick?.score > 0.7)) { left.splice(0, left.length, ...loose); for (const p of made) left.splice(left.findIndex((o) => o.element === p.element), 1); }
+    const labelled = (times > 1 ? share : loose).map((p) => ({ ...p, label: paletteOf.get(p.colour) })), quickly = quick?.score > 0.7 && !handStart(keptOnes, new Set(smallOnes.map((p) => p.box)).size, labelled);
+    const { built: made, left } = keepingEach(photos, labelled, (start, stages) => (quickly ? { built: quick.made, left: quick.left } : buildAssembly(crops, labelled, views, clear, console.log, { start, stages })));
+    if (times > 1 && !quickly) { left.splice(0, left.length, ...loose); for (const p of made) left.splice(left.findIndex((o) => o.element === p.element), 1); }
     // The same piece with different prints: each spot gets the element whose picture in the parts box looks most like it.
     for (const [, same] of Map.groupBy(made.filter((p) => p.shown), (p) => `${p.part} ${p.colour}`)) {
       if (new Set(same.map((p) => p.element)).size < 2) continue;

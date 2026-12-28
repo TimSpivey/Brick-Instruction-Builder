@@ -16,6 +16,9 @@ import { pin, pinned } from './pins.js';
 import { pluggedPairs, pinStacks, standsOn, overPin } from './plugs.js';
 import { fits } from './fits.js';
 import { ends, standing, against } from './ends.js';
+import { connectors } from './connectors.js';
+import { overlap } from './overlaps.js';
+import { about, dot, fromOne, less, meet, moveConnector } from './public/hand-math.js';
 
 const skip = (v) => v === RED || v === UNSURE;
 // The box around a shape, leaving out thin bits such as the pale edge an arrow leaves behind.
@@ -137,7 +140,25 @@ export function swingDoor(at, { x, z, way }, by) {
   const a = by * way * Math.PI / 180, c = Math.cos(a), t = Math.sin(a);
   return combine([x - c * x + t * z, 0, z - t * x - c * z, c, 0, -t, 0, 1, 0, t, 0, c], at).map((v) => Math.round(v * 1e6) / 1e6 || 0);
 }
-export function buildAssembly(pictures, pieces, views, clear = new Set(), log = console.log) {
+// Where a part can go on the pins of what is there, or with its own pins into the holes: turned about the pin by quarters.
+function onPegs(built, part) {
+  const spots = new Map(), round = (c) => c.kind === 'peg' || c.kind === 'hole';
+  for (const host of built) for (const c of connectors(host.part).filter(round)) for (const own of connectors(part).filter(round)) {
+    const theirs = moveConnector(host.at, c), pair = meet(own, theirs);
+    if (!pair) continue;
+    const first = fromOne(pair, turned(0), host.at);
+    // A pin can be deeper in than its collar, or go through one piece into the next, so also a stud's width further on and back.
+    const peg = pair[0], from = own.kind === 'peg' ? part : host.part, base = own.kind === 'peg' ? own : c, along = shape(from).triangles.flatMap((t) => t.v).map((v) => dot(less(v, base.at), base.way)), back = Math.min(...along), front = Math.max(...along);
+    for (const by of [0, 20, -20]) {
+      if (Math.min(by + 20, front) - Math.max(by, back) < 6) continue;
+      const slid = own.kind === 'peg' ? -by : by, moved = first.map((v, k) => (k < 3 ? v + peg.way[k] * slid : v));
+      for (let k = 0; k < 4; k++) { const at = combine(about(theirs.at, theirs.way, 90 * k), moved); spots.set(at.map((v) => Math.round(v * 10)).join(), at); }
+    }
+  }
+  return [...spots.values()];
+}
+// "more": start gives what is there after some of the pictures, { built, from }, for going on from there. stages gets what each picture leads to.
+export function buildAssembly(pictures, pieces, views, clear = new Set(), log = console.log, { start = null, stages = [] } = {}) {
   let left = [...pieces], built = [], camera = null, looked = 0;
   // A door that hangs in its frame: which pieces turn with it, about which line, and how far it stands open.
   let door = null;
@@ -154,7 +175,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
 
   // With a turn to come, the first picture can show the model upside down.
   if (pictures.some((p, n) => n && p.turned)) views = views.flatMap((v) => [v, { ...v, over: true }]);
-  pictures.forEach((picture, n) => {
+  const read = (picture, n) => {
     if (n && picture.turned && built.length) {
       const ways = [false, true].flatMap((over) => [0, 90, 180, 270].map((by) => ({ ...camera, over, around: camera.around + by }))).map((c) => ({ c, score: lay(picture, built, c, colours(), new Set(left.map((p) => p.label))).score })).sort((a, b) => b.score - a.score);
       log(`Box ${n + 1}: turned${!!ways[0].c.over === !!camera.over ? '' : ' over'}, agreement ${ways[0].score.toFixed(3)}; the other way up ${ways.find((o) => o.c.over !== ways[0].c.over).score.toFixed(3)}`);
@@ -482,7 +503,9 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
       attach(moving, arrows, origin, down);
       return;
     }
+    const had = built.length;
     inPlace();
+    if (n && built.length === had && left.length) onPins();
     // In place already: what the pieces so far do not explain is new.
     // A bar can go into a hollow stud. A piece can go over a pin with a hollow stud, and what carries the pin can stand on a pin itself, already in place without a word.
     function ontoPin(moving, arrows, origin) {
@@ -652,6 +675,8 @@ if (!built.length) {
         sets.sort((a, b) => sum(b) - sum(a) || a[0].q - b[0].q);
         const [first] = sets, next = sets.find((o) => where(o) !== where(first ?? []));
         if (!first || sum(first) < 0.15) return;
+        // A pin can carry it instead of studs. The picture as a whole tells which.
+        if (n && onPins(seenAs([...built, ...first.map((o) => ({ ...o.piece, at: o.at }))], view.camera))) continue;
         log(`Box ${n + 1}: black ${first.map((o) => name(o.piece)).join(' and ')}, turn ${first[0].q}, at ${where(first)}, score ${sum(first).toFixed(3)}, elsewhere ${next ? sum(next).toFixed(3) : 'none'}`);
         for (const o of first) use(left.find((p) => p.element === o.piece.element), o.at);
         continue;
@@ -800,6 +825,40 @@ if (!built.length) {
       if (door) { const p = built.at(-1); if (joinSpotsOn(door.on, [{ ...p, at: turned(best.q) }]).some((o) => landing(best.q, o.move, o.frame).every((v, k) => Math.abs(v - p.at[k]) < 0.1))) door.on.push(p); }
       log(`Box ${n + 1}: ${name(best.piece)}, turn ${best.q}, ${best.level} at ${best.move.join(',')}, agreement ${best.score.toFixed(3)}; ${drawn.length} of ${options.length} drawn${drawn[1] ? `, next ${where(drawn[1])} ${drawn[1].score.toFixed(3)}` : ''}`);
     } }
+    // Pieces that go on a pin, or carry one, when no stud explains what is new. Each is drawn in every way that a pin and a hole allow.
+    function onPins(studs = 0) {
+      for (let done = false; ; done = true) {
+        const view = lay(picture, built, camera, colours(), new Set(left.map((p) => p.label))), bare = seenAs(built, view.camera), ways = [];
+        // First roughly, on a drawing a third as large.
+        for (const piece of new Map(left.map((p) => [p.element, p])).values()) for (const at of onPegs(built, piece.part)) ways.push({ piece, at, rough: seenAs([...built, { ...piece, at }], view.camera, 3) });
+        ways.sort((a, b) => b.rough - a.rough);
+        const tried = ways.length;
+        ways.splice(16);
+        for (const o of ways) o.score = seenAs([...built, { ...o.piece, at: o.at }], view.camera);
+        ways.sort((a, b) => b.score - a.score);
+        // The best one that does not go into another piece, unless a much better one does.
+        const enough = Math.max(bare, studs) + 0.05, pick = ways.find((o) => o.score >= enough && o.score >= ways[0].score - 0.03 && !built.some((b) => { const c = overlap({ part: o.piece.part, at: o.at }, b, 1); return c.count && c.depth > 2; }));
+        if (!pick) return done;
+        log(`Box ${n + 1}: ${tried} ways onto a pin, now ${bare.toFixed(3)}${ways.slice(0, 3).map((o) => `, ${name(o.piece)} at ${o.at.map((v) => +v.toFixed(1)).join(' ')} ${o.score.toFixed(3)}`).join('')}`);
+        use(pick.piece, pick.at);
+        if (!left.length || studs) return true;
+      }
+    }
+    // How well a model fits the picture as a whole, black parts and their pale lines included.
+    function seenAs(model, at, by = 1) {
+      const w = Math.ceil(picture.w / by), h = Math.ceil(picture.h / by), of = [0, ...model.map((p) => p.label)], labels = draw(model, by === 1 ? at : { ...at, x: at.x / by, y: at.y / by, scale: at.scale / by, ...(at.flat && { flat: at.flat * by }) }, w, h);
+      let same = 0, all = 0;
+      labels.forEach((v, i) => { const a = picture.labels[by === 1 ? i : Math.min(picture.h - 1, Math.floor(i / w) * by + 1) * picture.w + Math.min(picture.w - 1, i % w * by + 1)], b = v === DARK ? DARK : of[v]; if ((!a && !b) || skip(a)) return; all++; if (a === b) same++; });
+      return same / Math.max(1, all);
+    }
+  };
+  if (start) { built = start.built.map((p) => ({ ...p })); for (const p of built) left.splice(left.findIndex((o) => o.element === p.element), 1); camera = views[0]; }
+  pictures.forEach((picture, n) => {
+    if (start && n < start.from) return;
+    const had = built.length;
+    if (start && n === start.from) camera = views.map((v) => lay(picture, built, v, colours(), new Set(left.map((p) => p.label)))).sort((a, b) => b.score - a.score)[0].camera;
+    read(picture, n);
+    stages.push({ n, nothing: n > 0 && built.length === had && left.length > 0, pieces: built.map(({ part, colour, element, at }) => ({ part, colour, element, at: [...at] })) });
   });
   if (door?.deg) {
     // Half open is only for showing how it goes; it stands open for good when the last picture shows that.
