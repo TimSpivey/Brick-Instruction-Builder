@@ -23,7 +23,8 @@ export function redFit(built, camera, target) {
     const [px, py, depth] = project(tip, camera), x = Math.round(camera.x + px * camera.scale), y = Math.round(camera.y + py * camera.scale);
     return x > span[0] && x < span[2] && y > span[1] && y < span[3] && base.depth[y * w + x] < depth + 6;
   });
-  const look = (model) => {
+  // `dark`: a black piece has few colors to go by, so its outline alone will do.
+  const look = (model, dark = false) => {
     const own = layer(model, camera, w, h), mask = new Uint16Array(w * h);
     let all = 0, same = 0, rim = 0, on = 0;
     own.labels.forEach((v, i) => {
@@ -33,9 +34,10 @@ export function redFit(built, camera, target) {
       if (a === UNSURE || a === RED || c === DARK || a === DARK) return;
       all++; if (a === c) same++;
     });
-    if (all < 40) return null;
+    if (all < 40 && !dark) return null;
     mask.forEach((v, i) => { if (!v || (mask[i - 1] && mask[i + 1] && mask[i - w] && mask[i + w])) return; rim++; if (red(i)) on++; });
-    return { model, follows: on / rim, colours: same / all, rank: on / rim + same / all };
+    if (rim < 20) return null;
+    return { model, follows: on / rim, colours: all ? same / all : 0, rank: on / rim + (all ? same / all : 0) };
   };
   // How much of the lines of some new pieces is printed, and how much of what is printed on them is theirs: this tells a piece from itself upside down.
   const lined = (model, some) => {

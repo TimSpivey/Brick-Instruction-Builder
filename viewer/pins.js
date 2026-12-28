@@ -1,5 +1,6 @@
 // Technic pins: round, with a collar that stops them. An end goes into a round hole up to the collar (step 125).
 import { shape, place } from './ldraw-shape.js';
+import { rods, stopped } from './shadow.js';
 
 const known = new Map();
 // A pin's ends along x, and where its collar is. Pins are drawn along x, 16 thick at the collar and thinner elsewhere.
@@ -11,12 +12,15 @@ export function pin(part) {
   const wide = points.filter((p) => Math.hypot(p[1], p[2]) > 7).map((p) => p[0]), half = points.length && b - a > 20 && b - a <= 30 && wide.length && points.every((p) => Math.hypot(p[1], p[2]) < 9) && (Math.min(...wide) > b - 7 ? { ends: [a], span: [a, b], collar: Math.max(...wide) } : Math.max(...wide) < a + 7 ? { ends: [b], span: [a, b], collar: Math.min(...wide) } : null);
   // A pin with a ball at its other end: only the pin goes into a hole.
   const ball = points.length && /towball/i.test(shape(part).title) && b > 15 ? { ends: [b], span: [a, b], collar: 0 } : null;
-  const found = ball ? ball : half ? half : points.length && b - a > 30 && points.every((p) => Math.hypot(p[1], p[2]) < 9) && collar.length ? { ends: [a, b], span: [a, b], collar: (Math.min(...collar) + Math.max(...collar)) / 2 } : null;
+  const found = ball ? ball : half ? half : points.length && b - a > 30 && points.every((p) => Math.hypot(p[1], p[2]) < 9) && collar.length ? { ends: [a, b], span: [a, b], collar: (Math.min(...collar) + Math.max(...collar)) / 2 } : stopped(part);
   known.set(part, found);
   return found;
 }
 // The mouths of the round holes that go right through a part, each with the way in and how long the hole is.
 export function mouths(part) {
+  // The connection library knows which openings in a beam are holes and which are only hollows.
+  const told = rods(part).filter((o) => o.kind === 'hole');
+  if (told.length) return told.flatMap(({ ends: [a, b], dir }) => [[a, dir], [b, dir.map((v) => -v)]].map(([at, way]) => ({ at, dir: way.map((v) => v || 0), long: Math.hypot(...a.map((v, k) => v - b[k])) })));
   const holes = shape(part).axes.filter((a) => a.round), along = (a, b) => b.at.reduce((sum, v, k) => sum + (v - a.at[k]) * a.dir[k], 0), inLine = (a, b) => { const t = along(a, b); return Math.hypot(...b.at.map((v, k) => v - a.at[k] - t * a.dir[k])) < 1; };
   // Some holes are drawn in halves that meet in the middle, so only the outermost ends count.
   return holes.filter((a) => !holes.some((b) => inLine(a, b) && along(a, b) < -1)).map((a) => ({ at: a.at, dir: a.dir, long: Math.max(0, ...holes.filter((b) => inLine(a, b)).map((b) => along(a, b))) })).filter((o) => o.long > 5)

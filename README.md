@@ -40,6 +40,7 @@ If the app missed where building starts, press **Point out step 1**, go to the p
 | `booklets\<set>\` | LEGO's PDFs | No, LEGO's copyright |
 | `ldraw\`, `data\rebrickable\` | Parts library and tables | No, large downloads |
 | `ldraw-unofficial\` | LDraw parts still waiting for review, used only when the library lacks a part | No, large download |
+| `ldraw-shadow\` | The LDCad Shadow Library: where parts connect. Without it the program goes by the shapes of the parts alone | No, `node get-downloads.js --libraries` fetches it |
 | `ldraw-own\` | Parts drawn in this project because LDraw does not have them: 4652, the hood of set 60447, and 60447-winch-rope, the rope of its winch, wound up. `node ldraw-own\make-4652.js` and `node ldraw-own\make-60447-winch-rope.js` write them again after a size is changed | Yes |
 | `earlier-attempt\` | The first version of this project, in Python, kept for reference | Yes |
 
@@ -140,6 +141,6 @@ Before a step is written, the step before is checked on its picture: the page mu
 
 ## Credits
 
-Parts come from the [LDraw Parts Library](https://library.ldraw.org/) (CC BY 2.0 and 4.0). Part numbers and colors come from [Rebrickable](https://rebrickable.com/downloads/).
+Parts come from the [LDraw Parts Library](https://library.ldraw.org/) (CC BY 2.0 and 4.0). Where parts connect comes in part from the [LDCad Shadow Library](https://github.com/RolandMelkert/LDCadShadowLibrary) by Roland Melkert and contributors ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), used unchanged. Part numbers and colors come from [Rebrickable](https://rebrickable.com/downloads/).
 
 The code is under the MIT license, see `LICENSE`.

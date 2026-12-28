@@ -1,6 +1,7 @@
 // Fetches everything that is too big, or not ours, to keep in the repository, then scans the booklets:
 //   ldraw\             the LDraw parts library (about 140 MB to download, 600 MB unpacked)
 //   ldraw-unofficial\  LDraw parts still waiting for review (about 70 MB), used only when the library lacks a part
+//   ldraw-shadow\      the LDCad Shadow Library by Roland Melkert (3 MB, CC BY-SA 4.0): where parts connect
 //   data\rebrickable\  Rebrickable's tables that link LEGO IDs to part numbers and colors
 //   booklets\<set>\    the LEGO instruction PDFs
 // Files that are already there are kept. Usage: node get-downloads.js [set]     (76467 if left out)
@@ -54,6 +55,19 @@ async function unofficial() {
   await fsp.rm(zip);
 }
 
+// Kept to the version that was tested with this program.
+const SHADOW = '9b1131fb1991f8c0bfc072325e4e12f6271aba35';
+async function shadow() {
+  const folder = path.join(ROOT, 'ldraw-shadow'), zip = folder + '.zip', unpacked = folder + '-unpacking';
+  if (fs.existsSync(folder)) return;
+  await download(`https://codeload.github.com/RolandMelkert/LDCadShadowLibrary/zip/${SHADOW}`, zip);
+  await fsp.mkdir(unpacked, { recursive: true });
+  await promisify(execFile)(TAR, ['-xf', zip, '-C', unpacked]);
+  await fsp.rename(path.join(unpacked, `LDCadShadowLibrary-${SHADOW}`), folder);
+  await fsp.rmdir(unpacked);
+  await fsp.rm(zip);
+}
+
 async function library() {
   const folder = path.join(ROOT, 'ldraw');
   if (fs.existsSync(path.join(folder, 'LDConfig.ldr'))) return;
@@ -69,7 +83,7 @@ async function library() {
 }
 
 const results = await Promise.allSettled([
-  ...(mode === 'tables' ? [] : [library(), unofficial()]),
+  ...(mode === 'tables' ? [] : [library(), unofficial(), shadow()]),
   ...['elements', 'colors'].map((name) => download(`https://cdn.rebrickable.com/media/downloads/${name}.csv.gz`, path.join(ROOT, 'data', 'rebrickable', `${name}.csv.gz`), mode === 'tables')),
   ...(BOOKLETS[set] ?? []).map((name) => download(`https://www.lego.com/cdn/product-assets/product.bi.core.pdf/${name}.pdf`, path.join(ROOT, 'booklets', set, `${name}.pdf`))),
 ]);

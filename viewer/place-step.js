@@ -1337,15 +1337,24 @@ if (line && !joins && !chained && !stemmed && !pulledPeg && !onPole && !roof && 
   if (turnedTo) options = turnedTo;
 }
 // A pin goes straight into a hole of the model, up to its collar (step 149). A rod goes through a hollow pin, and a tube over a rod (steps 153 and 154).
-if (line && !joins && units.length === 1 && units[0].length === 1 && (pin(units[0][0].part) || long(units[0][0].part)) && !(options[0]?.follows > 0.75)) {
+// Several of the same pin can go in at once.
+if (line && !joins && units.length > 0 && units.every((u) => u.length === 1 && u[0].element === units[0][0].element) && (pin(units[0][0].part) || (units.length === 1 && long(units[0][0].part))) && !(options[0]?.follows > 0.75)) {
   const [own] = units[0], piece = { ...own, label: paletteOf.get(own.colour) }, fit = redFit(built, view.camera, { ...large, labels: large.printed ?? large.labels }); // over a red piece its line cannot be told from the piece
   // Two pins cannot be in the same stretch of a hole.
   const size = (p) => { const [a, b] = pin(p.part).span; return b - a; }, meet = (p, at) => { const d = at.slice(0, 3).map((v, k) => v - p.at[k]), along = Math.abs(d.reduce((sum, v, k) => sum + v * p.at[3 + 3 * k], 0)); return along < (size(p) + size(own)) / 2 - 1 && Math.hypot(...d) ** 2 - along ** 2 < 100; };
   const list = (long(own.part) ? threadSpots(built, own.part) : built.flatMap((host) => pinned(host.part, own.part).filter((o) => o.roll === 0).map((o) => combine(host.at, o.at))).filter((at) => !built.some((p) => pin(p.part) && meet(p, at))))
     .filter((at, i, all) => all.findIndex((o) => Math.hypot(...[0, 1, 2].map((k) => o[k] - at[k])) < 1) === i)
-    .map((at) => ({ at, ...fit.look([{ ...piece, at }]) })).filter((o) => o.model).sort((x, y) => y.rank - x.rank);
+    .map((at) => ({ at, ...fit.look([{ ...piece, at }], units.length > 1) })).filter((o) => o.model).sort((x, y) => y.rank - x.rank);
   for (const o of list.slice(0, 3)) console.log(`  ${pin(own.part) ? 'Pin in a hole' : 'Along a line'}, at ${o.at.slice(0, 3).map((v) => Math.round(v * 10) / 10).join(',')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`);
-  if (list[0]?.follows > (options[0]?.follows ?? 0) + 0.1) options = list.slice(0, 5).map((o) => ({ ...judge({ model: [...built, ...o.model], follows: o.follows }, view.camera), rank: o.rank, placed: [{ unit: 0, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a hole', covers: [], holds: [] }] }));
+  // Each pin is judged by its own outline, so the best ones that do not get in each other's way go in together, and the next one of them is the rival.
+  const sets = [], free = (some, o) => !pin(own.part) || !some.some((s) => meet({ ...piece, at: s.at }, o.at)), first = [];
+  for (const o of list) if (first.length < units.length && free(first, o)) first.push(o);
+  if (first.length === units.length) {
+    sets.push(first);
+    for (const o of list) if (!first.includes(o) && sets.length < 5 && free(first.slice(0, -1), o)) sets.push([...first.slice(0, -1), o]);
+  }
+  const mean = (set, of) => set.reduce((sum, o) => sum + o[of], 0) / set.length;
+  if (sets.length && mean(first, 'follows') > (options[0]?.follows ?? 0) + 0.1) options = sets.map((set) => ({ ...judge({ model: [...built, ...set.flatMap((o) => o.model)], follows: mean(set, 'follows') }, view.camera), rank: set.reduce((sum, o) => sum + o.rank, 0), placed: set.map((o, unit) => ({ unit, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a hole', covers: [], holds: [] })) }));
 }
 // A piece with a bar of its own can sit in a clip, either end up (the tile with a pin of step 19 of the cabin in 60494).
 if (line && !joins && units.length === 1 && units[0].length === 1 && !(options[0]?.follows > 0.75) && !pulledPeg && !stemmed && !onPole && clipsIn(built).length && !pin(units[0][0].part) && clipBars(units[0][0].part).length) {
@@ -1600,6 +1609,11 @@ for (const { blob, seen, unit } of lifted) {
   const slid = onAxle(unit) ? slides(best.model, pulled, { ...whereSeen, flat: 0 }, seen).filter((o) => o.aside < 6)[0] : null;
   if (slid) {
     console.log(`  ${unit.map((p) => `${p.element} (${p.part})`).join(' + ')}: turn ${seen.q}, slid ${slid.far.toFixed(0)} units along the axle until it touches, to ${slid.move.join(',')}, ${slid.aside.toFixed(1)} aside`);
+    // A pin or an axle with a stop goes in as far as its stop, which can lie a little into the hole.
+    if (unit.length === 1 && pin(unit[0].part)) {
+      const now = moved(unit, seen.q, seen.frame ? [0, 0, 0] : slid.move, seen.frame && [...slid.move, ...seen.frame.slice(3)])[0].at, seat = best.model.flatMap((host) => pinned(host.part, unit[0].part).map((o) => combine(host.at, o.at))).filter((at) => at[3] * now[3] + at[6] * now[6] + at[9] * now[9] > 0.99).map((at) => at.slice(0, 3).map((v, k) => v - now[k])).find((d) => Math.hypot(...d) < 3);
+      if (seat) slid.move = slid.move.map((v, k) => Math.round((v + seat[k]) * 100) / 100);
+    }
     const at = seen.frame ? { move: [0, 0, 0], frame: [...slid.move, ...seen.frame.slice(3)] } : { move: slid.move };
     best.placed.push({ q: seen.q, ...at, covers: [], holds: [], unit, slid: seen.score });
     best.model = [...best.model, ...moved(unit, seen.q, at.move, at.frame)];

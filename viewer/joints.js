@@ -2,6 +2,7 @@
 import { shape, place, layer, combine, inverse } from './ldraw-shape.js';
 import { pin } from './pins.js';
 import { ends } from './ends.js';
+import { recesses } from './shadow.js';
 
 export const near = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 1;
 const known = new Map();
@@ -81,6 +82,18 @@ function rimOf([x0, z0, x1, z1], heightAt) {
   const inner = ring(5.5), teeth = inner.filter((h) => h !== null && Math.abs(h - rim + 4) < 0.6).length;
   return teeth > 0.15 * inner.length && teeth < 0.95 * inner.length ? rim : null;
 }
+// Where a part takes a stud. The connection library decides for the parts it knows: under a slope or an arch is no recess, and on some parts
+// the recesses are not in the middle of the squares found here. "yes" says which cells do, "more" are the places that no cell has, and "moved" those of them
+// that take the place of a cell beside them. When no cell is right, the library's places replace them all (the chest 30150). The builder uses only those: the round hole in 3176 is listed too, and led to a wrong place (step 145 of 6650710.pdf).
+const takers = new Map();
+function takes(part) {
+  if (!takers.has(part)) {
+    const list = cells(part), told = recesses(part), same = (c, o) => near(c, o) && Math.abs(c[1] - o[1]) < 1.5;
+    const yes = list.map((c) => !told || !!c[6] || told.some((o) => same(c, o))), more = (told ?? []).filter((o) => !list.some((c) => same(c, o)) && !pins(part).some((c) => same(c, o)));
+    takers.set(part, { yes, more, moved: more.filter((o) => !yes.some((v) => v) || list.some((c, i) => !yes[i] && Math.abs(c[1] - o[1]) < 1.5 && Math.hypot(c[0] - o[0], c[2] - o[2]) < 8)) });
+  }
+  return takers.get(part);
+}
 // Jumpers: a hollow stud also takes the pin or tube between the squares of the piece above. Rare, so only tried when asked for.
 // 'tubes' also lets plain studs into the round tubes, which are only between four squares (the table of step 118).
 let halves = false;
@@ -100,7 +113,7 @@ function pins(part) {
   return between.get(part);
 }
 // The squares and the places between them where a stud can go in, for placing pieces by hand.
-export const undersides = (part) => ({ cells: cells(part), between: pins(part) });
+export const undersides = (part) => ({ cells: [...cells(part).filter((_, i) => takes(part).yes[i]), ...takes(part).more], between: pins(part) });
 export function body(part, at) {
   const { studs, bottom } = shape(part);
   // A pipe takes a stud with an end that points down.
@@ -114,7 +127,8 @@ export function body(part, at) {
   const half = halves && { hollow: shape(part).allStuds.filter((s) => s.hollow && s.down[1] > 0.99).map((s) => place(at, s.at)), pins: pins(part).map((c) => place(at, c)), tubes: halves === 'tubes' ? pins(part).filter((c) => c[3]).map((c) => place(at, c)) : [] };
   // Turned to an angle on one stud, a piece takes up less of the squares it touches.
   const skew = Math.min(Math.abs(at[3]), Math.abs(at[5])) > 0.01;
-  return { ...half, skew, studs: [...studs, ...cells(part).filter((c) => c[6]).map((c) => [c[0], c[3], c[2]])].map((s) => place(at, s)), cells: cells(part).map((c) => [...place(at, c), at[1] + c[3], c[4] ?? 0, c[5] ?? 0]), top: at[1], bottom: at[1] + bottom };
+  const own = cells(part).map((c) => [...place(at, c), at[1] + c[3], c[4] ?? 0, c[5] ?? 0]), { yes, moved } = takes(part);
+  return { ...half, skew, takes: [...own.filter((_, i) => yes[i]), ...moved.map((c) => place(at, c))], studs: [...studs, ...cells(part).filter((c) => c[6]).map((c) => [c[0], c[3], c[2]])].map((s) => place(at, s)), cells: own, top: at[1], bottom: at[1] + bottom };
 }
 // Studs can point sideways, or any way on a tilted piece. Each such direction gets a frame of its own in which it is up,
 // so whatever goes on those studs is placed there as usual. Frames come in the order of the pieces that need them.
@@ -165,7 +179,7 @@ export function swungFrames(model) {
 export function offStuds(model, fresh) {
   const own = fresh.map((p) => ({ p, b: body(p.part, p.at) })), rest = model.filter((p) => !fresh.includes(p)).map((p) => ({ p, b: body(p.part, p.at) })), out = [];
   for (const a of own) for (const o of rest) {
-    const pairs = [[a.b.cells, o.b.studs], [o.b.cells, a.b.studs]].flatMap(([cells, studs]) => cells.flatMap((c) => studs.filter((s) => Math.abs(c[1] - s[1]) < 1).map((s) => Math.hypot(c[0] - s[0], c[2] - s[2])).filter((d) => d < 6)));
+    const pairs = [[a.b.takes ?? a.b.cells, o.b.studs], [o.b.takes ?? o.b.cells, a.b.studs]].flatMap(([cells, studs]) => cells.flatMap((c) => studs.filter((s) => Math.abs(c[1] - s[1]) < 1).map((s) => Math.hypot(c[0] - s[0], c[2] - s[2])).filter((d) => d < 6)));
     const turn = apart(slant(a.p.at), slant(o.p.at));
     if (turn > 0.6 && pairs.length && !loose(a.b, a.p.at, model) && !loose(o.b, o.p.at, model) && Math.max(...pairs) > 0.3) out.push({ piece: a.p, on: o.p, turn, off: Math.max(...pairs) });
   }
@@ -182,15 +196,15 @@ export function joinSpotsOn(model, unit) {
 export function joinSpots(built, fresh, per = 1) {
   const list = [], tried = new Set();
   if (fresh.some((f) => f.skew)) per = Math.max(per, 100);
-  const joined = (upper, lower, up, low) => lower.studs.filter((s) => upper.cells.some((c) => Math.abs(c[1] + up[1] - s[1] - low[1]) < 1
+  const joined = (upper, lower, up, low) => lower.studs.filter((s) => (upper.takes ?? upper.cells).some((c) => Math.abs(c[1] + up[1] - s[1] - low[1]) < 1
     && near([c[0] + up[0], 0, c[2] + up[2]], [s[0] + low[0], 0, s[2] + low[2]]))).map((s) => [s[0] + low[0], s[2] + low[2]]);
   const pinned = (upper, lower, up, low) => (upper.pins && lower.hollow ? [...joined({ cells: upper.pins }, { studs: lower.hollow }, up, low), ...joined({ cells: upper.tubes }, { studs: lower.studs.filter((s) => !lower.hollow.some((h) => near(h, s))) }, up, low)] : []);
   const still = [0, 0, 0];
   // A straight piece does not go on the studs of one at an angle: that one has a frame of its own (swungFrames).
-  const holding = fresh.some((f) => f.skew) ? built : built.map((o) => (o.swung ? { ...o, studs: [], cells: [], hollow: [], pins: [], tubes: [] } : o));
+  const holding = fresh.some((f) => f.skew) ? built : built.map((o) => (o.swung ? { ...o, studs: [], cells: [], takes: [], hollow: [], pins: [], tubes: [] } : o));
   // A curved underside on a curved top (step 22 of booklet 3): a square only knows its lowest and its highest point, so they may seem to overlap a bit.
   const nestle = (over, under, by) => over[5] >= 2 && over[5] <= 14 && under[4] >= 0.9 && under[4] <= 14 && over[1] + by - under[3] < Math.min(9, over[5] + under[4]) && over[3] + by < under[3];
-  for (const p of holding) for (const f of fresh) for (const [level, fixed, moving] of [['on top', p.studs, f.cells], ['underneath', p.cells, f.studs], ...(halves ? [['on top', p.hollow ?? [], f.pins ?? []], ['underneath', p.pins ?? [], f.hollow ?? []], ['on top', p.studs, f.tubes ?? []], ['underneath', p.tubes ?? [], f.studs]] : [])]) {
+  for (const p of holding) for (const f of fresh) for (const [level, fixed, moving] of [['on top', p.studs, f.takes ?? f.cells], ['underneath', p.takes ?? p.cells, f.studs], ...(halves ? [['on top', p.hollow ?? [], f.pins ?? []], ['underneath', p.pins ?? [], f.hollow ?? []], ['on top', p.studs, f.tubes ?? []], ['underneath', p.tubes ?? [], f.studs]] : [])]) {
     for (const s of fixed) for (const t of moving) {
       const move = s.slice(0, 3).map((v, k) => v - t[k]).map((v) => Math.round(v * per) / per || 0);
       if (tried.has(move.join())) continue;

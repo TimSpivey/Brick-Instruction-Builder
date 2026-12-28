@@ -4,6 +4,7 @@ import { undersides } from './joints.js';
 import { ends } from './ends.js';
 import { pin, mouths } from './pins.js';
 import { plugs } from './plugs.js';
+import { recesses, rods } from './shadow.js';
 
 // The corners of a part, for a piece that no stud holds: { kind: "corner", at, way, show }, "way" pointing out of the piece.
 // Only those on its outside count. A round piece has none, so there the middles of its underside and its top stand in for them.
@@ -50,12 +51,12 @@ export function connectors(part) {
   const { allStuds, axes, clips } = shape(part), list = [];
   const add = (kind, at, way, show, reach) => { if (!list.some((o) => o.kind === kind && far(o.at, at) < 0.5 && dot(o.way, way) > 0.99)) list.push({ kind, at, way, show, reach }); };
   for (const { at, down, hollow } of allStuds) { const n = Math.hypot(...down), way = down.map((v) => -v / n); add(hollow ? 'hollow' : 'stud', at, way, along(at, way, 4.4)); }
-  const up = [0, -1, 0], pipe = ends(part), below = pipe.length || pin(part) ? { cells: [], between: [] } : undersides(part);
+  const up = [0, -1, 0], pipe = ends(part), below = pipe.length || (pin(part) && !pin(part).axle) ? { cells: [], between: [] } : undersides(part);
   for (const { at, out } of pipe) add('recess', at, minus(out), along(at, out, 0.4));
   for (const c of below.cells) if (!c[6]) add('recess', c.slice(0, 3), up, [c[0], c[1] + 0.4, c[2]]);
   for (const c of below.between) add('tube', c.slice(0, 3), up, [c[0], c[1] + 0.5, c[2]]);
   // A pin goes in up to its collar, so that is what meets the mouth of the hole.
-  const own = pin(part);
+  const own = pin(part)?.axle ? null : pin(part);
   if (own) for (const e of own.ends) { const way = [Math.sign(e - own.collar), 0, 0]; add('peg', [own.collar, 0, 0], way, along([e, 0, 0], way, 0.4)); }
   for (const { at, dir } of mouths(part)) add('hole', at, dir, along(at, dir, -0.4));
   // Axles, and the holes for them: the two ends of each line.
@@ -68,9 +69,19 @@ export function connectors(part) {
       else if (line.length > 1 || dot(way, a.dir) > 0) add('hole', at, way, along(at, way, -0.4));
     }
   }
-  const { bars, holes } = plugs(part);
+  const { bars: found, holes } = plugs(part);
+  // The thin pins inside the underside of a brick one stud wide are no bars to hold on to.
+  const bars = !recesses(part) ? found : found.filter((b) => !(Math.abs(b.dir[1]) > 0.99 && below.between.some((c) => Math.hypot(c[0] - b.foot[0], c[2] - b.foot[2]) < 1) && Math.max(b.foot[1], b.tip[1]) < Math.max(...below.between.map((c) => c[1])) + 1));
   if (!own) for (const { foot, tip, dir, long } of bars) { const reach = Math.max(0, long - 8); add('peg', along(tip, dir, -4), dir, along(tip, dir, 0.4), reach); add('peg', along(foot, dir, 4), minus(dir), along(foot, dir, -0.4), reach); }
   for (const { tip, dir } of holes) if (!allStuds.some((s) => far(along(s.at, minus(s.down), 4), tip) < 1)) add('hole', tip, minus(dir), along(tip, dir, 0.4));
+  // What the connection library knows, and is not found yet.
+  const aside = (p, o) => far(p, along(o.at, o.way, dot(p.map((v, k) => v - o.at[k]), o.way))) < 1, there = (kind, points, dir) => list.some((o) => o.kind === kind && Math.abs(dot(o.way, dir)) > 0.98 && points.some((p) => aside(p, o)) && far(o.at, points[0]) < far(points[0], points.at(-1)) + 12);
+  if (!own) for (const o of rods(part)) {
+    if (o.kind === 'bar' && !there('peg', [o.foot, o.tip], o.dir)) { const reach = Math.max(0, far(o.foot, o.tip) - 8); add('peg', along(o.tip, o.dir, -4), o.dir, along(o.tip, o.dir, 0.4), reach); add('peg', along(o.foot, o.dir, 4), minus(o.dir), along(o.foot, o.dir, -0.4), reach); }
+    if (o.kind === 'pin' && !there('peg', [o.collar, o.tip], o.dir)) add('peg', o.collar, o.dir, along(o.tip, o.dir, 0.4));
+    if (o.kind === 'hole' && !there('hole', o.ends, o.dir)) for (const [at, dir] of [[o.ends[0], o.dir], [o.ends[1], minus(o.dir)]]) add('hole', at, dir, along(at, dir, -0.4));
+    if (o.kind === 'clip' && !clips.some((c) => far(c.at, o.at) < 3 && Math.abs(dot(c.dir, o.dir)) > 0.98)) for (const way of [o.dir, minus(o.dir)]) add('clip', o.at, way, along(o.at, way, -o.long / 2 - 0.4));
+  }
   // Many parts say only at one end that there is a hole. If nothing closes it, something can go in from the other end as well.
   const triangles = shape(part).triangles;
   for (const o of list.filter((c) => c.kind === 'hole')) {
