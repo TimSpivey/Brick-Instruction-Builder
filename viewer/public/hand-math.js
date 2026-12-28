@@ -24,6 +24,7 @@ for (const x of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0,
 const MALE = ['stud', 'hollow', 'peg'];
 // Whether two connectors can go together, and how they then meet: a bar goes into a hollow stud from its top.
 export function meet(a, b) {
+  if (a.kind === 'corner' || b.kind === 'corner') return a.kind === b.kind ? [a, b] : null;
   if (!MALE.includes(a.kind)) return MALE.includes(b.kind) ? meet(b, a)?.toReversed() ?? null : null;
   if ((a.kind === 'stud' || a.kind === 'hollow') && (b.kind === 'recess' || b.kind === 'tube')) return [a, b];
   if (a.kind === 'peg' && b.kind === 'hole') return [a, b];
@@ -45,19 +46,38 @@ export function fromOne([mine, theirs], now, host = EYE) {
   }
   return [...less(theirs.at, spin(turn, mine.at)), ...turn.slice(3)];
 }
+// Pairs of corners say where points go, but not which way is up. One of them moves the piece without turning it. Two also turn it, and
+// the way that turns it least counts. Pairs of a stud and a recess can be among them: those say which way is up as well.
+export function fromCorners(pairs, now, host = EYE) {
+  const points = pairs.flatMap(([m, t]) => (m.kind === 'corner' ? [[m.at, t.at]] : [[m.at, t.at], [m.at.map((v, k) => v + 20 * m.way[k]), t.at.map((v, k) => v + 20 * t.way[k])]]));
+  const like = (m) => m.slice(3).reduce((sum, v, k) => sum + v * now[3 + k], 0), at = (turn) => [...less(points[0][1], spin(turn, points[0][0])), ...turn.slice(3)], off = (m) => Math.max(...points.map(([a, b]) => Math.hypot(...less(place(m, a), b))));
+  const turns = [now, ...[host, now].flatMap((h) => SQUARE.map((s) => combine([0, 0, 0, ...h.slice(3)], s)))].map(at).filter((m) => off(m) < 0.6).sort((a, b) => like(b) - like(a));
+  if (turns.length) return { at: turns[0], off: off(turns[0]) };
+  const [a, b] = points, u = less(b[0], a[0]), v = less(b[1], a[1]), from = spin(now, u), axis = cross(from, v), size = Math.hypot(...axis), third = points.slice(2).some(([p]) => Math.hypot(...cross(u, less(p, a[0]))) > 0.01 * dot(u, u));
+  let m;
+  if (third) m = horn(points);
+  else {
+    const any = Math.abs(from[0]) < 0.9 * Math.hypot(...from) ? cross(from, [1, 0, 0]) : cross(from, [0, 0, 1]);
+    m = at(combine(about([0, 0, 0], size > 1e-6 ? axis : any, Math.atan2(size, dot(from, v)) * 180 / Math.PI), [0, 0, 0, ...now.slice(3)]));
+  }
+  return { at: m, off: off(m) };
+}
 // Two or more pairs: the turn and move that bring all of them together as closely as possible, as when two scans are laid over each other
 // (Horn, 1987). The ways the studs point count as well, so two pairs are enough and three also check each other.
 // Gives { at, off, tilt }: the placement, how far the worst pair is off in LDraw units, and its worst angle in degrees.
 export function fromMany(pairs) {
-  const LONG = 20, points = pairs.flatMap(([m, t]) => [[m.at, t.at], [m.at.map((v, k) => v + LONG * m.way[k]), t.at.map((v, k) => v + LONG * t.way[k])]]);
+  const LONG = 20, points = pairs.flatMap(([m, t]) => [[m.at, t.at], [m.at.map((v, k) => v + LONG * m.way[k]), t.at.map((v, k) => v + LONG * t.way[k])]]), at = horn(points);
+  return { at, off: Math.max(...pairs.map(([m, t]) => Math.hypot(...less(place(at, m.at), t.at)))), tilt: Math.max(...pairs.map(([m, t]) => Math.acos(Math.min(1, dot(spin(at, m.way), t.way))) * 180 / Math.PI)) };
+}
+// points: [from, to] pairs. The placement that brings each "from" as near to its "to" as can be.
+function horn(points) {
   const mid = (i) => [0, 1, 2].map((k) => points.reduce((sum, p) => sum + p[i][k], 0) / points.length), a = mid(0), b = mid(1), s = [0, 1, 2].map(() => [0, 0, 0]);
   for (const [p, q] of points) { const u = less(p, a), v = less(q, b); for (const i of [0, 1, 2]) for (const j of [0, 1, 2]) s[i][j] += u[i] * v[j]; }
   const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = s;
   const n = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, yy - xx - zz, yz + zy], [xy - yx, zx + xz, yz + zy, zz - xx - yy]];
   const [w, x, y, z] = largest(n);
   const tidy = (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) + 0 : v), r = [w * w + x * x - y * y - z * z, 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), w * w - x * x + y * y - z * z, 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), w * w - x * x - y * y + z * z].map(tidy);
-  const at = [...less(b, spin([0, 0, 0, ...r], a)).map((v) => tidy(Math.round(v * 1e6) / 1e6)), ...r];
-  return { at, off: Math.max(...pairs.map(([m, t]) => Math.hypot(...less(place(at, m.at), t.at)))), tilt: Math.max(...pairs.map(([m, t]) => Math.acos(Math.min(1, dot(spin(at, m.way), t.way))) * 180 / Math.PI)) };
+  return [...less(b, spin([0, 0, 0, ...r], a)).map((v) => tidy(Math.round(v * 1e6) / 1e6)), ...r];
 }
 // The eigenvector of the largest eigenvalue of a symmetric 4x4 matrix, by Jacobi's turns.
 function largest(m) {

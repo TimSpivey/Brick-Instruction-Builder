@@ -74,7 +74,8 @@ When a build stops, or a piece stands in the wrong place, open that step and pre
 - **Stud to recess:** click a stud or recess on the piece, then the one it goes with on the model, or the other way round. Only what fits together stays marked. Pins, bars and holes work the same way. The piece snaps into place, and **Turn a quarter** turns it about that stud.
 - **More pairs:** a second and third pair fix the place and the turn together, also for a piece that stands at an angle. A pair that does not agree with the others is left out, and the viewer says by how much it was off.
 - **Likely places:** where the builder found places but was not sure, **Show** and **Next** go through them, the best one first. You can move the pieces from there.
-- **Move and turn:** for a piece without studs or recesses, or for the last bit.
+- **Use corners:** for a piece that no stud holds. Click a corner on the piece, then the corner on the model it should touch. The piece first lies over the one you clicked; **Turn a quarter** or a second pair of corners sets the turn, and a third one a piece at an angle.
+- **Move and turn:** for the last bit.
 
 An assembly moves as one; **Take assembly apart** gives its pieces one by one. Tick **This step starts a model of its own** when the page draws something new beside the model: its largest piece is put on the empty canvas, and the others go on that. To begin with another piece, press **Take off**, choose it, and press **Start with this piece**. The viewer tells how many studs a piece is joined by, and whether it goes into another piece.
 

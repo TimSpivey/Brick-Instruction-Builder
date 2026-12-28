@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { combine, inverse, middle, project } from './ldraw-shape.js';
-import { connectors } from './connectors.js';
+import { connectors, corners } from './connectors.js';
 import { overlap } from './overlaps.js';
 import { compare, readPlacement, readPlacements, stepFiles } from './placements.js';
 import { stampOf } from './report.js';
@@ -105,12 +105,12 @@ export async function handSession({ set, booklet, step, alone, split }, pack, na
   const mine = await look(set, booklet, step, alone ?? (found.length > 0 && !!found[0].alone), split), { base, items, files } = mine;
   const printed = (mine.now ?? mine.before ?? mine.prior)?.text.match(/^0 !PRINTED \S+ .*$/m)?.[0] ?? '';
   const line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`, all = [...base.all.map(pieceOf), ...items.flatMap((i) => i.pieces)];
-  const join = {};
-  for (const { part } of all) if (!join[part]) { try { join[part] = connectors(part).map((c) => [c.kind, ...c.at, ...c.way, ...c.show]); } catch { join[part] = []; } }
+  const join = {}, edges = {}, tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show]);
+  for (const { part } of all) if (!join[part]) { try { join[part] = tell(connectors(part)); } catch { join[part] = []; } try { edges[part] = tell(corners(part)); } catch { edges[part] = []; } }
   return {
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },
     items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins ? `The model of ${stepName(step - 1)}, ${i.pieces.length} pieces` : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
-    connectors: join, places: found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, unknown: mine.unknown, stamp: mine.stamp,
+    connectors: join, corners: edges, places: found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, unknown: mine.unknown, stamp: mine.stamp,
     exists: !!mine.now, joins: mine.joins, later: [...files.keys()].filter((n) => after(step, n)).length,
   };
 }

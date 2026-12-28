@@ -23,6 +23,14 @@ function cells(part) {
     return Array.from({ length: n }, (_, i) => Math.round(first - (Math.abs(off) < 5 ? off : 0) + i * 20));
   };
   const list = [];
+  // The slots of a grille go right through it, so its squares are not full. Its edge has no gaps, and that lies on the studs' squares.
+  const rows = [Math.round((box[2] - box[0]) / 20), Math.round((box[3] - box[1]) / 20)], open = !studs.length && bottom < 9 && rows.every((n, k) => n > 0 && Math.abs(box[k + 2] - box[k] - 20 * n) < 0.5) && (() => {
+    let all = 0, on = 0;
+    const look = (x, z) => { all++; if (seen[Math.round(reach - z) * size + Math.round(reach + x)]) on++; };
+    for (let x = box[0] + 1.5; x < box[2] - 1; x++) { look(x, box[1] + 1.5); look(x, box[3] - 1.5); }
+    for (let z = box[1] + 1.5; z < box[3] - 1; z++) { look(box[0] + 1.5, z); look(box[2] - 1.5, z); }
+    return on > 0.6 * all;
+  })();
   for (const x of line(box[0], box[2], 0)) for (const z of line(box[1], box[3], 2)) {
     let full = 0, high = Infinity, low = -Infinity, least = -Infinity;
     for (let i = -9; i < 9; i++) for (let j = -9; j < 9; j++) {
@@ -36,7 +44,7 @@ function cells(part) {
     if (beside) high = beside[1];
     // A clip beside a plate can hang a bit lower than the plate itself, which still rests on its own underside.
     const own = bottom > 8.4 && bottom < 10.1 && Math.abs(low - 8) < 0.1 ? 8 : bottom;
-    if (full > 0.75 * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? own : Math.round(low), z, stud ? stud[1] : Math.round(high), stud ? 0 : least - high]);
+    if (full > (open ? 0.4 : 0.75) * 324 || stud) list.push([x, low > bottom - 4 || !Number.isFinite(low) ? own : Math.round(low), z, stud ? stud[1] : Math.round(high), stud ? 0 : least - high]);
   }
   // Teeth just inside the rim of a crate go up into its lid as studs do, so the lid lies on the rim and not on the teeth.
   const rim = rimOf(box, (x, z) => { const i = (reach - z) * size + reach + x; return seen[i] ? -above[i] : null; });

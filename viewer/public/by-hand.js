@@ -1,12 +1,12 @@
 // "Place by hand": puts a step's pieces on the model by clicking a stud and the recess it goes into, by picking one of the likely places
 // the builder found, or by moving and turning. The server side is in ../by-hand.js.
 import { createModelView } from './model-view.js';
-import { EYE, about, combine, fromMany, fromOne, inverse, joined, less, meet, moveConnector, place } from './hand-math.js';
+import { EYE, about, combine, dot, fromCorners, fromMany, fromOne, inverse, joined, less, meet, moveConnector, place } from './hand-math.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (name, properties, ...children) => { const node = Object.assign(document.createElement(name), properties); node.append(...children); return node; };
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const isStud = (d) => d.kind === 'stud' || d.kind === 'hollow', nameOf = (d) => (isStud(d) ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : d.kind === 'peg' ? 'pin or bar' : 'hole');
+const isStud = (d) => d.kind === 'stud' || d.kind === 'hollow', nameOf = (d) => (d.kind === 'corner' ? 'corner' : isStud(d) ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : d.kind === 'peg' ? 'pin or bar' : 'hole');
 
 // source: { set, booklet, step, title, save(body), check(body), leave(saved) }; view: the big model view.
 export function createByHand(source, view) {
@@ -24,13 +24,14 @@ export function createByHand(source, view) {
       if (!response.ok) throw new Error(await response.text());
       const answer = await response.json();
       if (mine !== turn) return;
-      const cut = new Map(Object.entries(answer.connectors).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9) }))]));
+      const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9) }))])), cut = read(answer.connectors), edges = read(answer.corners);
       const dotsOf = (pieces) => pieces.flatMap((p) => cut.get(p.part).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
-      const items = answer.items.map((i) => ({ ...i, was: i.at, pairs: [], dots: dotsOf(i.pieces) }));
+      const cornersOf = (pieces) => pieces.flatMap((p) => (edges.get(p.part) ?? []).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
+      const items = answer.items.map((i) => ({ ...i, was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
       await view.open(answer.base);
       if (mine !== turn) return;
       small ??= createModelView($('hand-stage'));
-      session = { ...answer, options, items, baseDots: dotsOf(answer.base.pieces), current: items.find((i) => !i.at) ?? items[0], chosen: null, showing: -1, dirty: false, into: null, saving: false };
+      session = { ...answer, options, items, baseDots: dotsOf(answer.base.pieces), baseCorners: cornersOf(answer.base.pieces), current: items.find((i) => !i.at) ?? items[0], chosen: null, showing: -1, dirty: false, into: null, saving: false };
       // A new model starts with its largest piece, as the others mostly go on that. Another one can be put first instead.
       if (!answer.base.pieces.length && items.length && !items.some((i) => i.at)) { session.current = items.reduce((a, b) => (spread(b) > spread(a) ? b : a)); session.current.at = EYE; session.dirty = true; session.current = items.find((i) => !i.at) ?? session.current; }
       await Promise.all(items.map((i) => view.setUnit(i.id, i.text, i.at, i === session.current)));
@@ -63,22 +64,22 @@ export function createByHand(source, view) {
     if (item) {
       await small.open({ text: item.text });
       if (session !== s || s.current !== item) return;
-      belowSmall = !item.dots.some((d) => isStud(d) && d.way[1] < -0.9); // without studs on top, its recesses are what matters
+      belowSmall = !item.byCorner && !item.dots.some((d) => isStud(d) && d.way[1] < -0.9); // without studs on top, its recesses are what matters
       small.lookFrom(belowSmall);
       render();
     }
     if (session === s) { dots(); check(); }
   }
-  const standing = (i) => i.dots.map((d) => ({ ...moveConnector(i.at, d), host: combine(i.at, d.host) }));
-  const others = () => [...session.baseDots, ...session.items.filter((i) => i !== session.current && i.at).flatMap(standing)];
+  const standing = (i, which = 'dots') => i[which].map((d) => ({ ...moveConnector(i.at, d), host: combine(i.at, d.host) }));
+  const others = (which = 'dots') => [...(which === 'dots' ? session.baseDots : session.baseCorners), ...session.items.filter((i) => i !== session.current && i.at).flatMap((i) => standing(i, which))];
   const same = (a, b) => a.kind === b.kind && Math.hypot(...less(a.show, b.show)) < 0.1;
   // Once a stud is chosen on one side, only what it can go with is shown on the other.
   function dots() {
     const { current, chosen, saving } = session;
     if (!current || saving) { view.hideDots(); small.hideDots(); return; }
     const used = (side, d) => current.pairs.some((p) => same(p[side], d));
-    const own = current.dots.filter((d) => (chosen?.side === 'model' ? meet(d, chosen.dot) : true)).map((d) => ({ ...d, chosen: chosen?.side === 'piece' && same(chosen.dot, d) || used('mine', d) }));
-    const there = others().filter((d) => (chosen?.side === 'piece' ? meet(chosen.dot, d) : current.dots.some((o) => meet(o, d)))).map((d) => ({ ...d, chosen: chosen?.side === 'model' && same(chosen.dot, d) || used('theirs', d) }));
+    const which = current.byCorner ? 'corners' : 'dots', own = current[which].filter((d) => (chosen?.side === 'model' ? meet(d, chosen.dot) : true)).map((d) => ({ ...d, chosen: chosen?.side === 'piece' && same(chosen.dot, d) || used('mine', d) }));
+    const there = others(which).filter((d) => (chosen?.side === 'piece' ? meet(chosen.dot, d) : current[which].some((o) => meet(o, d)))).map((d) => ({ ...d, chosen: chosen?.side === 'model' && same(chosen.dot, d) || used('theirs', d) }));
     small.showDots(own, (d) => choose('piece', d));
     view.showDots(there, (d) => choose('model', d));
   }
@@ -97,7 +98,15 @@ export function createByHand(source, view) {
     session.chosen = null;
     if (!met) return;
     const kept = current.pairs.filter((p) => !same(p.mine, mine) && !same(p.theirs, theirs)), pairs = [...kept, { mine, theirs, met }];
-    if (pairs.length === 1) {
+    if (pairs.some((p) => p.mine.kind === 'corner')) {
+      // At first it lies over the piece that was clicked: of the four quarter turns, the one in which both corners point the same way.
+      const flat = (m) => { const way = moveConnector(m, mine).way, up = moveConnector(theirs.host, { ...theirs, at: [0, 0, 0], way: [0, 1, 0], show: [0, 0, 0] }).way, over = (v) => { const by = dot(v, up); return v.map((n, k) => n - by * up[k]); }; return dot(over(way), over(theirs.way)); };
+      const from = current.at ?? [0, 90, 180, 270].map((by) => combine([0, 0, 0, ...theirs.host.slice(3)], about([0, 0, 0], [0, 1, 0], by))).map((m) => ({ m, n: flat(m) })).sort((a, b) => b.n - a.n)[0].m;
+      const { at, off } = fromCorners(pairs.map((p) => p.met), from, theirs.host);
+      if (off > 1) { say(`That pair does not go with ${kept.length === 1 ? 'the one' : 'the ones'} before it: the piece would be ${off.toFixed(0)} units off (a stud is 20 apart from the next). I left it out.`); return; }
+      move(at, pairs);
+    }
+    else if (pairs.length === 1) {
       let at = fromOne(met, current.at ?? EYE, theirs.host);
       // Of the four quarter turns, first the one in which the most studs meet.
       if (!current.at) {
@@ -143,16 +152,16 @@ export function createByHand(source, view) {
     if (!current?.at) return;
     const [first] = current.pairs, through = first ? first.met[1].at : heart(current);
     const at = combine(about(through, axis, degrees), current.at);
-    move(at, first && Math.abs(axis[0] * first.met[1].way[0] + axis[1] * first.met[1].way[1] + axis[2] * first.met[1].way[2]) > 0.999 ? [first] : []);
+    move(at, first && (first.mine.kind === 'corner' || Math.abs(axis[0] * first.met[1].way[0] + axis[1] * first.met[1].way[1] + axis[2] * first.met[1].way[2]) > 0.999) ? [first] : []);
     redo();
   }
   const heart = (item) => { const p = item.dots.map((d) => d.at), mid = p.length ? [0, 1, 2].map((k) => (Math.min(...p.map((v) => v[k])) + Math.max(...p.map((v) => v[k]))) / 2) : [0, 0, 0]; return place(item.at, mid); };
   $('hand-begin').onclick = begin;
-  $('hand-turn').onclick = () => rotate(session.current.pairs[0]?.met[1].way ?? [0, 1, 0], 90);
+  $('hand-turn').onclick = () => rotate(session.current.pairs.find((p) => p.mine.kind !== 'corner')?.met[1].way ?? [0, 1, 0], 90);
   $('hand-back').onclick = () => {
     const { current } = session, pairs = current.pairs.slice(0, -1);
     if (!pairs.length) { current.pairs = []; current.at = null; view.setUnit(current.id, current.text, null, true); session.dirty = true; session.into = null; asked++; }
-    else move(pairs.length === 1 ? fromOne(pairs[0].met, current.at, pairs[0].theirs.host) : fromMany(pairs.map((p) => p.met)).at, pairs);
+    else move(pairs.some((p) => p.mine.kind === 'corner') ? fromCorners(pairs.map((p) => p.met), current.at, pairs[0].theirs.host).at : pairs.length === 1 ? fromOne(pairs[0].met, current.at, pairs[0].theirs.host) : fromMany(pairs.map((p) => p.met)).at, pairs);
     redo();
   };
   $('hand-off').onclick = () => { const { current } = session; Object.assign(current, { at: null, pairs: [] }); view.setUnit(current.id, current.text, null, true); session.dirty = true; session.into = null; session.chosen = null; asked++; redo(); };
@@ -190,6 +199,8 @@ export function createByHand(source, view) {
     const [name, sign] = button.dataset.turn.split(' ');
     rotate(view.directions[name], Number($('hand-angle').value) * Number(sign));
   };
+  // Any piece has corners, so this works where studs do not. The pairs made so far stay.
+  $('hand-corners').onclick = () => { session.current.byCorner = !session.current.byCorner; session.chosen = null; redo(); };
   let below = false, belowSmall = false;
   $('hand-below').onclick = () => { below = !below; view.lookFrom(below); render(); };
   $('hand-stage-below').onclick = () => { belowSmall = !belowSmall; small.lookFrom(belowSmall); render(); };
@@ -230,7 +241,7 @@ export function createByHand(source, view) {
   // ---- What is on screen ----
   function render() {
     const s = session, item = s?.current;
-    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-back', 'hand-off', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
+    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
     $('hand-piece').hidden = !item;
     $('hand-starts').hidden = !s?.canStart;
     $('hand-split').hidden = !s || s.joins || !s.items.some((i) => i.pieces.length > 1);
@@ -244,14 +255,18 @@ export function createByHand(source, view) {
       return button;
     }));
     const { chosen } = s, sits = item.at ? joined(standing(item), others()) : 0, last = s.items.every((i) => i.at);
-    const where = item.at ? `${sits ? ` It is joined in ${count(sits, 'place')}.` : ' It is not joined to anything yet.'}${s.into ? ` It goes ${s.into.depth.toFixed(0)} units into another piece (${s.into.name}).` : ''}` : '';
-    if (!message) $('hand-text').textContent = chosen ? `Now click the ${isStud(chosen.dot) ? 'recess' : nameOf(chosen.dot) === 'recess' ? 'stud' : nameOf(chosen.dot) === 'hole' ? 'pin or bar' : 'hole'} it goes with on the ${chosen.side === 'piece' ? 'model' : 'piece at the left'}.`
+    const where = item.at ? `${sits ? ` It is joined in ${count(sits, 'place')}.` : item.pairs.some((p) => p.mine.kind === 'corner') ? '' : ' It is not joined to anything yet.'}${s.into ? ` It goes ${s.into.depth.toFixed(0)} units into another piece (${s.into.name}).` : ''}` : '';
+    if (!message) $('hand-text').textContent = chosen ? `Now click the ${chosen.dot.kind === 'corner' ? 'corner' : isStud(chosen.dot) ? 'recess' : nameOf(chosen.dot) === 'recess' ? 'stud' : nameOf(chosen.dot) === 'hole' ? 'pin or bar' : 'hole'} it goes with on the ${chosen.side === 'piece' ? 'model' : 'piece at the left'}.`
       : nothingYet() ? 'Nothing stands here yet. Choose the piece to begin with, then press Start with this piece. The others go on that one.'
-      : !item.dots.length ? `This piece has no studs or recesses, so use Move and turn.${where}`
+      : item.byCorner && item.corners.length ? !item.at || !item.pairs.length ? `Click a corner on the piece at the left, then the corner of the model it should touch.${where}` : `${item.pairs.length === 1 ? 'Is it turned the wrong way? Press Turn a quarter, or click a second pair of corners to set the turn.' : `${item.pairs.length} pairs agree.`}${where}`
+      : !item.dots.length ? `This piece has no studs or recesses. Press Use corners, or use Move and turn.${where}`
         : !item.at ? 'Click a stud or a recess on the piece at the left, then the one it goes with on the model. Or the other way round.'
           : item.pairs.length === 1 ? `Is it turned the wrong way? Press Turn a quarter, or click a second pair to set the turn.${where}`
             : item.pairs.length > 1 ? `${item.pairs.length} pairs agree.${where}` : `Click a new pair to put it elsewhere, or use the buttons.${where}`;
     if (s.unknown.length && !message) $('hand-text').textContent += ` There is no LDraw part for ${s.unknown.join(', ')}, so that one is not listed.`;
+    $('hand-corners').hidden = !item.corners.length || nothingYet();
+    $('hand-corners').textContent = item.byCorner ? 'Use studs' : 'Use corners';
+    $('hand-corners').disabled = s.saving;
     $('hand-begin').hidden = !nothingYet();
     $('hand-begin').disabled = s.saving;
     $('hand-turn').disabled = $('hand-off').disabled = !item.at || s.saving;

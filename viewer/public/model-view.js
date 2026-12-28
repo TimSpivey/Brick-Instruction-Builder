@@ -195,16 +195,16 @@ export function createModelView(stage, onView) {
   const extras = new THREE.Group(), units = new Map();
   scene.add(extras);
   const matrixOf = ([x, y, z, a, b, c, d, e, f, g, h, i]) => new THREE.Matrix4().set(a, b, c, x, d, e, f, y, g, h, i, z, 0, 0, 0, 1);
-  const DOTS = Object.fromEntries(Object.entries({ stud: '#1467d8', recess: '#e8720c', hole: '#9a2fc4', chosen: '#12a150' }).map(([name, color]) => [name, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })]));
-  const kindOf = (d) => (d.chosen ? 'chosen' : d.kind === 'stud' || d.kind === 'hollow' ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : 'hole');
+  const DOTS = Object.fromEntries(Object.entries({ stud: '#1467d8', recess: '#e8720c', hole: '#9a2fc4', corner: '#0b8f8f', chosen: '#12a150' }).map(([name, color]) => [name, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })]));
+  const kindOf = (d) => (d.chosen ? 'chosen' : d.kind === 'corner' ? 'corner' : d.kind === 'stud' || d.kind === 'hollow' ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : 'hole');
   const HELD = new THREE.MeshBasicMaterial({ color: '#1467d8', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
-  const discs = { big: new THREE.CircleGeometry(5, 24), small: new THREE.CircleGeometry(3, 18) };
+  const discs = { big: new THREE.CircleGeometry(5, 24), small: new THREE.CircleGeometry(3, 18), ball: new THREE.SphereGeometry(2, 16, 10) };
   function clearDots() { for (const m of dots?.meshes ?? []) { m.removeFromParent(); m.dispose(); } dots = null; renderer.domElement.style.cursor = ''; }
   // list: connectors ({ kind, show, way }) as they stand in the model. onClick gets the one that is clicked.
   function showDots(list, onClick) {
     clearDots();
     dots = { list, onClick, meshes: [] };
-    for (const [key, own] of Map.groupBy(list, (d) => `${kindOf(d)} ${d.kind === 'tube' || d.kind === 'peg' ? 'small' : 'big'}`)) {
+    for (const [key, own] of Map.groupBy(list, (d) => `${kindOf(d)} ${d.kind === 'tube' || d.kind === 'peg' ? 'small' : d.kind === 'corner' ? 'ball' : 'big'}`)) {
       const [color, size] = key.split(' '), mesh = new THREE.InstancedMesh(discs[size], DOTS[color], own.length), turned = new THREE.Quaternion(), front = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1);
       own.forEach((d, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(...d.show), turned.setFromUnitVectors(front, new THREE.Vector3(...d.way).normalize()), one)));
       mesh.raycast = () => {};
