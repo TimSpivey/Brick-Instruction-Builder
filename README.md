@@ -63,6 +63,8 @@ Press **Build this set** in the viewer. It reads the booklets first if that was 
 
 A step that it cannot do holds up only the build it belongs to: other booklets, and other builds in the same booklet, go on. At the end it lists every place where it stopped, and **Next stop** goes through them. Joining a booklet to the ones before it waits until those are finished.
 
+Where a white box with a faded picture stands above the parts, a part of the model is built apart. The builder starts a new model there, goes on with it even when the main model is stopped at an earlier step, and puts it back on the main model in the step that shows that (a step without new pieces). `node submodels.js <set>` lists the steps where such a part starts.
+
 It stops by itself at a step it is not sure of, cannot work out or takes more than 15 minutes over, or when a piece it would build on is marked wrong, and says why. Once that step has a model, it can carry on. Models that are there already are never changed. Where it found a place but is not sure of it, **Use the best guess** puts the pieces there and stops, so that you can compare it with the page. **Take the guess back** removes that step again. **Place by hand** lets you put the pieces there yourself (see below). The last lines of what went wrong are in `data\<set>\build.json`.
 
 Each booklet starts from an empty model. Where a later booklet ends by setting its model on the earlier ones, the build does that too, with `join-booklets.js`.

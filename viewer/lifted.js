@@ -8,8 +8,9 @@ import { moved } from './place-units.js';
 
 // Takes separate shapes with a red line around them off the page. Changes `page`, and returns what it took off.
 // `ways`: the directions on the page in which studs point.
+// `some`: a few of those can be on it already, and only the others are drawn apart (step 102 of booklet 2 of 60494).
 // `few`: a model of its own starts here with this many more pieces. Then those have no red line around them, only arrows (step 130).
-export function takeLifted(page, least, ways, few = 0, theirs = new Set()) {
+export function takeLifted(page, least, ways, few = 0, some = false, theirs = new Set()) {
   const { w, h, labels } = page, seen = new Uint16Array(w * h), list = [];
   // Without a red line around them, the soft edges of the arrows tie the shapes together.
   if (few) {
@@ -58,11 +59,14 @@ export function takeLifted(page, least, ways, few = 0, theirs = new Set()) {
     if (red < 0.5 * edge) continue; // not a new piece: a page number, or the figure that walks along the page
     const own = new Uint16Array(w * h), arrows = new Uint16Array(labels);
     for (const i of dots) own[i] = labels[i];
-    blobs.push({ dots, own, box, before: arrows });
+    // How much of its edge has the rest of the model right behind the red line.
+    const mine = new Set(dots); let beside = 0;
+    for (const i of dots) for (const [d, one] of [[-3, -1], [3, 1], [-3 * w, -w], [3 * w, w]]) if (labels[i + one] === RED) { const v = labels[i + 4 * d]; if (v && v !== RED && v !== UNSURE && !mine.has(i + 4 * d)) beside++; }
+    blobs.push({ dots, own, box, before: arrows, beside: beside / edge });
   }
   // The first piece need not be the largest shape: the colors of the others (`theirs`) tell which is which.
   if (few && theirs.size) { const share = new Map(list.map((d) => [d, d.filter((i) => theirs.has(labels[i])).length / d.length])); list.sort((a, b) => (Math.abs(share.get(a) - share.get(b)) > 0.3 ? share.get(a) - share.get(b) : b.length - a.length)); }
-  if (few && !blobs.length && labels.includes(RED) && list.length === 1 + few) for (const dots of list.slice(1)) {
+  if (few && !blobs.length && labels.includes(RED) && (list.length === 1 + few || some && list.length > 1 && list.length < 1 + few)) for (const dots of list.slice(1)) {
     if (blobs.length === few) break;
     const box = [w, h, 0, 0], own = new Uint16Array(w * h);
     for (const i of dots) { const x = i % w, y = Math.floor(i / w); own[i] = labels[i]; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1); }

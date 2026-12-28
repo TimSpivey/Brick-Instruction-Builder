@@ -13,6 +13,7 @@ import { overlap } from './overlaps.js';
 import { compare, readPlacement, readPlacements, stepFiles } from './placements.js';
 import { stampOf } from './report.js';
 import { buildOf, isFirst, stepName } from './public/step-name.js';
+import { submodelsOf } from './submodels.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -52,7 +53,8 @@ async function look(set, booklet, step, alone, split) {
   const files = await stepFiles(folderOf(set, booklet)), fixed = json(path.join(data, 'pieces.json')), parts = { ...json(path.join(data, 'parts.json')), ...fixed.parts };
   const read = async (n) => (files.has(n) ? { file: files.get(n), text: await fsp.readFile(files.get(n), 'utf8') } : null);
   const now = await read(step), prior = !isFirst(step) ? await read(step - 1) : null;
-  if (!isFirst(step) && !prior) throw bad(`S${stepName(step - 1).slice(1)} has no model yet, and this step stands on it`);
+  if (!isFirst(step) && !prior && submodelsOf(set, booklet).includes(step)) alone = true; // a part that is built apart needs nothing of what is before it
+  else if (!isFirst(step) && !prior) throw bad(`S${stepName(step - 1).slice(1)} has no model yet, and this step stands on it`);
   if ([now, prior].some((m) => m && /^0 !ONTO /m.test(m.text))) throw bad('In this step a whole booklet is joined to the others. That cannot be changed by hand yet');
   const regions = json(path.join(data, 'step-rectangles.json'))[`${booklet}/${step}`]?.regions ?? own.regions;
   const lies = (p, { page, rect: [l, t, r, b] }) => { const x = (p.rect[0] + p.rect[2]) / 2, y = (p.rect[1] + p.rect[3]) / 2; return p.page === page && x > l && x < r && y > t && y < b; };

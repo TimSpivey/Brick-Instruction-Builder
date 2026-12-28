@@ -3,7 +3,8 @@
 import { combine, turned, place } from './ldraw-shape.js';
 
 // LDraw draws the halves of a brick hinge around the same axis: 10 below their origin, along x.
-const FAMILIES = [{ bases: ['3937'], tops: ['6134', '3938'], axis: [0, 10, 0] }];
+// Those of a hinge that swings sideways (1 x 4) stand around an upright axis through their origin.
+const FAMILIES = [{ bases: ['3937'], tops: ['6134', '3938'], axis: [0, 10, 0] }, { bases: ['3831'], tops: ['3830'], axis: [0, 0, 0, 'upright'] }];
 export const hingeOf = (pieces) => {
   for (const f of FAMILIES) {
     const base = pieces.find((p) => f.bases.includes(p.part)), top = pieces.find((p) => f.tops.includes(p.part));
@@ -12,15 +13,19 @@ export const hingeOf = (pieces) => {
   return null;
 };
 export const isTop = (part) => FAMILIES.some((f) => f.tops.includes(part));
+export const sideways = (axis) => axis[3] === 'upright';
 const about = ([x, y, z], turn) => combine(combine([x, y, z, 1, 0, 0, 0, 1, 0, 0, 0, 1], turn), [-x, -y, -z, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
 // The top half, put into a base that stands at `at`: either way round, and swung by some degrees.
 export function swung(at, axis, flip, degrees) {
   const r = degrees * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  if (sideways(axis)) return combine(at, [0, 0, 0, c, 0, s, 0, 1, 0, -s, 0, c]);
   return combine(at, combine(about(axis, [0, 0, 0, 1, 0, 0, 0, c, -s, 0, s, c]), turned(flip ? 2 : 0)));
 }
 // The same unit with its hinge in another position.
 export const swing = (unit, flip, degrees) => {
   const h = hingeOf(unit);
+  // Sideways, either half can be the one that stands straight on the model.
+  if (sideways(h.axis) && flip) return unit.map((p) => (p === h.top ? { ...p, at: h.base.at } : p === h.base ? { ...p, at: swung(h.base.at, h.axis, false, -degrees) } : p));
   return unit.map((p) => (p === h.top ? { ...p, at: swung(h.base.at, h.axis, flip, degrees) } : p));
 };
 // Units with hinge tops that go onto hinge bases already on the model, such as two roof halves (step 16 of booklet 3).

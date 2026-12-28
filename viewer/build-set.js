@@ -1,6 +1,6 @@
 // Builds a set step by step without anyone looking on: runs place-step.js for every step that has no model yet, booklet by booklet.
 // A step that is refused, fails or takes too long ends its own build, because every later step of that stands on it. The other builds and
-// booklets start with models of their own, so they go on. Only joining a booklet to the ones before it waits until those are finished.
+// booklets start with models of their own, so they go on. So do the parts within a build that are made apart (see submodels.js), until they join. Only joining a booklet to the ones before it waits until those are finished.
 // A step that has a model is never touched, so building carries on where it stopped, also after a model was put in by hand.
 // The viewer's "Build this set" button uses this, and it works by itself as well: node build-set.js <set> [--minutes <limit per step>]
 // ../data/<set>/build-logs/ keeps what was printed for each step. ../data/<set>/build.json keeps how the last run went: the time per step, and why it stopped, with the last lines of its output.
@@ -14,6 +14,7 @@ import { bookletsOf } from './booklets.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
 import { buildOf, stepName } from './public/step-name.js';
+import { lookedFor, submodelsOf } from './submodels.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -33,13 +34,14 @@ const YOUNG = `${POINT} Booklets for young children (4+) have no numbered steps 
 
 let job = null; // the run of this process
 
-// A build is what is built from a step 1 on: a booklet, or a part of one that counts from 1 again. Each has at most one place where it stopped.
+// A build is what is built from a step 1 on: a booklet, or a part of one that counts from 1 again. Where a model of its own starts in it, that counts
+// as a build as well. Each has at most one place where it stopped.
 const same = (a, b) => a.booklet === b.booklet && a.step === b.step;
-const together = (a, b) => a.booklet === b.booklet && buildOf(a.step) === buildOf(b.step);
+const together = (set, a, b) => { if (a.booklet !== b.booklet || buildOf(a.step) !== buildOf(b.step)) return false; const first = (s) => submodelsOf(set, s.booklet).findLast((n) => n <= s.step); return first(a) === first(b); };
 const stopsOf = (note) => note.stops ?? (note.stopped ? [note.stopped] : []); // build.json had only one before
-function buildsOf(steps) {
+function buildsOf(set, steps) {
   const builds = [];
-  for (const s of steps) if (builds.length && together(builds.at(-1)[0], s)) builds.at(-1).push(s); else builds.push([s]);
+  for (const s of steps) if (builds.length && together(set, builds.at(-1)[0], s)) builds.at(-1).push(s); else builds.push([s]);
   return builds;
 }
 
@@ -83,10 +85,10 @@ export async function buildStatus(set) {
   let stops = stopsOf(note);
   if (!mine && note.now && !elsewhere) stops = [{ ...note.now, kind: 'cut off', reason: 'The build was cut off, because the viewer was closed or restarted.' }, ...stops.filter((s) => !same(s, note.now))];
   // The reason no longer holds once that step has a model, or once there is something to join.
-  stops = stops.filter((s) => s.kind === 'guess' || !s.step || !(steps.find((o) => same(o, s))?.built || (s.kind === 'waits' && !unfinishedBefore(steps, s.booklet))));
-  const order = (s) => (['stopped', 'cut off', 'error'].includes(s.kind) ? -1 : steps.findIndex((o) => same(o, s))); // what holds up everything first, then as in the booklets
+  stops = stops.filter((s) => s.kind === 'guess' || !s.step || !(steps.find((o) => same(o, s))?.built || (s.kind === 'waits' && !waitsStill(steps, s))));
+  const order = (s) => (['stopped', 'cut off', 'error'].includes(s.kind) ? -1 : (s.kind === 'waits' ? steps.length : 0) + steps.findIndex((o) => same(o, s))); // what holds up everything first, then as in the booklets
   stops.sort((a, b) => order(a) - order(b));
-  const heads = buildsOf(steps).map((b) => b.find((s) => !s.built)).filter(Boolean), next = heads.find((h) => !stops.some((s) => same(s, h))) ?? heads[0] ?? null;
+  const heads = buildsOf(set, steps).map((b) => b.find((s) => !s.built)).filter(Boolean), next = heads.find((h) => !stops.some((s) => same(s, h))) ?? heads[0] ?? null;
   const scan = path.join(dataOf(set), 'scan.json');
   return {
     read: fs.existsSync(scan) ? fs.statSync(scan).mtimeMs : null, // when the booklets were read, for a viewer that has the steps open
@@ -124,7 +126,7 @@ export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = null
   mine.done = run(mine).catch((e) => { console.error(e); return { kind: 'error', reason: `The builder itself went wrong: ${e.message}` }; }).then((end) => {
     clearInterval(beat);
     job = null;
-    if (end) stopAt(mine.note, { ...mine.note.now, since: undefined, ...end }, true);
+    if (end) stopAt(set, mine.note, { ...mine.note.now, since: undefined, ...end }, true);
     mine.note.now = undefined;
     save(mine);
     return mine.note;
@@ -132,8 +134,8 @@ export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = null
   return mine.done;
 }
 // Notes where a build stopped, instead of where it stopped before.
-function stopAt(note, stop, first = false) {
-  const at = note.stops.findIndex((s) => (stop.step ? s.step && together(s, stop) : !s.step));
+function stopAt(set, note, stop, first = false) {
+  const at = note.stops.findIndex((s) => (stop.step ? s.step && together(set, s, stop) : !s.step));
   if (at >= 0) note.stops.splice(at, 1);
   note.stops.splice(first ? 0 : at >= 0 ? at : note.stops.length, 0, stop);
 }
@@ -145,7 +147,7 @@ export function takeBack(set, which) {
   if (!log || !fs.existsSync(file) || log.match(/^Model (\w+)/m)?.[1] !== stampOf(fs.readFileSync(file, 'utf8'))) throw new Error('That step is not my guess any more, so I left it alone');
   fs.unlinkSync(file);
   Object.assign(note, { stopped: undefined, stops });
-  stopAt(note, { booklet, step, kind: 'refused', reason: 'My best guess for this step was wrong, and you took it back.', advice: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.' });
+  stopAt(set, note, { booklet, step, kind: 'refused', reason: 'My best guess for this step was wrong, and you took it back.', advice: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.' });
   save({ set, note });
 }
 // A step that was placed by hand is no longer a guess, or what the build stopped at.
@@ -246,6 +248,12 @@ async function run(mine) {
   if (!found.booklets.some((b) => b.steps.some((s) => Number.isInteger(s.step)))) return halt('missing', 'I found no step numbers in these booklets.', null, YOUNG);
   if (!found.inventory.length) return halt('missing', 'No parts list was found at the back of the booklets, so the pieces have no LEGO IDs.', null, 'A booklet may be missing. The list is usually at the back of the last one.');
 
+  if (!lookedFor(set)) {
+    at({ doing: 'Looking for steps that start a model of their own' });
+    await program(mine, ['submodels.js', set], 15); // without them it stops earlier, and that is all
+    if (mine.stopping) return user();
+  }
+
   // ---- The steps ----
   const buildOn = async (steps) => {
     for (const { booklet, step } of steps) {
@@ -284,30 +292,33 @@ async function run(mine) {
       }
       if (mine.stopping) return user();
       if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.`, result);
+      const lacks = Number(result.errors.match(/^Error: step-(\d+)\.ldr does not exist yet/m)?.[1]);
+      if (lacks && lacks < step - 1) return { ...halt('waits', `The part that was built apart is finished, and goes back on the model of ${stepName(lacks)} here. That one is not there yet.`), on: lacks };
       return halt(result.code === 2 ? /this picture does not show/.test(result.output) ? 'before' : 'unsure' : 'failed', plainly(result, step, found.booklets.findIndex((b) => b.booklet === booklet)), result, /^Error: Step \d+ has 0 new pieces/m.test(result.errors) && YOUNG);
     }
     return null;
   };
   // What stopped before is tried again after the rest, as it will most likely stop once more. A guess is what the user waits for.
-  const stoppedBefore = [...mine.note.stops], late = (b) => (mine.guess && together(b[0], mine.guess) ? 0 : stoppedBefore.some((s) => together(s, b[0]) && b.some((o) => same(o, s) && !o.built)) ? 2 : 1);
-  let builds = buildsOf(await plan(set)).sort((a, b) => late(a) - late(b));
+  const stoppedBefore = [...mine.note.stops], late = (b) => (mine.guess && together(set, b[0], mine.guess) ? 0 : stoppedBefore.some((s) => s.step && together(set, s, b[0]) && b.some((o) => same(o, s) && !o.built)) ? 2 : 1);
+  let builds = buildsOf(set, await plan(set)).sort((a, b) => late(a) - late(b));
   while (builds.length) {
     const waiting = [];
     for (const build of builds) {
-      mine.note.stops = mine.note.stops.filter((s) => !together(s, build[0]));
+      mine.note.stops = mine.note.stops.filter((s) => !s.step || !together(set, s, build[0]));
       const halted = await buildOn(build);
       if (halted?.kind === 'stopped' || halted?.kind === 'guess') return halted;
       if (!halted) continue;
-      stopAt(mine.note, { ...mine.note.now, since: undefined, ...halted });
-      if (halted.kind === 'waits') waiting.push(build);
+      stopAt(set, mine.note, { ...mine.note.now, since: undefined, ...halted });
+      if (halted.kind === 'waits') waiting.push({ build, on: halted.on });
       mine.tell(`Stopped at ${stepName(mine.note.now.step)} of ${mine.note.now.booklet}: ${halted.reason}`);
     }
     const steps = await plan(set);
-    builds = waiting.filter((b) => !unfinishedBefore(steps, b[0].booklet)); // finished in the meantime
+    builds = waiting.filter(({ build: [{ booklet }], on }) => !waitsStill(steps, { booklet, on })).map((w) => w.build); // finished in the meantime
   }
   return null;
 }
 // Whether a booklet before this one still has steps without a model.
+const waitsStill = (steps, { booklet, on }) => (on ? !steps.find((s) => same(s, { booklet, step: on }))?.built : unfinishedBefore(steps, booklet));
 const unfinishedBefore = (steps, booklet) => steps.slice(0, steps.findIndex((s) => s.booklet === booklet)).some((s) => !s.built);
 
 // For the "Report a problem" button: how this step came to be as it is, and with which version.
