@@ -78,7 +78,8 @@ function lies(piece, { page, rect: [l, t, r, b] }) {
 }
 
 // How the building of a set stands, for the viewer.
-export async function buildStatus(set) {
+// "open" is the step that the viewer shows: "from" is then where its build can go on.
+export async function buildStatus(set, open = null) {
   const mine = job?.set === set ? job : null, file = noteOf(set), note = mine ? mine.note : json(file, {});
   const steps = await plan(set);
   const elsewhere = !mine && !!note.now && Date.now() - fs.statSync(file).mtimeMs < ALIVE;
@@ -86,7 +87,7 @@ export async function buildStatus(set) {
   if (!mine && note.now && !elsewhere) stops = [{ ...note.now, kind: 'cut off', reason: 'The build was cut off, because the viewer was closed or restarted.' }, ...stops.filter((s) => !same(s, note.now))];
   // The reason no longer holds once that step has a model, or once there is something to join.
   stops = stops.filter((s) => ['guess', 'ghost'].includes(s.kind) || !s.step || !(steps.find((o) => same(o, s))?.built || (s.kind === 'waits' && !waitsStill(steps, s))));
-  const order = (s) => (['stopped', 'cut off', 'error'].includes(s.kind) ? -1 : (s.kind === 'waits' ? steps.length : 0) + steps.findIndex((o) => same(o, s))); // what holds up everything first, then as in the booklets
+  const order = (s) => (s.asked || ['stopped', 'cut off', 'error'].includes(s.kind) ? -1 : (s.kind === 'waits' ? steps.length : 0) + steps.findIndex((o) => same(o, s))); // what holds up everything first, then as in the booklets
   stops.sort((a, b) => order(a) - order(b));
   const heads = buildsOf(set, steps).map((b) => b.find((s) => !s.built)).filter(Boolean), next = heads.find((h) => !stops.some((s) => same(s, h))) ?? heads[0] ?? null;
   const scan = path.join(dataOf(set), 'scan.json');
@@ -96,8 +97,14 @@ export async function buildStatus(set) {
     now: mine || elsewhere ? { ...note.now, seconds: seconds(note.now?.since ?? Date.now()) } : null,
     last: note.steps?.at(-1) ?? null, stops: stops.map((s) => ({ ...s, output: undefined, advice: adviceFor(s) })), next,
     built: steps.filter((s) => s.built).length, total: steps.length, booklets: new Set(steps.map((s) => s.booklet)).size, scanned: steps.length > 0,
-    finished: steps.find((s) => s.finished) ?? null,
+    finished: steps.find((s) => s.finished) ?? null, from: open && startOf(set, steps, open),
   };
+}
+
+// The first step without a model in the build that a step belongs to. Every step stands on the one before, so that is where it can go on.
+function startOf(set, steps, open) {
+  const step = steps.some((s) => same(s, open)) && buildsOf(set, steps).find((b) => b.some((s) => same(s, open))).find((s) => !s.built);
+  return step ? { booklet: step.booklet, step: step.step } : null;
 }
 
 // What the user can do about a stop, in plain words. The buttons it names are those of the viewer.
@@ -113,16 +120,18 @@ function adviceFor({ kind, step, advice }) {
     waits: 'There is nothing to do in this step yet.',
     part: 'Then press Carry on building.',
     'cut off': 'Press Carry on building.',
+    stopped: 'Press Carry on building to go on.',
     error: 'Try it once more. If it stops here again, press Report a problem.',
   }[kind] ?? '';
 }
 
 // guess: { booklet, step }, a step that may be written although it is not sure of it, and then it stops for the user to look.
-export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = null } = {}) {
+// from: { booklet, step }, a step whose build goes first. When that stops, this ends, so that the user can put it right.
+export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = null, from = null } = {}) {
   if (job) throw new Error(job.set === set ? 'This set is being built already' : `Set ${job.set} is being built. Stop that first`);
   const old = json(noteOf(set), {});
   if (old.now && Date.now() - fs.statSync(noteOf(set)).mtimeMs < ALIVE) throw new Error('This set was being built a moment ago by another program. Try again in half a minute');
-  const mine = job = { set, minutes, tell, guess, child: null, stopping: false, note: { started: new Date().toISOString(), now: { since: Date.now() }, steps: [], stops: stopsOf(old).filter((s) => s.step && !['stopped', 'cut off'].includes(s.kind) && (guess || s.kind !== 'guess') && s.kind !== 'ghost') } }; // carrying on says that the guesses are right
+  const mine = job = { set, minutes, tell, guess, from, child: null, stopping: false, note: { started: new Date().toISOString(), now: { since: Date.now() }, steps: [], stops: stopsOf(old).filter((s) => s.step && !['stopped', 'cut off'].includes(s.kind) && (guess || s.kind !== 'guess') && s.kind !== 'ghost').map(({ asked, ...s }) => s) } }; // carrying on says that the guesses are right
   const beat = setInterval(() => fs.utimes(noteOf(set), new Date(), new Date(), () => {}), 5000);
   mine.done = run(mine).catch((e) => { console.error(e); return { kind: 'error', reason: `The builder itself went wrong: ${e.message}` }; }).then((end) => {
     clearInterval(beat);
@@ -165,6 +174,13 @@ function forget(set, which) {
   save({ set, note: { ...note, stopped: undefined, stops: left } });
 }
 const textOf = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
+// Builds from the step that is open. If something else of this set is being built, that is stopped first.
+export async function buildFrom(set, open) {
+  const from = startOf(set, await plan(set), open);
+  if (!from) throw new Error('Every step of that build has a model already');
+  if (job?.set === set) { const { done } = job; stopBuild(set); await done; }
+  startBuild(set, { from });
+}
 export function stopBuild(set) {
   if (job?.set !== set) throw new Error('This set is not being built by this viewer');
   job.stopping = true;
@@ -303,7 +319,7 @@ async function run(mine) {
     return null;
   };
   // What stopped before is tried again after the rest, as it will most likely stop once more. A guess is what the user waits for.
-  const stoppedBefore = [...mine.note.stops], late = (b) => (mine.guess && together(set, b[0], mine.guess) ? 0 : stoppedBefore.some((s) => s.step && together(set, s, b[0]) && b.some((o) => same(o, s) && !o.built)) ? 2 : 1);
+  const stoppedBefore = [...mine.note.stops], first = mine.guess ?? mine.from, late = (b) => (first && together(set, b[0], first) ? 0 : stoppedBefore.some((s) => s.step && together(set, s, b[0]) && b.some((o) => same(o, s) && !o.built)) ? 2 : 1);
   let builds = buildsOf(set, await plan(set)).sort((a, b) => late(a) - late(b));
   while (builds.length) {
     const waiting = [];
@@ -312,6 +328,7 @@ async function run(mine) {
       const halted = await buildOn(build);
       if (halted?.kind === 'stopped' || halted?.kind === 'guess') return halted;
       if (!halted) continue;
+      if (mine.from && together(set, build[0], mine.from)) return { ...halted, asked: true };
       stopAt(set, mine.note, { ...mine.note.now, since: undefined, ...halted });
       if (halted.kind === 'waits') waiting.push({ build, on: halted.on });
       mine.tell(`Stopped at ${stepName(mine.note.now.step)} of ${mine.note.now.booklet}: ${halted.reason}`);

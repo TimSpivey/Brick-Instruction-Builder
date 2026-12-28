@@ -21,7 +21,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { shape, place, combine, inverse, turned, draw, layer, partLines, fit, project, middle, work, DARK } from './ldraw-shape.js';
 import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed, turnSigns, redFaces, paintedArrows, fillWhite, fillStickers, redArrows, arrowHeads } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
-import { body, joinSpots, joinSpotsOn, framesOf, useHalves } from './joints.js';
+import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
 import { buildAssembly } from './assembly.js';
 import { placeUnits, moved, landing } from './place-units.js';
 import { hingeOf, isTop, swing, sideways, ontoHinges, hung } from './hinges.js';
@@ -996,10 +996,16 @@ function followTurned(camera, u, sofar) {
     for (let d = 0; d < 90; d += 15) look(d);
     for (const by of [7.5, 3.75]) for (const s of order().slice(0, 2)) for (const d of [-by, by]) look(s.deg + d);
   }
-  const [first] = order();
+  // Turned nearly straight, with a second stud just beside its place, it stands straight (step 129 of booklet 1).
+  let [first] = order(), straight = false;
   if (!first) return null;
+  if (offStuds(first.list[0].model, first.list[0].model.slice(built.length))[0]?.turn < 8) {
+    look(Math.round(first.deg / 90) * 90, first.by);
+    const square = seen.find((s) => s.by === first.by && Math.min(s.deg, 90 - s.deg) < 0.5);
+    if (square && square.list[0].rank > first.list[0].rank - 0.3) { first = square; straight = true; }
+  }
   console.log(`  Turned ${first.deg.toFixed(1)} degrees${loose ? ` (${first.by} more between its pieces)` : ''}: red line ${first.list[0].follows.toFixed(3)}, rank ${first.list[0].rank.toFixed(3)}; before ${sofar?.follows.toFixed(3) ?? 'nothing'}; other angles ${seen.slice(1, 4).map((s) => `${s.deg.toFixed(1)} ${s.list[0].rank.toFixed(3)}`).join(', ')}`);
-  if (sofar && first.list[0].rank < sofar.rank + 0.1) return null;
+  if (sofar && !straight && first.list[0].rank < sofar.rank + 0.1) return null;
   units = first.spun;
   return first.list.map((o) => ({ ...o, camera }));
 }
@@ -1697,11 +1703,14 @@ if (matches && (flags.includes('--trial') || flags.includes('--compare'))) {
   load(stepFile(step)); // built is now the saved model of this step
   const key = (p) => solid(p), saved = built.slice(kept).map(key), off = mine.filter((p) => { const k = saved.indexOf(key(p)); if (k >= 0) saved.splice(k, 1); return k < 0; });
   if (saved.length) console.log(`  The saved model has ${saved.length} more new pieces`);
-  console.log(`TRIAL step ${step}: ${off.length || saved.length ? `WRONG, ${off.length} of ${mine.length} differ from the saved model` : 'same as the saved model'}${doubt || wrongBefore ? ', and refused' : ''}; new pieces ${best.fresh.toFixed(3)}, next ${best.margin ?? 'none'}`);
+  console.log(`TRIAL step ${step}: ${off.length || saved.length ? `WRONG, ${off.length} of ${mine.length} differ from the saved model` : 'same as the saved model'}${doubt || wrongBefore || askew ? ', and refused' : ''}; new pieces ${best.fresh.toFixed(3)}, next ${best.margin ?? 'none'}`);
 }
+// A piece held by studs sits exactly on them, turned the same way as what it is on.
+const askew = offStuds(best.model, best.model.slice(built.length))[0];
+if (askew) console.log(`NOT WRITTEN: the best answer has ${askew.piece.element} (${askew.piece.part}) turned ${askew.turn.toFixed(1)} degrees away from the piece it sits on`);
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
 if (wrongBefore) console.log(`NOT WRITTEN: this picture does not show ${wrongBefore.p.element} (${wrongBefore.p.part}) where step ${step - 1} has it, so look at that step first`);
-if ((doubt || wrongBefore) && !dry && !flags.includes('--accept')) process.exit(2);
+if ((doubt || wrongBefore || askew) && !dry && !flags.includes('--accept')) process.exit(2);
 if (!dry) {
   const file = stepFile(step);
   if (fs.existsSync(file) && !flags.includes('--replace')) throw new Error(`${file} exists; add --replace to overwrite it`);

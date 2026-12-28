@@ -453,7 +453,10 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
         picture = all;
       }
       if (built.length) {
-        origin = lay(picture, built, camera, colours(), new Set()).camera;
+        // What is lifted off can have the same color, so it is left out while looking for the pieces so far (the black seat of step 27 of 60494).
+        const rest = { ...picture, labels: picture.labels.slice() };
+        for (const i of moving?.dots ?? []) rest.labels[i] = 0;
+        origin = lay(rest, built, camera, colours(), new Set()).camera;
         if (camera.roll !== undefined && built.length > 1) { const fit = settle(picture, origin, built); if (fit.share > 0.5) origin = fit.camera; }
       } else {
         const list = recognise(picture, goal, left, camera);
@@ -623,7 +626,13 @@ if (!built.length) { if (h.score > 0.3 && g > 0.3) ways.push({ host, guest, fit,
       const [largest] = shapes({ ...picture, labels: core }, (v) => v, least / 6).sort((a, b) => b.dots.length - a.dots.length);
       if (!largest || (some && left.length < 2)) return;
       if (!left.length && largest.dots.length < 0.01 * picture.labels.filter((v) => v).length) return;
-      if (!left.length) throw new Error(`Box picture ${n + 1} shows more than the pieces listed`);
+      if (!left.length) {
+        // Something drawn beside it that is no brick at all, such as the paw prints of step 29 of 60494. Then no shape there is as large as the model.
+        const size = draw(built, { ...camera, x: picture.w / 2, y: picture.h / 2 }, picture.w, picture.h).filter((v) => v).length, most = Math.max(...shapes(picture, (v) => v && !skip(v), 12).map((s) => s.dots.length));
+        if (n) log(`Box ${n + 1}: every piece is in place already; the largest shape is ${(100 * most / size).toFixed(0)}% as large as the model`);
+        if (n && most < 0.6 * size) return;
+        throw new Error(`Box picture ${n + 1} shows more than the pieces listed`);
+      }
       // A bar in a clip turns freely, and so does the clip, when it stands in a stud with a bar of its own. The picture tells both.
       const clipped = left.find((p) => clipBars(p.part).length && (p.label === DARK || largest.dots.filter((i) => picture.labels[i] === p.label).length > 0.1 * largest.dots.length));
       if (clipped && clipsIn(built).length) {

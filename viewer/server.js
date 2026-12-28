@@ -15,7 +15,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps, listBuilds } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
-import { buildStatus, placedByHand, startBuild, stepsChanged, stopBuild, takeBack } from './build-set.js';
+import { buildFrom, buildStatus, placedByHand, startBuild, stepsChanged, stopBuild, takeBack } from './build-set.js';
 import { addStatus, cancelAdd, findBooklets, startAdd, takeBooklet } from './add-set.js';
 import { bookletsOf, inOrder } from './booklets.js';
 import { saveReport } from './report.js';
@@ -323,11 +323,11 @@ async function savePartCheck(folder, { set, element, state, note, part, colour }
   });
 }
 // "Build this set": starts or stops the builder, which goes on by itself in this server.
-function changeBuild(folder, { set, action, booklet, step }) {
+async function changeBuild(folder, { set, action, booklet, step }) {
   const at = typeof booklet === 'string' && Number.isInteger(step) ? { booklet, step } : null; // the stop that a guess is about
-  const act = { start: () => { startBuild(set); }, stop: () => stopBuild(set), guess: () => { if (!at) throw bad('Which step? Reload the page first'); startBuild(set, { guess: at }); }, back: () => takeBack(set, at) }[action];
+  const act = { start: () => { startBuild(set); }, stop: () => stopBuild(set), guess: () => { if (!at) throw bad('Which step? Reload the page first'); startBuild(set, { guess: at }); }, back: () => takeBack(set, at), from: () => { if (!at) throw bad('Which step?'); return buildFrom(set, at); } }[action];
   if (!act) throw bad('Unknown action');
-  try { act(); } catch (e) { throw bad(e.message); }
+  try { await act(); } catch (e) { throw bad(e.message); }
 }
 const changeAdd = (folder, body) => { if (body.stop) cancelAdd(); else startAdd(body, (set) => { startBuild(set); }); };
 async function saveHand(folder, body) {
@@ -444,7 +444,8 @@ async function handle(req, res) {
   if (pathname === '/api/build') {
     const set = url.searchParams.get('set') ?? '';
     if (!/^\w+$/.test(set)) throw bad('Unknown set');
-    return sendJson(res, await buildStatus(set));
+    const booklet = url.searchParams.get('booklet'), step = Number(url.searchParams.get('step'));
+    return sendJson(res, await buildStatus(set, booklet && Number.isInteger(step) ? { booklet, step } : null));
   }
   if (pathname === '/api/model') {
     const full = inside(MODELS, url.searchParams.get('path') ?? '');

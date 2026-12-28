@@ -143,9 +143,38 @@ export function framesOf(model) {
   known2.set(model, { size: model.length, halves, frames });
   return frames;
 }
+// What is swung to an angle, as at a hinge, gets a frame for each angle too. A new piece on it takes the same angle, so it is exactly on its studs.
+const slant = (at) => { const deg = Math.atan2(at[5], at[3]) * 180 / Math.PI; return ((deg % 90) + 90) % 90; };
+const apart = (a, b) => Math.abs(((a - b + 135) % 90) - 45);
+// A plant or another small piece can be turned freely on its one stud, and what goes on it need not follow. Only when something larger has the same angle is it part of what swung.
+const small = (b) => b.studs.length < 2 && b.cells.length < 2;
+const loose = (b, at, model) => b.skew && small(b) && !model.some((p) => square(p.at) && !pin(p.part) && apart(slant(p.at), slant(at)) < 0.3 && !small(body(p.part, p.at)));
+const known3 = new WeakMap();
+export function swungFrames(model) {
+  if (known3.get(model)?.size === model.length && known3.get(model).halves === halves) return known3.get(model).frames;
+  const frames = [];
+  for (const { at, part } of model) if (square(at) && !pin(part) && apart(slant(at), 0) > 0.6 && !small(body(part, at)) && !frames.some((f) => apart(slant(f.at), slant(at)) < 0.3)) frames.push({ at });
+  for (const f of frames) {
+    const back = inverse(f.at);
+    f.bodies = model.map((p) => { const at = combine(back, p.at), round = at.map((v, k) => (k < 3 ? v : Math.round(v))); const b = body(p.part, square(at) && at.every((v, k) => k < 3 || Math.abs(v - round[k]) < 0.006) ? round : at); return { ...b, swung: b.skew }; });
+  }
+  known3.set(model, { size: model.length, halves, frames });
+  return frames;
+}
+// New pieces that are not straight on their studs: turned away from what they sit on, with a stud that is beside its place.
+export function offStuds(model, fresh) {
+  const own = fresh.map((p) => ({ p, b: body(p.part, p.at) })), rest = model.filter((p) => !fresh.includes(p)).map((p) => ({ p, b: body(p.part, p.at) })), out = [];
+  for (const a of own) for (const o of rest) {
+    const pairs = [[a.b.cells, o.b.studs], [o.b.cells, a.b.studs]].flatMap(([cells, studs]) => cells.flatMap((c) => studs.filter((s) => Math.abs(c[1] - s[1]) < 1).map((s) => Math.hypot(c[0] - s[0], c[2] - s[2])).filter((d) => d < 6)));
+    const turn = apart(slant(a.p.at), slant(o.p.at));
+    if (turn > 0.6 && pairs.length && !loose(a.b, a.p.at, model) && !loose(o.b, o.p.at, model) && Math.max(...pairs) > 0.3) out.push({ piece: a.p, on: o.p, turn, off: Math.max(...pairs) });
+  }
+  return out;
+}
 export function joinSpotsOn(model, unit) {
-  const fresh = unit.map((p) => body(p.part, p.at));
-  return [...joinSpots(model.map((p) => body(p.part, p.at)), fresh),
+  const fresh = unit.map((p) => body(p.part, p.at)), swung = fresh.every((f) => f.skew) ? [] : swungFrames(model);
+  return [...joinSpots(model.map((p) => { const b = body(p.part, p.at); return { ...b, swung: b.skew && !loose(b, p.at, model) }; }), fresh),
+    ...swung.flatMap((f) => joinSpots(f.bodies, fresh, 100).map((o) => ({ ...o, frame: f.at }))),
     ...framesOf(model).flatMap((f) => joinSpots(f.bodies, fresh, 100).map((o) => ({ ...o, frame: f.at })))];
 }
 // Every move that joins the new bodies to the built ones without two pieces filling the same space.
@@ -157,9 +186,11 @@ export function joinSpots(built, fresh, per = 1) {
     && near([c[0] + up[0], 0, c[2] + up[2]], [s[0] + low[0], 0, s[2] + low[2]]))).map((s) => [s[0] + low[0], s[2] + low[2]]);
   const pinned = (upper, lower, up, low) => (upper.pins && lower.hollow ? [...joined({ cells: upper.pins }, { studs: lower.hollow }, up, low), ...joined({ cells: upper.tubes }, { studs: lower.studs.filter((s) => !lower.hollow.some((h) => near(h, s))) }, up, low)] : []);
   const still = [0, 0, 0];
+  // A straight piece does not go on the studs of one at an angle: that one has a frame of its own (swungFrames).
+  const holding = fresh.some((f) => f.skew) ? built : built.map((o) => (o.swung ? { ...o, studs: [], cells: [], hollow: [], pins: [], tubes: [] } : o));
   // A curved underside on a curved top (step 22 of booklet 3): a square only knows its lowest and its highest point, so they may seem to overlap a bit.
   const nestle = (over, under, by) => over[5] >= 2 && over[5] <= 14 && under[4] >= 0.9 && under[4] <= 14 && over[1] + by - under[3] < Math.min(9, over[5] + under[4]) && over[3] + by < under[3];
-  for (const p of built) for (const f of fresh) for (const [level, fixed, moving] of [['on top', p.studs, f.cells], ['underneath', p.cells, f.studs], ...(halves ? [['on top', p.hollow ?? [], f.pins ?? []], ['underneath', p.pins ?? [], f.hollow ?? []], ['on top', p.studs, f.tubes ?? []], ['underneath', p.tubes ?? [], f.studs]] : [])]) {
+  for (const p of holding) for (const f of fresh) for (const [level, fixed, moving] of [['on top', p.studs, f.cells], ['underneath', p.cells, f.studs], ...(halves ? [['on top', p.hollow ?? [], f.pins ?? []], ['underneath', p.pins ?? [], f.hollow ?? []], ['on top', p.studs, f.tubes ?? []], ['underneath', p.tubes ?? [], f.studs]] : [])]) {
     for (const s of fixed) for (const t of moving) {
       const move = s.slice(0, 3).map((v, k) => v - t[k]).map((v) => Math.round(v * per) / per || 0);
       if (tried.has(move.join())) continue;
@@ -167,8 +198,8 @@ export function joinSpots(built, fresh, per = 1) {
       const clash = fresh.some((n) => built.some((o) => n.cells.some((c) => o.cells.some((d) => c[3] + move[1] < d[1] - 1 && c[1] + move[1] > d[3] + 1
         && Math.abs(c[0] + move[0] - d[0]) < (n.skew || o.skew ? 13 : 19) && Math.abs(c[2] + move[2] - d[2]) < (n.skew || o.skew ? 13 : 19) && !nestle(c, d, move[1]) && !nestle(d, c, -move[1])))));
       if (clash) continue;
-      const covers = built.flatMap((o, i) => fresh.flatMap((n) => [...joined(n, o, move, still), ...pinned(n, o, move, still)]).map((at) => ({ piece: i + 1, at })));
-      const holds = built.flatMap((o, i) => fresh.flatMap((n) => [...joined(o, n, still, move), ...pinned(o, n, still, move)]).map((at) => ({ piece: i + 1, at })));
+      const covers = holding.flatMap((o, i) => fresh.flatMap((n) => [...joined(n, o, move, still), ...pinned(n, o, move, still)]).map((at) => ({ piece: i + 1, at })));
+      const holds = holding.flatMap((o, i) => fresh.flatMap((n) => [...joined(o, n, still, move), ...pinned(o, n, still, move)]).map((at) => ({ piece: i + 1, at })));
       list.push({ level, move, y: move[1], covers, holds });
     }
   }

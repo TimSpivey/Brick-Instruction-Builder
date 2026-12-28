@@ -3,17 +3,18 @@
 import { stepName } from './step-name.js';
 
 const $ = (id) => document.getElementById(id);
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const time = (s) => (s < 90 ? `${s} seconds` : `${Math.round(s / 60)} minutes`);
 
 // source: { set, booklet, step, save(body), open(step, booklet), hand(step, booklet), busy, nameOf(booklet), scanned(read) }: the set, what is open, and what to do when its steps become known or are found again.
 export function createBuildBar(source) {
-  let status = null, shown = '', seen = null, opened = null, problem = '', turn = 0;
+  let status = null, shown = '', seen = null, opened = null, problem = '', turn = 0, looked = null;
   const key = (s) => (s ? `${s.booklet}/${s.step}` : '');
 
   async function load() {
-    const mine = ++turn, set = source.set;
+    const mine = ++turn, { set, booklet, step } = source, open = Number.isInteger(step) ? { booklet, step } : null;
     if (!set) return;
-    const response = await fetch('/api/build?set=' + encodeURIComponent(set));
+    const response = await fetch('/api/build?set=' + encodeURIComponent(set) + (open ? `&booklet=${encodeURIComponent(booklet)}&step=${step}` : ''));
     if (response.status === 404) return; // a server from before there was a builder
     if (!response.ok) throw new Error(await response.text());
     const answer = await response.json();
@@ -22,6 +23,8 @@ export function createBuildBar(source) {
     const wasRunning = status?.set === set && status.running;
     status = { set, ...answer, stops: answer.stops ?? (answer.stopped ? [answer.stopped] : []) }; // an older server tells only one
     status.stopped = status.stops.find((s) => key(s) === shown) ?? status.stops[0] ?? null;
+    // Opening a step where a build stopped shows why it stopped there.
+    if (!open || key(open) !== looked) { looked = open && key(open); status.stopped = status.stops.find((s) => key(s) === looked) ?? status.stopped; }
     if (!status.running) shown = key(status.stopped); // a guess is a run of its own, and comes back as the same stop
     source.scanned(status.read);
     follow(wasRunning);
@@ -48,11 +51,18 @@ export function createBuildBar(source) {
     $('build-bar').hidden = !running && !stopped && !problem;
     $('build-stop').hidden = $('build-following').hidden = !running;
     $('build-stop').disabled = stopping;
+    // The open step's own build. Where an earlier step of it has no model, that one comes first.
+    const from = status.from, here = from && Number.isInteger(source.step) && from.booklet === source.booklet;
+    $('build-from').hidden = !here || source.busy || stopping || running && key(now) === key(from);
+    $('build-from').textContent = here && from.step !== source.step ? `Build from ${stepName(from.step)}` : 'Build from this step';
+    $('build-from').title = !here ? '' : `${from.step < source.step ? `${capital(stepName(source.step))} stands on ${stepName(from.step)}, which has no model yet. ` : ''}Builds this part first, and stops when a step of it needs you${running ? '. What is being built now is stopped' : ''}`;
+    $('build-from').disabled = !!busy;
+    const why = running && stops.find((s) => key(s) === key(source));
     $('build-progress').hidden = !total;
     $('build-progress').max = total || 1;
     $('build-progress').value = built;
     $('build-text').textContent = problem || (stopping ? 'Stopping…'
-      : running ? `${now.step ? `Building ${named(now)}` : now.doing ?? 'Starting'}, ${time(now.seconds)} so far. ${total ? `${built} of ${total} steps have a model.` : ''}${stops.length ? ` ${many ? `${stops.length} builds` : 'One build'} stopped at a step that needs you; I go on with the rest first.` : ''}`
+      : running ? `${now.step ? `Building ${named(now)}` : now.doing ?? 'Starting'}, ${time(now.seconds)} so far. ${total ? `${built} of ${total} steps have a model.` : ''}${stops.length ? ` ${many ? `${stops.length} builds` : 'One build'} stopped at a step that needs you; I go on with the rest first.` : ''}${why ? ` I tried ${stepName(why.step)}, and it stopped: ${why.reason}` : ''}`
         : stopped ? `${many ? `${stops.length} builds stopped. This is number ${stops.indexOf(stopped) + 1}. ` : ''}${stopped.step ? `${['guess', 'ghost'].includes(stopped.kind) ? 'Look at' : 'Stopped at'} ${named(stopped)}. ` : ''}${stopped.reason}${stopped.advice ? ` ${stopped.advice}` : ''}${total ? ` ${built} of ${total} steps have a model.` : ''}` : '');
     $('build-next').hidden = running || !many;
     $('build-look').hidden = running || !stopped?.step;
@@ -65,10 +75,13 @@ export function createBuildBar(source) {
   async function act(action) {
     problem = '';
     if (action !== 'stop') { $('build-follow').checked = true; opened = null; seen = key(status?.last); }
-    try { await source.save({ action, ...(status?.stopped?.step && { booklet: status.stopped.booklet, step: status.stopped.step }) }); } catch (e) { problem = `That did not work: ${e.message}`; }
+    if (action === 'from') shown = '';
+    const at = action === 'from' ? source : status?.stopped;
+    try { await source.save({ action, ...(at?.step && { booklet: at.booklet, step: at.step }) }); } catch (e) { problem = `That did not work: ${e.message}`; }
     await load().catch((e) => { problem = e.message; });
   }
   $('build').onclick = () => act('start');
+  $('build-from').onclick = () => act('from');
   $('build-guess').onclick = () => act('guess');
   $('build-back').onclick = () => act('back');
   $('build-hand').onclick = () => source.hand(status.stopped.step, status.stopped.booklet);

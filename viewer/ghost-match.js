@@ -27,6 +27,8 @@ export function readGhost({ width: w, height: h, data }) {
   for (let n = 0; n < queue.length; n++) for (const j of [queue[n] - 1, queue[n] + 1, queue[n] - w, queue[n] + w]) if (j >= 0 && j < w * h && inside[j] && pale[j] && Math.abs(j % w - queue[n] % w) < 2) { inside[j] = 0; queue.push(j); }
   const groups = blobs(inside, w).sort((a, b) => b.length - a.length);
   if (!groups.length) return null;
+  // Specks around it, from how the picture was squeezed, would make it seem larger (step 23 of build 2 of 60494).
+  for (const g of groups) if (g.length < 0.01 * groups[0].length) for (const i of g) inside[i] = 0;
   const kept = groups.filter((g) => g.length > 0.8 * groups[0].length).sort((a, b) => a[0] % w - b[0] % w)[0], copies = groups.filter((g) => g.length > 0.8 * groups[0].length).length;
   if (copies > 1) { inside.fill(0); for (const i of kept) inside[i] = 1; }
   const box = [w, h, 0, 0];
@@ -83,7 +85,7 @@ export function matchGhost(ghost, pieces, views, slack = 1) {
   let list = views.map((v) => look(v)).sort((a, b) => a.wrong - b.wrong);
   for (const [turn, move, size] of [[3, 1, 0.02], [1, 0.5, 0.01]]) {
     let [best] = list;
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < 12; round++) { // the faded picture can be seen from 20 degrees further (step 23 of build 2 of 60494)
       const from = best;
       for (const [a, u] of [[turn, 0], [-turn, 0], [0, turn], [0, -turn]]) { const o = look({ ...from.view, around: from.view.around + a, up: from.view.up + u }, from.nudge); if (o.wrong < best.wrong) best = o; }
       for (const n of [[move, 0, 0], [-move, 0, 0], [0, move, 0], [0, -move, 0], [0, 0, size], [0, 0, -size]]) { const o = look(best.view, best.nudge.map((v, k) => v + n[k])); if (o.wrong < best.wrong) best = o; }
