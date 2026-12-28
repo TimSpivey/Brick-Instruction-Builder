@@ -85,7 +85,7 @@ export async function buildStatus(set) {
   let stops = stopsOf(note);
   if (!mine && note.now && !elsewhere) stops = [{ ...note.now, kind: 'cut off', reason: 'The build was cut off, because the viewer was closed or restarted.' }, ...stops.filter((s) => !same(s, note.now))];
   // The reason no longer holds once that step has a model, or once there is something to join.
-  stops = stops.filter((s) => s.kind === 'guess' || !s.step || !(steps.find((o) => same(o, s))?.built || (s.kind === 'waits' && !waitsStill(steps, s))));
+  stops = stops.filter((s) => ['guess', 'ghost'].includes(s.kind) || !s.step || !(steps.find((o) => same(o, s))?.built || (s.kind === 'waits' && !waitsStill(steps, s))));
   const order = (s) => (['stopped', 'cut off', 'error'].includes(s.kind) ? -1 : (s.kind === 'waits' ? steps.length : 0) + steps.findIndex((o) => same(o, s))); // what holds up everything first, then as in the booklets
   stops.sort((a, b) => order(a) - order(b));
   const heads = buildsOf(set, steps).map((b) => b.find((s) => !s.built)).filter(Boolean), next = heads.find((h) => !stops.some((s) => same(s, h))) ?? heads[0] ?? null;
@@ -104,6 +104,7 @@ export async function buildStatus(set) {
 function adviceFor({ kind, step, advice }) {
   return advice ?? {
     unsure: 'You can let me use my best guess and look at it yourself, or press Place by hand.',
+    ghost: 'Compare it with the faded picture. If it is right, press Carry on building. If a piece is wrong, open the step that adds it and press Place by hand there.',
     guess: `Compare it with the page. If it is right, press Carry on building. If not, press Place by hand to put it right, or Take the guess back.`,
     failed: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.',
     late: 'Press Carry on building to try it once more. If it stops here again, press Place by hand.',
@@ -121,7 +122,7 @@ export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = null
   if (job) throw new Error(job.set === set ? 'This set is being built already' : `Set ${job.set} is being built. Stop that first`);
   const old = json(noteOf(set), {});
   if (old.now && Date.now() - fs.statSync(noteOf(set)).mtimeMs < ALIVE) throw new Error('This set was being built a moment ago by another program. Try again in half a minute');
-  const mine = job = { set, minutes, tell, guess, child: null, stopping: false, note: { started: new Date().toISOString(), now: { since: Date.now() }, steps: [], stops: stopsOf(old).filter((s) => s.step && !['stopped', 'cut off'].includes(s.kind) && (guess || s.kind !== 'guess')) } }; // carrying on says that the guesses are right
+  const mine = job = { set, minutes, tell, guess, child: null, stopping: false, note: { started: new Date().toISOString(), now: { since: Date.now() }, steps: [], stops: stopsOf(old).filter((s) => s.step && !['stopped', 'cut off'].includes(s.kind) && (guess || s.kind !== 'guess') && s.kind !== 'ghost') } }; // carrying on says that the guesses are right
   const beat = setInterval(() => fs.utimes(noteOf(set), new Date(), new Date(), () => {}), 5000);
   mine.done = run(mine).catch((e) => { console.error(e); return { kind: 'error', reason: `The builder itself went wrong: ${e.message}` }; }).then((end) => {
     clearInterval(beat);
@@ -278,6 +279,9 @@ async function run(mine) {
         if (mine.stopping) return user();
         return halt(result.late ? 'late' : 'failed', `This booklet's model goes on that of the booklets before it here. ${/Two places fit/.test(result.errors) ? 'Two places fit about equally well, and I cannot tell which is right.' : 'I could not find where.'}`, result, 'Press Report a problem, so that it can be looked into later. Joining whole booklets cannot be done by hand yet.');
       }
+      const unlike = await unlikeGhost(mine, found, booklet, step, files);
+      if (mine.stopping) return user();
+      if (unlike) { at({ booklet, step: step - 1 }); return halt('ghost', `The part that is built apart is finished here, but it does not look like the faded picture in ${stepName(unlike)}, where it starts.`); }
       const guess = !!mine.guess && same(mine.guess, { booklet, step });
       const result = await program(mine, ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);
       const file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`), took = seconds(mine.note.now.since);
@@ -316,6 +320,20 @@ async function run(mine) {
     builds = waiting.filter(({ build: [{ booklet }], on }) => !waitsStill(steps, { booklet, on })).map((w) => w.build); // finished in the meantime
   }
   return null;
+}
+// Before a part that was built apart is put back: gives the step where it starts, if it does not look like the picture there. It says so once for each
+// model, so carrying on means that the user has looked at it.
+async function unlikeGhost(mine, scan, booklet, step, files) {
+  const { set } = mine, own = scan.booklets.find((b) => b.booklet === booklet), regions = regionsOf(set, own, step), model = files.get(step - 1);
+  if (!model || own.pieces.some((p) => regions.some((r) => lies(p, r)))) return null;
+  const text = fs.readFileSync(model, 'utf8'), start = Number(text.match(/^0 !APART (.*)$/m)?.[1].trim().split(' ').at(-1)) + 1;
+  if (!submodelsOf(set, booklet).includes(start)) return null;
+  const file = path.join(dataOf(set), 'ghosts.json'), told = json(file, {}), key = `${booklet}/${start}`, stamp = stampOf(text);
+  if (told[key] === stamp) return null;
+  const { output } = await program(mine, ['ghost-match.js', set, booklet, String(start), String(step - 1)], 5);
+  if (!/^LOOKS DIFFERENT/m.test(output)) return null;
+  fs.writeFileSync(file, JSON.stringify({ ...told, [key]: stamp }, null, 1));
+  return start;
 }
 // Whether a booklet before this one still has steps without a model.
 const waitsStill = (steps, { booklet, on }) => (on ? !steps.find((s) => same(s, { booklet, step: on }))?.built : unfinishedBefore(steps, booklet));

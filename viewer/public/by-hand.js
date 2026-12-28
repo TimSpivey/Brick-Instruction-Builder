@@ -6,7 +6,8 @@ import { EYE, about, combine, dot, fromCorners, fromMany, fromOne, inverse, join
 const $ = (id) => document.getElementById(id);
 const make = (name, properties, ...children) => { const node = Object.assign(document.createElement(name), properties); node.append(...children); return node; };
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const isStud = (d) => d.kind === 'stud' || d.kind === 'hollow', nameOf = (d) => (d.kind === 'corner' ? 'corner' : isStud(d) ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : d.kind === 'peg' ? 'pin or bar' : 'hole');
+const isStud = (d) => d.kind === 'stud' || d.kind === 'hollow', nameOf = (d) => (d.kind === 'corner' ? 'corner' : isStud(d) ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : d.kind === 'peg' ? 'pin or bar' : d.kind === 'clip' ? 'clip' : 'hole');
+const inClip = (p) => p.met.some((c) => c.kind === 'clip'), round = (p) => p.met.some((c) => c.kind === 'peg'); // held so that it can turn to any angle
 
 // source: { set, booklet, step, title, save(body), check(body), leave(saved) }; view: the big model view.
 export function createByHand(source, view) {
@@ -24,7 +25,7 @@ export function createByHand(source, view) {
       if (!response.ok) throw new Error(await response.text());
       const answer = await response.json();
       if (mine !== turn) return;
-      const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9) }))])), cut = read(answer.connectors), edges = read(answer.corners);
+      const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9), reach: n[9] }))])), cut = read(answer.connectors), edges = read(answer.corners);
       const dotsOf = (pieces) => pieces.flatMap((p) => cut.get(p.part).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
       const cornersOf = (pieces) => pieces.flatMap((p) => (edges.get(p.part) ?? []).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
       const items = answer.items.map((i) => ({ ...i, was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
@@ -114,12 +115,19 @@ export function createByHand(source, view) {
         at = [0, 90, 180, 270].map((by) => combine(about(met[1].at, met[1].way, by), at)).map((m) => ({ m, n: on(m) })).sort((a, b) => b.n - a.n)[0].m;
       }
       move(at, pairs);
+      if (inClip(pairs[0])) slide(through(met));
     }
     else {
       const { at, off, tilt } = fromMany(pairs.map((p) => p.met));
       if (off > 1 || tilt > 3) { say(`That pair does not go with ${kept.length === 1 ? 'the one' : 'the ones'} before it: the piece would be ${off > 1 ? `${off.toFixed(0)} units off (a stud is 20 apart from the next)` : `${tilt.toFixed(0)} degrees off`}. I left it out.`); return; }
       move(at, pairs);
     }
+  }
+  // How far a bar goes on so that it is held by a second clip in the same line as well, and sits in the middle of the two.
+  function through([bar, clip]) {
+    if (bar.kind !== 'peg' || !bar.reach) return 0;
+    const ways = others().filter((c) => c.kind === 'clip' && Math.abs(dot(c.way, clip.way)) > 0.999).map((c) => { const d = less(c.at, clip.at), t = dot(d, clip.way); return Math.hypot(...less(d, clip.way.map((v) => v * t))) < 0.6 ? t : 0; }).filter((t) => Math.abs(t) > 1 && Math.abs(t) <= bar.reach);
+    return ways.length ? (bar.reach + ways.sort((a, b) => Math.abs(b) - Math.abs(a))[0]) / 2 : 0;
   }
   function move(at, pairs = []) {
     const { current } = session;
@@ -155,6 +163,28 @@ export function createByHand(source, view) {
     move(at, first && (first.mine.kind === 'corner' || Math.abs(axis[0] * first.met[1].way[0] + axis[1] * first.met[1].way[1] + axis[2] * first.met[1].way[2]) > 0.999) ? [first] : []);
     redo();
   }
+  // End for end. In a clip the bar then goes in from the other side.
+  $('hand-over').onclick = () => {
+    const { current } = session, [first] = current.pairs;
+    if (!first || first.mine.kind === 'corner') return rotate(view.directions.right, 180);
+    const way = first.met[1].way, side = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => moveConnector([0, 0, 0, ...first.theirs.host.slice(3)], { at: v, way: v, show: v }).way).find((v) => Math.abs(dot(v, way)) < 0.1) ?? view.directions.right;
+    const other = (c) => (c.kind === 'clip' ? { ...c, way: c.way.map((v) => -v), show: c.show.map((v, k) => 2 * c.at[k] - v) } : c), mine = other(first.mine), theirs = other(first.theirs), met = first.met.map(other);
+    move(fromOne(met, combine(about(first.met[1].at, side, 180), current.at), theirs.host), [{ ...first, mine, theirs, met }]);
+    const far = inClip(first) && through(met);
+    if (far) slide(far - (first.slid ?? 0));
+    redo();
+  };
+  $('hand-little').onclick = () => rotate(session.current.pairs[0].met[1].way, 15);
+  // Moves a bar on through the clip that holds it, or a clip along its bar.
+  function slide(by) {
+    const { current } = session, [first] = current.pairs, peg = first.met.find((c) => c.kind === 'peg'), now = first.slid ?? 0, slid = Math.max(0, Math.min(peg.reach, now + by));
+    if (slid === now) return;
+    const mine = first.met[0] === peg, way = first.met[1].way, back = (c) => (c === peg ? { ...c, at: c.at.map((v, k) => v - (slid - now) * c.way[k]) } : c);
+    move([...current.at.slice(0, 3).map((v, k) => v + (mine ? 1 : -1) * (slid - now) * way[k]), ...current.at.slice(3)], [{ ...first, met: first.met.map(back), slid }]);
+    redo();
+  }
+  $('hand-slide-back').onclick = () => slide(-4);
+  $('hand-slide-on').onclick = () => slide(4);
   const heart = (item) => { const p = item.dots.map((d) => d.at), mid = p.length ? [0, 1, 2].map((k) => (Math.min(...p.map((v) => v[k])) + Math.max(...p.map((v) => v[k]))) / 2) : [0, 0, 0]; return place(item.at, mid); };
   $('hand-begin').onclick = begin;
   $('hand-turn').onclick = () => rotate(session.current.pairs.find((p) => p.mine.kind !== 'corner')?.met[1].way ?? [0, 1, 0], 90);
@@ -241,7 +271,7 @@ export function createByHand(source, view) {
   // ---- What is on screen ----
   function render() {
     const s = session, item = s?.current;
-    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
+    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slide', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
     $('hand-piece').hidden = !item;
     $('hand-starts').hidden = !s?.canStart;
     $('hand-split').hidden = !s || s.joins || !s.items.some((i) => i.pieces.length > 1);
@@ -256,11 +286,13 @@ export function createByHand(source, view) {
     }));
     const { chosen } = s, sits = item.at ? joined(standing(item), others()) : 0, last = s.items.every((i) => i.at);
     const where = item.at ? `${sits ? ` It is joined in ${count(sits, 'place')}.` : item.pairs.some((p) => p.mine.kind === 'corner') ? '' : ' It is not joined to anything yet.'}${s.into ? ` It goes ${s.into.depth.toFixed(0)} units into another piece (${s.into.name}).` : ''}` : '';
-    if (!message) $('hand-text').textContent = chosen ? `Now click the ${chosen.dot.kind === 'corner' ? 'corner' : isStud(chosen.dot) ? 'recess' : nameOf(chosen.dot) === 'recess' ? 'stud' : nameOf(chosen.dot) === 'hole' ? 'pin or bar' : 'hole'} it goes with on the ${chosen.side === 'piece' ? 'model' : 'piece at the left'}.`
+    const only = item.at && item.pairs.length === 1 ? item.pairs[0] : null, clip = only && inClip(only), reach = clip ? only.met.find((c) => c.kind === 'peg').reach : 0;
+    if (!message) $('hand-text').textContent = chosen ? `Now click the ${chosen.dot.kind === 'corner' ? 'corner' : isStud(chosen.dot) ? 'recess' : nameOf(chosen.dot) === 'recess' ? 'stud' : ['hole', 'clip'].includes(nameOf(chosen.dot)) ? 'pin or bar' : 'clip or hole'} it goes with on the ${chosen.side === 'piece' ? 'model' : 'piece at the left'}.`
       : nothingYet() ? 'Nothing stands here yet. Choose the piece to begin with, then press Start with this piece. The others go on that one.'
       : item.byCorner && item.corners.length ? !item.at || !item.pairs.length ? `Click a corner on the piece at the left, then the corner of the model it should touch.${where}` : `${item.pairs.length === 1 ? 'Is it turned the wrong way? Press Turn a quarter, or click a second pair of corners to set the turn.' : `${item.pairs.length} pairs agree.`}${where}`
       : !item.dots.length ? `This piece has no studs or recesses. Press Use corners, or use Move and turn.${where}`
-        : !item.at ? 'Click a stud or a recess on the piece at the left, then the one it goes with on the model. Or the other way round.'
+        : !item.at ? `Click a stud or a recess on the piece at the left, then the one it goes with on the model. Or the other way round.${item.dots.some((d) => ['peg', 'hole', 'clip'].includes(d.kind)) ? ' Pins, bars, clips and holes are purple. A bar can go into a clip from either end.' : ''}`
+          : item.pairs.length === 1 && inClip(item.pairs[0]) ? `The clip holds it. Is it upside down? Press Turn over. ${reach ? 'Slide moves it along. ' : ''}Turn a quarter and Turn 15° turn it round.${where}`
           : item.pairs.length === 1 ? `Is it turned the wrong way? Press Turn a quarter, or click a second pair to set the turn.${where}`
             : item.pairs.length > 1 ? `${item.pairs.length} pairs agree.${where}` : `Click a new pair to put it elsewhere, or use the buttons.${where}`;
     if (s.unknown.length && !message) $('hand-text').textContent += ` There is no LDraw part for ${s.unknown.join(', ')}, so that one is not listed.`;
@@ -270,6 +302,12 @@ export function createByHand(source, view) {
     $('hand-begin').hidden = !nothingYet();
     $('hand-begin').disabled = s.saving;
     $('hand-turn').disabled = $('hand-off').disabled = !item.at || s.saving;
+    $('hand-over').hidden = !(item.at && !item.pairs.length || clip || only?.mine.kind === 'corner');
+    $('hand-little').hidden = !(only && round(only));
+    $('hand-slide').hidden = !reach;
+    $('hand-over').disabled = $('hand-little').disabled = s.saving;
+    $('hand-slide-back').disabled = s.saving || !(only?.slid > 0);
+    $('hand-slide-on').disabled = s.saving || (only?.slid ?? 0) >= reach;
     $('hand-back').disabled = !item.pairs.length || s.saving;
     $('hand-place').hidden = !s.places.length;
     $('hand-place-text').textContent = s.showing < 0 ? `${count(s.places.length, 'likely place')} found` : `Likely place ${s.showing + 1} of ${s.places.length}`;

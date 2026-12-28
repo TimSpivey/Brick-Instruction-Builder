@@ -34,6 +34,26 @@ export function turned(quarters, move = [0, 0, 0]) {
   return [...move, c, 0, s, 0, 1, 0, -s, 0, c];
 }
 
+// Where the opening of one of the library's own clips is: many have their origin on the wall that the clip stands on, up to 10 away from it.
+const bores = new Map();
+function bore(name) {
+  if (bores.has(name)) return bores.get(name);
+  let found = { at: [0, 0, 0], dir: [0, 1, 0], share: 0 };
+  const spots = [];
+  for (const line of read(name)) {
+    const t = line.trim().split(/\s+/), child = t.slice(14).join(' ').replaceAll('\\', '/').toLowerCase(), m = t.slice(2, 14).map(Number);
+    if (t[0] !== '1') continue;
+    if (/^clip\d+\.dat$/.test(child)) { const b = bore(child); spots.push({ at: place(m, b.at), dir: place([0, 0, 0, ...m.slice(3)], b.dir), share: b.share }); continue; }
+    const arc = /^(48\/)?(\d+)-(\d+)cyl[io]2?\.dat$/.exec(child), by = [m[4], m[7], m[10]], long = Math.hypot(...by);
+    if (!arc || long < 6 || [[3, 6, 9], [5, 8, 11]].some((c) => Math.abs(Math.hypot(...c.map((k) => m[k])) - 4) > 0.02)) continue;
+    const at = m.slice(0, 3).map((v, k) => v + by[k] / 2), same = spots.find((s) => Math.hypot(...s.at.map((v, k) => v - at[k])) < 0.5);
+    if (same) same.share += arc[2] / arc[3]; else spots.push({ at, dir: by.map((v) => v / long), share: arc[2] / arc[3] });
+  }
+  for (const s of spots) if (s.share > found.share) found = s;
+  bores.set(name, found);
+  return found;
+}
+
 export function shape(part) {
   if (shapes.has(part)) return shapes.get(part);
   const triangles = [], studs = [], lines = [], allStuds = [], axes = [], bars = [], shaft = /Technic Axle\b/i.test(read(part.toLowerCase() + '.dat')[0] ?? ''); // studs point up, allStuds any way
@@ -52,7 +72,7 @@ export function shape(part) {
         if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]]; if (Math.hypot(...by) > 3.5 && [[3, 6, 9], [5, 8, 11]].every((c) => Math.abs(Math.hypot(...c.map((k) => next[k])) - 2) < 0.01)) thins.push([next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])]); }
         const arc = /^(48\/)?(\d+)-(\d+)cyli2?\.dat$/.exec(child);
         if (arc && arc[2] !== arc[3]) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long > 6 && long < 12 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01 && Math.abs(Math.hypot(next[5], next[8], next[11]) - 4) < 0.01) arcs.push({ at: next.slice(0, 3).map((v, k) => v + by[k] / 2), dir: by.map((v) => v / long), long, share: arc[2] / arc[3] }); }
-        if (/^clip\d+\.dat$/.test(child)) arcs.push({ at: next.slice(0, 3), dir: [next[4], next[7], next[10]], long: 8, share: 0.7, named: true });
+        if (/^clip\d+\.dat$/.test(child)) { const b = bore(child), by = place([0, 0, 0, ...next.slice(3)], b.dir), size = Math.hypot(...by); arcs.push({ at: place(next, b.at), dir: by.map((v) => v / size), long: 8, share: 0.7, named: true }); }
         if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft, round: /(peghole|npegh|connhol|beamhole)/.test(child) }); }
         if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points

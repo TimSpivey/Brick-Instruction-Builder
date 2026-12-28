@@ -32,6 +32,8 @@ import { restOn } from './rest-on.js';
 import { hangOn, redFit } from './hang.js';
 import { stalk, plant, freePegs, plantPulled } from './stalk.js';
 import { onThePole, dressed, raise } from './pole.js';
+import { clipBars, clipsIn, inClip } from './clip.js';
+import { overlap } from './overlaps.js';
 import { isChain, hangChain } from './chain.js';
 import { swivelOn } from './swivel.js';
 import { freeTips, pinSpots, pin, pinned, long, threadSpots, outOfLine } from './pins.js';
@@ -1338,6 +1340,16 @@ if (line && !joins && units.length === 1 && units[0].length === 1 && (pin(units[
     .map((at) => ({ at, ...fit.look([{ ...piece, at }]) })).filter((o) => o.model).sort((x, y) => y.rank - x.rank);
   for (const o of list.slice(0, 3)) console.log(`  ${pin(own.part) ? 'Pin in a hole' : 'Along a line'}, at ${o.at.slice(0, 3).map((v) => Math.round(v * 10) / 10).join(',')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`);
   if (list[0]?.follows > (options[0]?.follows ?? 0) + 0.1) options = list.slice(0, 5).map((o) => ({ ...judge({ model: [...built, ...o.model], follows: o.follows }, view.camera), rank: o.rank, placed: [{ unit: 0, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a hole', covers: [], holds: [] }] }));
+}
+// A piece with a bar of its own can sit in a clip, either end up (the tile with a pin of step 19 of the cabin in 60494).
+if (line && !joins && units.length === 1 && units[0].length === 1 && !(options[0]?.follows > 0.75) && !pulledPeg && !stemmed && !onPole && clipsIn(built).length && !pin(units[0][0].part) && clipBars(units[0][0].part).length) {
+  const [own] = units[0], piece = { ...own, label: paletteOf.get(own.colour) }, fit = redFit(built, view.camera, { ...large, labels: large.printed ?? large.labels }), seen = new Set();
+  const list = clipsIn(built).flatMap((c) => Array.from({ length: 8 }, (_, k) => inClip(c, own.part, k * 45)).flat().map((o) => ({ at: o.at, c })))
+    .filter(({ at }) => { const key = solid({ ...piece, at }); return !seen.has(key) && seen.add(key); })
+    .map((o) => ({ ...o, ...fit.look([{ ...piece, at: o.at }]) })).filter((o) => o.model).sort((x, y) => y.rank - x.rank).slice(0, 12)
+    .filter(({ at, c }) => built.every((p, i) => { const o = overlap({ part: own.part, at }, p, 1); return !o.count || o.depth < (i === c.piece ? 4 : 2); }));
+  for (const o of list.slice(0, 3)) console.log(`  In the clip of ${built[o.c.piece].part}, at ${o.at.slice(0, 3).map((v) => Math.round(v * 10) / 10).join(',')}${o.at[7] < -0.9 ? ', upside down' : ''}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`);
+  if (list[0]?.follows > (options[0]?.follows ?? 0) + 0.1) options = list.slice(0, 5).map((o) => ({ ...judge({ model: [...built, ...o.model], follows: o.follows }, view.camera), rank: o.rank, placed: [{ unit: 0, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a clip', covers: [], holds: [] }] }));
 }
 // The same, with the piece drawn pulled out along the stud (step 166).
 if (pulledPeg) {

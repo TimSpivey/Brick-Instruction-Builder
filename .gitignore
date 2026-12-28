@@ -20,6 +20,7 @@
 
 # The steps where a part of the model is built apart, found again from the booklets
 /data/*/submodels.json
+/data/*/ghosts.json
 
 # Likely places for "Place by hand", and the models as they were before it changed them
 /data/*/places/

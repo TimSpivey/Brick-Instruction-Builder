@@ -107,7 +107,7 @@ export async function handSession({ set, booklet, step, alone, split }, pack, na
   const mine = await look(set, booklet, step, alone ?? (found.length > 0 && !!found[0].alone), split), { base, items, files } = mine;
   const printed = (mine.now ?? mine.before ?? mine.prior)?.text.match(/^0 !PRINTED \S+ .*$/m)?.[0] ?? '';
   const line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`, all = [...base.all.map(pieceOf), ...items.flatMap((i) => i.pieces)];
-  const join = {}, edges = {}, tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show]);
+  const join = {}, edges = {}, tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.reach === undefined ? [] : [c.reach])]);
   for (const { part } of all) if (!join[part]) { try { join[part] = tell(connectors(part)); } catch { join[part] = []; } try { edges[part] = tell(corners(part)); } catch { edges[part] = []; } }
   return {
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },

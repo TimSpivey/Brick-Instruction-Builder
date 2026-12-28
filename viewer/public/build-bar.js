@@ -53,13 +53,13 @@ export function createBuildBar(source) {
     $('build-progress').value = built;
     $('build-text').textContent = problem || (stopping ? 'Stopping…'
       : running ? `${now.step ? `Building ${named(now)}` : now.doing ?? 'Starting'}, ${time(now.seconds)} so far. ${total ? `${built} of ${total} steps have a model.` : ''}${stops.length ? ` ${many ? `${stops.length} builds` : 'One build'} stopped at a step that needs you; I go on with the rest first.` : ''}`
-        : stopped ? `${many ? `${stops.length} builds stopped. This is number ${stops.indexOf(stopped) + 1}. ` : ''}${stopped.step ? `${stopped.kind === 'guess' ? 'Look at' : 'Stopped at'} ${named(stopped)}. ` : ''}${stopped.reason}${stopped.advice ? ` ${stopped.advice}` : ''}${total ? ` ${built} of ${total} steps have a model.` : ''}` : '');
+        : stopped ? `${many ? `${stops.length} builds stopped. This is number ${stops.indexOf(stopped) + 1}. ` : ''}${stopped.step ? `${['guess', 'ghost'].includes(stopped.kind) ? 'Look at' : 'Stopped at'} ${named(stopped)}. ` : ''}${stopped.reason}${stopped.advice ? ` ${stopped.advice}` : ''}${total ? ` ${built} of ${total} steps have a model.` : ''}` : '');
     $('build-next').hidden = running || !many;
     $('build-look').hidden = running || !stopped?.step;
     $('build-start').hidden = running || !(['missing', 'failed'].includes(stopped?.kind) && /Point out step 1/.test(stopped.advice));
     $('build-guess').hidden = running || stopped?.kind !== 'unsure';
     $('build-back').hidden = running || stopped?.kind !== 'guess';
-    $('build-hand').hidden = running || !Number.isInteger(stopped?.step) || source.busy || ['part', 'marked'].includes(stopped.kind) || /booklets before it/.test(stopped.reason);
+    $('build-hand').hidden = running || !Number.isInteger(stopped?.step) || source.busy || ['part', 'marked', 'ghost'].includes(stopped.kind) || /booklets before it/.test(stopped.reason);
     $('build-guess').disabled = $('build-back').disabled = !!busy;
   }
   async function act(action) {

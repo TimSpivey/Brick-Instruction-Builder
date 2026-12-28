@@ -28,6 +28,7 @@ export function meet(a, b) {
   if (!MALE.includes(a.kind)) return MALE.includes(b.kind) ? meet(b, a)?.toReversed() ?? null : null;
   if ((a.kind === 'stud' || a.kind === 'hollow') && (b.kind === 'recess' || b.kind === 'tube')) return [a, b];
   if (a.kind === 'peg' && b.kind === 'hole') return [a, b];
+  if (a.kind === 'peg' && b.kind === 'clip') return a.reach === undefined ? null : [a, b]; // a clip holds a bar, not a Technic pin
   const top = (s) => ({ ...s, at: s.at.map((v, k) => v + 4 * s.way[k]), way: s.way.map((v) => -v) });
   if (a.kind === 'peg' && b.kind === 'hollow') return [a, top(b)];
   if (a.kind === 'hollow' && b.kind === 'peg') return [top(a), b];
@@ -97,6 +98,10 @@ function largest(m) {
 // How many of a piece's connectors meet one of the others. Both lists as they stand in the model.
 export function joined(mine, theirs) {
   let n = 0;
-  for (const a of mine) if (theirs.some((b) => { if (Math.abs(a.at[0] - b.at[0]) > 6) return false; const m = meet(a, b); return m && Math.hypot(...less(m[0].at, m[1].at)) < 0.6 && dot(m[0].way, m[1].way) > 0.999; })) n++;
+  // A clip holds a bar anywhere along it, and counts once, though it is listed for both its ends.
+  const held = new Set(), clipped = (a, b) => { const d = less(b.at, a.at), t = dot(d, a.way); return meet(a, b) && Math.abs(dot(a.way, b.way)) > 0.999 && t < 0.6 && t > -a.reach - 0.6 && Math.hypot(...less(d, a.way.map((v) => v * t))) < 0.6; };
+  for (const [bars, clips] of [[mine, theirs], [theirs, mine]]) for (const b of clips) if (b.kind === 'clip' && bars.some((a) => a.kind === 'peg' && clipped(a, b))) held.add(b.at.map((v) => Math.round(v)).join());
+  n += held.size;
+  for (const a of mine) if (a.kind !== 'clip' && theirs.some((b) => { if (b.kind === 'clip') return false; if (Math.abs(a.at[0] - b.at[0]) > 6) return false; const m = meet(a, b); return m && Math.hypot(...less(m[0].at, m[1].at)) < 0.6 && dot(m[0].way, m[1].way) > 0.999; })) n++;
   return n;
 }

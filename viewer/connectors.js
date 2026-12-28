@@ -28,11 +28,12 @@ const known = new Map(), along = (p, d, by) => p.map((v, k) => v + d[k] * by), m
 const far = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
 // Each one is { kind, at, way, show }. "way" is where the stud or pin points once it is in, so that two that belong together have the same
 // "at" and "way". "show" is where it can be seen and clicked.
-// kind: "stud", "hollow" (a stud that takes a bar as well), "recess", "tube" (a recess between the squares, half a stud on), "peg" (a pin or a bar) or "hole".
+// kind: "stud", "hollow" (a stud that takes a bar as well), "recess", "tube" (a recess between the squares, half a stud on), "peg" (a pin or a bar), "hole" or
+// "clip", which has its "at" in the middle and is listed twice, as a bar can go in from either end. "reach" is how much further than its "at" a bar can go through a clip.
 export function connectors(part) {
   if (known.has(part)) return known.get(part);
   const { allStuds, axes, clips } = shape(part), list = [];
-  const add = (kind, at, way, show) => { if (!list.some((o) => o.kind === kind && far(o.at, at) < 0.5 && dot(o.way, way) > 0.99)) list.push({ kind, at, way, show }); };
+  const add = (kind, at, way, show, reach) => { if (!list.some((o) => o.kind === kind && far(o.at, at) < 0.5 && dot(o.way, way) > 0.99)) list.push({ kind, at, way, show, reach }); };
   for (const { at, down, hollow } of allStuds) { const n = Math.hypot(...down), way = down.map((v) => -v / n); add(hollow ? 'hollow' : 'stud', at, way, along(at, way, 4.4)); }
   const up = [0, -1, 0], pipe = ends(part), below = pipe.length || pin(part) ? { cells: [], between: [] } : undersides(part);
   for (const { at, out } of pipe) add('recess', at, minus(out), along(at, out, 0.4));
@@ -53,15 +54,15 @@ export function connectors(part) {
     }
   }
   const { bars, holes } = plugs(part);
-  if (!own) for (const { foot, tip, dir } of bars) { add('peg', along(tip, dir, -4), dir, along(tip, dir, 0.4)); add('peg', along(foot, dir, 4), minus(dir), along(foot, dir, -0.4)); }
+  if (!own) for (const { foot, tip, dir, long } of bars) { const reach = Math.max(0, long - 8); add('peg', along(tip, dir, -4), dir, along(tip, dir, 0.4), reach); add('peg', along(foot, dir, 4), minus(dir), along(foot, dir, -0.4), reach); }
   for (const { tip, dir } of holes) if (!allStuds.some((s) => far(along(s.at, minus(s.down), 4), tip) < 1)) add('hole', tip, minus(dir), along(tip, dir, 0.4));
-  if (!own) for (const { at, dir, long } of clips) add('hole', along(at, dir, long / 2), dir, along(at, dir, long / 2 + 0.4));
+  if (!own) for (const { at, dir, long } of clips) for (const way of [dir, minus(dir)]) add('clip', at, way, along(at, way, -long / 2 - 0.4));
   // Nothing to go by at all: it is taken to stand on studs with the squares it covers.
   if (!list.length) {
     const points = shape(part).triangles.flatMap((t) => t.v), [x, y, z] = [0, 1, 2].map((k) => points.reduce(([a, b], v) => [Math.min(a, v[k]), Math.max(b, v[k])], [Infinity, -Infinity])), line = ([a, b]) => { const n = Math.max(1, Math.round((b - a) / 20)); return Array.from({ length: n }, (_, i) => (a + b) / 2 + (i - (n - 1) / 2) * 20); };
     if (points.length) for (const u of line(x)) for (const v of line(z)) add('recess', [u, y[1], v], up, [u, y[1] + 0.4, v]);
   }
-  const tidy = (v) => v.map((n) => Math.round(n * 1000) / 1000 + 0), result = list.map((o) => ({ kind: o.kind, at: tidy(o.at), way: tidy(o.way), show: tidy(o.show) }));
+  const tidy = (v) => v.map((n) => Math.round(n * 1000) / 1000 + 0), result = list.map((o) => ({ kind: o.kind, at: tidy(o.at), way: tidy(o.way), show: tidy(o.show), ...(o.reach !== undefined && { reach: Math.round(o.reach * 1000) / 1000 }) }));
   known.set(part, result);
   return result;
 }
