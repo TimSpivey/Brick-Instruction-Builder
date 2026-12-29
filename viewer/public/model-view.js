@@ -200,13 +200,15 @@ export function createModelView(stage, onView) {
   const HELD = new THREE.MeshBasicMaterial({ color: '#1467d8', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
   const discs = { big: new THREE.CircleGeometry(5, 24), small: new THREE.CircleGeometry(3, 18), ball: new THREE.SphereGeometry(2, 16, 10), end: new THREE.SphereGeometry(5, 16, 10) };
   function clearDots() { for (const m of dots?.meshes ?? []) { m.removeFromParent(); m.dispose(); } dots = null; renderer.domElement.style.cursor = ''; }
+  // A bar has its dots around it, a little in from each end: that end can be round, or in the head of a tool, and would hide a flat one.
+  const isBar = (d) => d.kind === 'peg' && d.reach !== undefined && !d.axle, spotOf = (d) => (isBar(d) ? d.at.map((v, k) => v + 2 * d.way[k]) : d.show);
   // list: connectors ({ kind, show, way }) as they stand in the model. onClick gets the one that is clicked.
   function showDots(list, onClick) {
     clearDots();
     dots = { list, onClick, meshes: [] };
-    for (const [key, own] of Map.groupBy(list, (d) => `${kindOf(d)} ${d.axle || d.free ? 'end' : d.kind === 'corner' ? 'ball' : d.kind === 'tube' || d.kind === 'peg' ? 'small' : 'big'}`)) {
+    for (const [key, own] of Map.groupBy(list, (d) => `${kindOf(d)} ${d.axle || d.free || isBar(d) ? 'end' : d.kind === 'corner' ? 'ball' : d.kind === 'tube' || d.kind === 'peg' ? 'small' : 'big'}`)) {
       const [color, size] = key.split(' '), mesh = new THREE.InstancedMesh(discs[size], DOTS[color], own.length), turned = new THREE.Quaternion(), front = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1);
-      own.forEach((d, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(...d.show), turned.setFromUnitVectors(front, new THREE.Vector3(...d.way).normalize()), one)));
+      own.forEach((d, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(...spotOf(d)), turned.setFromUnitVectors(front, new THREE.Vector3(...d.way).normalize()), one)));
       mesh.raycast = () => {};
       mesh.frustumCulled = false;
       mesh.renderOrder = 2;
@@ -221,13 +223,13 @@ export function createModelView(stage, onView) {
     const r = renderer.domElement.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, v = new THREE.Vector3(), near = [];
     extras.updateMatrixWorld();
     for (const d of dots.list) {
-      v.set(...d.show).applyMatrix4(extras.matrixWorld).project(camera);
+      v.set(...spotOf(d)).applyMatrix4(extras.matrixWorld).project(camera);
       const away = Math.hypot((v.x + 1) / 2 * r.width - x, (1 - v.y) / 2 * r.height - y);
       if (away < 16) near.push({ d, away });
     }
     for (const { d } of near.sort((a, b) => a.away - b.away).slice(0, 12)) {
-      const spot = new THREE.Vector3(...d.show).applyMatrix4(extras.matrixWorld), flat = spot.clone().project(camera);
-      const from = new THREE.Vector3(flat.x, flat.y, -1).unproject(camera), ray = new THREE.Raycaster(from, spot.clone().sub(from).normalize(), 0, spot.distanceTo(from) - (d.axle || d.free ? 14 : 0.2)); // the end of an axle can be clicked from behind as well
+      const spot = new THREE.Vector3(...spotOf(d)).applyMatrix4(extras.matrixWorld), flat = spot.clone().project(camera);
+      const from = new THREE.Vector3(flat.x, flat.y, -1).unproject(camera), ray = new THREE.Raycaster(from, spot.clone().sub(from).normalize(), 0, spot.distanceTo(from) - (d.axle || d.free || isBar(d) ? 14 : 0.2)); // the end of an axle can be clicked from behind as well
       // The piece in hand is see-through, so that the studs under it can still be clicked.
       if (![model, ...[...units.values()].filter((u) => !u.held).map((u) => u.group)].filter(Boolean).some((o) => ray.intersectObject(o).some((h) => h.object.isMesh && shownAt(h.object)))) return d;
     }

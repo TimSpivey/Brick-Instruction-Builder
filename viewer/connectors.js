@@ -3,6 +3,7 @@ import { shape } from './ldraw-shape.js';
 import { undersides } from './joints.js';
 import { ends } from './ends.js';
 import { pin, mouths } from './pins.js';
+import { grips } from './grips.js';
 import { plugs } from './plugs.js';
 import { recesses, rods, hangs } from './shadow.js';
 import { windowPins } from './windows.js';
@@ -82,6 +83,11 @@ export function connectors(part) {
     if (o.kind === 'pin' && !there('peg', [o.collar, o.tip], o.dir)) add('peg', o.collar, o.dir, along(o.tip, o.dir, 0.4));
     if (o.kind === 'hole' && !there('hole', o.ends, o.dir)) for (const [at, dir] of [[o.ends[0], o.dir], [o.ends[1], minus(o.dir)]]) add('hole', at, dir, along(at, dir, -0.4));
     if (o.kind === 'clip' && !clips.some((c) => far(c.at, o.at) < 3 && Math.abs(dot(c.dir, o.dir)) > 0.98)) for (const way of [o.dir, minus(o.dir)]) add('clip', o.at, way, along(o.at, way, -o.long / 2 - 0.4));
+  }
+  // A tool can be held by what is no plain bar (the jackhammer and the ice axe).
+  if (!own) for (const { ends: [a, b], long } of grips(part)) {
+    const dir = b.map((v, k) => (v - a[k]) / long);
+    if (!there('peg', [a, b], dir)) for (const [end, way] of [[b, dir], [a, minus(dir)]]) add('peg', along(end, way, -4), way, along(end, way, 0.4), Math.max(0, long - 8));
   }
   // Many parts say only at one end that there is a hole. If nothing closes it, something can go in from the other end as well.
   const triangles = shape(part).triangles;

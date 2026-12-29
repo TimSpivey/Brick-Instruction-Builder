@@ -18,6 +18,7 @@ function read(name) {
   }
   return texts.get(name);
 }
+export const partText = (part) => read(`${part.toLowerCase()}.dat`);
 // The parts that a part's own file is put together from.
 export const partLines = (part) => read(`${part.toLowerCase()}.dat`).flatMap((l) => { const m = /^\s*1\s+\S+\s+((?:\S+\s+){12})(\S+)\s*$/.exec(l); return m ? [{ file: m[2], at: m[1].trim().split(/\s+/).map(Number) }] : []; });
 // A placement is LDraw's own order: x y z, then the 3x3 matrix by rows.
