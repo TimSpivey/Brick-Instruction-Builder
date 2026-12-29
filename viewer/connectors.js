@@ -27,11 +27,11 @@ export function corners(part) {
 }
 
 // How far a line runs into a hole before something closes it, or how long the hole is when nothing does.
-function deep(triangles, at, way) {
+function deep(triangles, at, way, x = 0.31, y = 0.17) {
   let stop = Infinity, end = 0;
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], from = (a, b) => a.map((v, k) => v - b[k]);
   // Slightly beside the middle, as many faces meet there.
-  const side = cross(way, Math.abs(way[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]), start = along(along(at, side, 0.31), cross(way, side), 0.17);
+  const side = cross(way, Math.abs(way[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]), start = along(along(at, side, x), cross(way, side), y);
   for (const { v: [a, b, c] } of triangles) {
     const u = from(b, a), w = from(c, a), p = cross(way, w), size = dot(u, p);
     if (Math.abs(size) > 1e-9) { const s = from(start, a), m = dot(s, p) / size, q = cross(s, u), n = dot(way, q) / size, d = dot(w, q) / size; if (m >= 0 && n >= 0 && m + n <= 1 && d > 0.5) stop = Math.min(stop, d); }
@@ -91,6 +91,11 @@ export function connectors(part) {
     if (end.open && !list.some((c) => c.kind === 'hole' && dot(c.way, o.way) < -0.99 && far(c.at, along(o.at, o.way, dot(c.at.map((v, k) => v - o.at[k]), o.way))) < 1)) { const at = along(o.at, o.way, end.far); add('hole', at, minus(o.way), along(at, o.way, 0.4), o.reach); }
   }
   for (const o of list) if (o.kind === 'hole' && deep(triangles, o.at, o.way).open) o.reach = 1000;
+  // An axle can be stopped by a rim that leaves the middle open, as halfway through an axle joiner. Its four ridges are 4.5 from the middle.
+  for (const o of list) if (o.kind === 'hole' && axes.some((a) => !a.shaft && !a.round && Math.abs(dot(a.dir, o.way)) > 0.99 && aside(o.at, { at: a.at, way: a.dir }))) {
+    const ways = Array.from({ length: 16 }, (_, i) => deep(triangles, o.at, o.way, 4.5 * Math.cos(i * Math.PI / 8), 4.5 * Math.sin(i * Math.PI / 8))), most = ways.reduce((a, b) => (b.open && !a.open || b.open === a.open && b.far > a.far ? b : a));
+    if (!most.open && most.far > 6) o.reach = Math.min(o.reach, most.far - 4);
+  }
   if (!own) for (const { at, dir, long } of clips) for (const way of [dir, minus(dir)]) add('clip', at, way, along(at, way, -long / 2 - 0.4));
   // A door: its hinge pins at the top and the bottom, which go into the holes of the frame. Then it is in its place, and can still swing.
   for (const { x, y, z, long, whole } of hangs(part).filter((h) => h.group === 'door')) for (const way of [up, minus(up)]) {

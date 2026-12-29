@@ -22,7 +22,7 @@ import { bookletsOf, inOrder } from './booklets.js';
 import { saveReport } from './report.js';
 import { saveStart } from './start-step.js';
 import { isFirst } from './public/step-name.js';
-import { handCheck, handSession, saveByHand } from './by-hand.js';
+import { handCheck, handSession, joinsHere, saveByHand } from './by-hand.js';
 import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -480,6 +480,7 @@ async function handle(req, res) {
     const packed = await packModel(await fsp.readFile(full, 'utf8'), full), pieces = await readPlacements(full);
     return sendJson(res, { ...packed, pieces: await Promise.all(pieces.map(async (piece) => ({ piece, name: await pieceName(piece) }))), decals: await readDecals(full) });
   }
+  if (pathname === '/api/join') { const q = url.searchParams; return sendJson(res, { join: await joinsHere(q.get('set'), q.get('booklet'), Number(q.get('step'))) }); }
   if (pathname === '/api/hand') { // everything needed to place the pieces of a step by hand
     const q = url.searchParams, alone = q.get('alone');
     return sendJson(res, await handSession({ set: q.get('set'), booklet: q.get('booklet'), step: Number(q.get('step')), alone: alone === null ? undefined : alone === 'yes', split: q.has('split'), small: Number(q.get('small')) || null, join: q.has('join') }, (text) => packModel(text, path.join(MODELS, 'hand.ldr')), pieceName));

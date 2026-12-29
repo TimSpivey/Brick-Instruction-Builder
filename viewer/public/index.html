@@ -77,6 +77,7 @@
       <h1 id="model-title"></h1>
       <button id="view-reset">Reset view</button>
       <button id="hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
+      <button id="join" title="The part of this step is still built apart. If the page shows it on the rest of the model, put it on" hidden>Join the parts</button>
       <button id="export-step" title="LDraw file of the model as shown, as a single step">Export This Step</button>
       <button id="export-all" title="LDraw file with every step up to this one, as building steps">Export All Steps</button>
       <select id="export-format" aria-label="What to export for" title="What the export buttons save">
@@ -90,7 +91,7 @@
       <div class="tools" id="hand-body">
       <div id="hand-small" hidden></div>
       <div id="hand-items"></div>
-      <label id="hand-joins"><input type="checkbox" id="hand-join"> The part that was built apart goes on the rest of the model in this step</label>
+      <div id="hand-joins"><span id="hand-join-text"></span> <button id="hand-join" type="button">Join the parts</button></div>
       <p id="hand-text" role="status"></p>
       <span class="stepper" id="hand-place"><button id="hand-place-before">Back</button><span id="hand-place-text"></span><button id="hand-place-next">Show</button></span>
       <button id="hand-begin" title="Puts it on the empty canvas" hidden>Start with this piece</button>

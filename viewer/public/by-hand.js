@@ -8,8 +8,8 @@ const make = (name, properties, ...children) => { const node = Object.assign(doc
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const isStud = (d) => d.kind === 'stud' || d.kind === 'hollow', nameOf = (d) => (d.kind === 'corner' ? 'corner' : isStud(d) ? 'stud' : d.kind === 'recess' || d.kind === 'tube' ? 'recess' : d.kind === 'peg' ? 'pin or bar' : d.kind === 'clip' ? 'clip' : 'hole');
 const inClip = (p) => p.met.some((c) => c.kind === 'clip'), round = (p) => p.met.some((c) => c.kind === 'peg'); // held so that it can turn to any angle
-// How far a bar can go on from where it was clicked: through a clip up to its other end, into a hole until its foot or the bottom is reached.
-const roomOf = ({ met }) => { const [bar, other] = met[0].kind === 'peg' ? met : met.toReversed(); return bar.reach === undefined ? 0 : other.kind === 'clip' ? bar.reach : other.kind === 'hole' ? Math.min(bar.reach + 4, other.reach ?? 0) : 0; };
+// How far a bar can go on from where it was clicked: through a clip up to its other end, into a hole until its foot or the bottom is reached. An axle is 10 in already when it is clicked, a bar 4.
+const roomOf = ({ met }) => { const [bar, other] = met[0].kind === 'peg' ? met : met.toReversed(); return bar.reach === undefined ? 0 : other.kind === 'clip' ? bar.reach : other.kind === 'hole' ? Math.min(bar.reach + 4, Math.max(0, (other.reach ?? 0) - (bar.axle && other.reach < 1000 ? 6 : 0))) : 0; };
 
 // source: { set, booklet, step, title, save(body), check(body), leave(saved) }; view: the big model view.
 export function createByHand(source, view) {
@@ -125,13 +125,19 @@ export function createByHand(source, view) {
       move(at, pairs);
       if (inClip(pairs[0])) slide(through(met));
       // A short pin goes in all the way, and so does any bar in a hole with a bottom.
-      else if (met.some((c) => c.kind === 'hole' && c.reach < 1000) || met.some((c) => c.kind === 'peg' && c.reach <= 4)) slide(roomOf(pairs[0]));
+      else if (met.some((c) => c.kind === 'hole' && c.reach < 1000) || met.some((c) => c.kind === 'peg' && c.reach <= 4)) slide(Math.min(roomOf(pairs[0]), untilTouch(met)));
+      else if (met[1].axle && untilTouch(met) <= 14) slide(untilTouch(met)); // the hole goes right through, and the part before it is close by
     }
     else {
       const { at, off, tilt } = fromMany(pairs.map((p) => p.met));
       if (off > 1 || tilt > 3) { say(`That pair does not go with ${kept.length === 1 ? 'the one' : 'the ones'} before it: the piece would be ${off > 1 ? `${off.toFixed(0)} units off (a stud is 20 apart from the next)` : `${tilt.toFixed(0)} degrees off`}. I left it out.`); return; }
       move(at, pairs);
     }
+  }
+  // A joiner that goes over an axle stops against the part that the axle already sits in: there the two mouths meet.
+  function untilTouch([hole, bar]) {
+    if (hole.kind !== 'hole' || bar.kind !== 'peg') return Infinity;
+    return Math.min(Infinity, ...others().filter((c) => c.kind === 'hole' && dot(c.way, bar.way) < -0.999).map((c) => { const d = less(bar.at, c.at), t = dot(d, bar.way); return t > -1 && Math.hypot(...less(d, bar.way.map((v) => v * t))) < 0.6 ? Math.max(0, t) : Infinity; }));
   }
   // How far a bar goes on so that it is held by a second clip in the same line as well, and sits in the middle of the two.
   function through([bar, clip]) {
@@ -254,7 +260,7 @@ export function createByHand(source, view) {
   $('hand-below').onclick = () => { below = !below; view.lookFrom(below); render(); };
   $('hand-stage-below').onclick = () => { belowSmall = !belowSmall; small.lookFrom(belowSmall); render(); };
   $('hand-alone').onchange = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) { $('hand-alone').checked = session.alone; return; } start({ alone: $('hand-alone').checked ? 'yes' : 'no' }); };
-  $('hand-join').onchange = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) { $('hand-join').checked = session.joining; return; } start($('hand-join').checked ? { join: 'yes' } : {}); };
+  $('hand-join').onclick = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) return; start(session.joining ? {} : { join: 'yes' }); };
   $('hand-split').onclick = async () => {
     const at = session.items.flatMap((i) => i.pieces.map((p) => i.at && combine(i.at, p.at))), { options } = session, { dirty } = session;
     await start({ ...options, split: '' });
@@ -317,8 +323,10 @@ export function createByHand(source, view) {
     $('hand-split').hidden = !s || s.joins || !s.items.some((i) => i.pieces.length > 1);
     if (!item) return;
     $('hand-alone').checked = s.alone;
-    $('hand-join').checked = !!s.joining;
-    $('hand-join').disabled = s.saving || s.joining && !('join' in s.options);
+    $('hand-join-text').textContent = s.joining ? 'The part that was built apart goes on the rest of the model.' : 'This part is still built apart. Does the page show it on the rest of the model in this step?';
+    $('hand-join').textContent = s.joining ? 'Keep them apart' : 'Join the parts';
+    $('hand-join').hidden = s.joining && !('join' in s.options);
+    $('hand-join').disabled = s.saving;
     $('hand-items').hidden = false;
     $('hand-items').replaceChildren(...s.items.map((i, n) => {
       const button = make('button', { type: 'button', disabled: s.saving, title: i.name, onclick: () => { say(''); hold(i); } },

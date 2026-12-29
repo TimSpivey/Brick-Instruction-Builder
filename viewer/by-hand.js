@@ -82,8 +82,14 @@ async function look(set, booklet, step, alone, split, join) {
   let base = { rows: [], inner: new Map(), all: [] }, items = wanted;
   // What the small pictures of this step lead to, once that is known, goes on the model as one.
   if (!now) for (const list of finished(readSubsteps(ROOT, set, booklet, step))) {
-    const left = [...items], own = list.map((p) => { const k = left.findIndex((w) => w.element === p.element && w.pieces.length === 1); return k < 0 ? null : left.splice(k, 1)[0]; });
-    if (own.every(Boolean)) items = [{ picture: null, pieces: list.map((p) => ({ part: p.part, colour: p.colour, at: combine(inverse(list[0].at), p.at) })), at: null }, ...left];
+    // A part that is needed twice ("2x") is offered twice.
+    const parts = [];
+    for (let left = [...items]; list.length > 1 || !parts.length;) {
+      const rest = [...left], own = list.map((p) => { const k = rest.findIndex((w) => w.element === p.element && w.pieces.length === 1); return k < 0 ? null : rest.splice(k, 1)[0]; });
+      if (!own.every(Boolean)) break;
+      parts.push({ picture: null, pieces: list.map((p) => ({ part: p.part, colour: p.colour, at: combine(inverse(list[0].at), p.at) })), at: null });
+      items = [...parts, ...left = rest];
+    }
   }
   // A window comes with its glass in it, as the box beside the step shows it.
   if (!now) for (const frame of [...items]) {
@@ -212,12 +218,12 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
   const pieces = [...base.all.map(pieceOf), ...fresh], keep = path.join(ROOT, 'data', set, 'by-hand', `${path.basename(booklet, '.pdf')}-step-${number(step)}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`);
   const change = async (f, t) => { if (fs.existsSync(f)) { await fsp.mkdir(keep, { recursive: true }); await fsp.copyFile(f, path.join(keep, path.basename(f))); } await writeWhole(f, t); };
 
-  const guess = guessView(mine, pieces);
+  const together = mine.joins && mine.joinsApart, guess = guessView(together ? { ...mine, now: null } : mine, pieces); // joined, it stands as the rest of the model does, not as the part did
   await change(file, text(guess, ''));
   const later = old.length ? await carryOn(files, step, old, anew, change) : { changed: [], stale: [] };
   if (!old.length && moved.some(({ k }) => places[k])) later.stale = laterOf(files, step);
   // A step that had a model already knows how it stands on the page.
-  const known = now && /^0 !PRINTED /m.test(now.text) && !/ is a guess$/m.test(now.text), seen = known ? guess : await viewOf(set, booklet, step);
+  const known = now && !together && /^0 !PRINTED /m.test(now.text) && !/ is a guess$/m.test(now.text), seen = known ? guess : await viewOf(set, booklet, step);
   await writeWhole(file, text(seen ?? guess, seen ? '' : '; how it stands on the page is a guess'));
   const joinedLater = await onto(set, booklet);
   return { step, viewed: !!seen, changed: later.changed, stale: later.stale, joinedLater };
@@ -286,5 +292,16 @@ function guessView({ now, before, prior, regions: [{ page, rect }] }, pieces) {
   const [around, up, scale] = t ? t.slice(1, 4).map(Number) : [33, 35, 0.8], flat = Number(t?.[6] ?? 0) || 0, over = / over\b/.test(t?.join(' ') ?? ''), aim = middle(pieces);
   const [x, y] = project(aim, { around, up, flat, aim, over });
   return `0 !PRINTED ${page} ${around.toFixed(2)} ${up.toFixed(2)} ${scale.toFixed(5)} ${((rect[0] + rect[2]) / 2 - x * scale).toFixed(2)} ${((rect[1] + rect[3]) / 2 - y * scale).toFixed(2)} ${flat.toFixed(6)}${over ? ' over' : ''}`;
+}
+// Whether a part that is built apart may go on the rest of the model in this step: it is the last step so far that shows the part,
+// and the next step brings pieces of its own. A step without pieces after such a part is there only to join it.
+export async function joinsHere(set, booklet, step) {
+  if (!/^\w+$/.test(set ?? '') || !/^[\w-]+\.pdf$/i.test(booklet ?? '') || !Number.isInteger(step) || step < 1) throw bad('Unknown step');
+  const files = await stepFiles(folderOf(set, booklet)), apart = async (n) => (files.has(n) ? apartOf(await fsp.readFile(files.get(n), 'utf8')) : null), now = await apart(step);
+  const scan = json(path.join(ROOT, 'data', set, 'scan.json')).booklets?.find((b) => b.booklet === booklet), regions = json(path.join(ROOT, 'data', set, 'step-rectangles.json'));
+  const adds = (n) => { const own = scan?.steps.find((s) => s.step === n), [first] = regions[`${booklet}/${n}`]?.regions ?? own?.regions ?? []; return !first ? null : scan.pieces.some((p) => { const x = (p.rect[0] + p.rect[2]) / 2, y = (p.rect[1] + p.rect[3]) / 2, [l, t, r, b] = first.rect; return p.page === first.page && x > l && x < r && y > t && y < b; }); };
+  if (!now) return !isFirst(step) && adds(step) === false && !!(await apart(step - 1))?.length;
+  const next = await apart(step + 1);
+  return now.length > 0 && !next?.some((n) => n === now.at(-1)) && adds(step + 1) !== false;
 }
 export { placesOf };

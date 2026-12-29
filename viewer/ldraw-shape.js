@@ -56,7 +56,7 @@ function bore(name) {
 
 export function shape(part) {
   if (shapes.has(part)) return shapes.get(part);
-  const triangles = [], studs = [], lines = [], allStuds = [], axes = [], bars = [], shaft = /Technic Axle\b/i.test(read(part.toLowerCase() + '.dat')[0] ?? ''); // studs point up, allStuds any way
+  const triangles = [], studs = [], lines = [], allStuds = [], axes = [], bars = [], shaft = /Technic Axle\b(?! *(and Pin |3 x 2 with )?(Joiner|Connector|Adapter|Axial)| (Hole|Nut)\b)/i.test(read(part.toLowerCase() + '.dat')[0] ?? ''); // studs point up, allStuds any way
   const thins = []; // round, 4 thick: thin stalks and the holes for them
   const arcs = []; // pieces of round openings 8 across, which clips are made of
   const walk = (name, m, inStud) => {

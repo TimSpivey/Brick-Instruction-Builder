@@ -79,18 +79,25 @@ const pointer = createStartStep($('overlay'), {
   save: (start) => post('/api/start', { booklet: fileName(), start }),
   async saved(page) { await reread(page); const first = steps.findLast((s) => numberOf(s.step) === 1 && s.regions[0].page <= page) ?? steps[0]; if (first) await openStep(first.step); await buildBar.load(); },
 });
-function placeByHand() {
+function placeByHand(options) {
   if (!Number.isInteger(state.step) || byHand.open) return;
   closePieces();
   checks.show(null);
-  $('compare-tools').hidden = $('model-empty').hidden = $('view-reset').hidden = $('hand').hidden = true;
+  $('compare-tools').hidden = $('model-empty').hidden = $('view-reset').hidden = $('hand').hidden = $('join').hidden = true;
   $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
   $('view-reset').hidden = false;
   $('model-message').textContent = '';
   modelView.clear();
-  byHand.start();
+  byHand.start(options);
 }
-$('hand').onclick = placeByHand;
+$('hand').onclick = () => placeByHand();
+$('join').onclick = () => placeByHand({ join: 'yes' });
+// Whether the part of this step is still built apart and may go on the rest of the model here.
+async function offerJoin() {
+  $('join').hidden = true;
+  const { step } = state, booklet = fileName(), answer = await fetch('/api/join?' + new URLSearchParams({ set: setName(), booklet, step })).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (state.step === step && fileName() === booklet && !byHand.open) $('join').hidden = !answer?.join || $('hand').hidden;
+}
 const report = createReport({
   get booklet() { return fileName(); },
   get step() { return state.step; },
@@ -280,6 +287,7 @@ async function showModel() {
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
   $('hand').hidden = !Number.isInteger(state.step) || from !== state.step;
+  offerJoin();
   $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = !file;
   if (from !== state.step) {
     $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;

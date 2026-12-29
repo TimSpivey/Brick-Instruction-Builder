@@ -160,6 +160,16 @@ function outlined(model, piece, camera, { w, h, labels }) {
 const name = (p) => `${p.element} (${p.part})`;
 const lead = (list, best) => list.find((o) => o.piece.element !== best.piece.element)?.score.toFixed(3) ?? 'none';
 
+// Where a pin that is in already can go as well: the free holes that open to the same side as the one it is in, just as far.
+function holesBeside(built, twin) {
+  const on = (list, kind) => list.flatMap((p) => connectors(p.part).filter((c) => c.kind === kind).map((c) => moveConnector(p.at, c)));
+  const beside = (p, o) => { const d = less(p, o.at), t = dot(d, o.way); return Math.hypot(...less(d, o.way.map((v) => v * t))); }, along = (p, o) => Math.abs(dot(less(p, o.at), o.way));
+  const holes = on(built.filter((p) => p !== twin), 'hole'), pegs = on(built, 'peg'), its = holes.filter((h) => on([twin], 'peg').some((o) => dot(o.way, h.way) > 0.99 && beside(o.at, h) < 1 && along(o.at, h) < 12));
+  if (its.length !== 1) return [];
+  const [h] = its;
+  return holes.filter((o) => dot(o.way, h.way) > 0.99 && along(o.at, h) < 0.5 && !pegs.some((q) => Math.abs(dot(q.way, o.way)) > 0.99 && beside(q.at, o) < 1)).map((o) => [...twin.at.slice(0, 3).map((v, k) => v + o.at[k] - h.at[k]), ...twin.at.slice(3)]);
+}
+
 // A piece of a door, swung further open by some degrees.
 export function swingDoor(at, { x, z, way }, by) {
   const a = by * way * Math.PI / 180, c = Math.cos(a), t = Math.sin(a);
@@ -792,7 +802,14 @@ if (!built.length) {
         }
       }
       options.sort((a, b) => b.score - a.score || a.q - b.q);
-      if (!options.length) throw new Error(`Box picture ${n + 1}: nothing can join here`);
+      if (!options.length) {
+        // The same pin again, without a word: there are as many free holes beside the one it is in as there are pins left.
+        const twin = left.every((p) => p.element === left[0].element) && built.find((p) => p.element === left[0].element), free = twin ? holesBeside(built, twin) : [];
+        if (!free.length || free.length !== left.length) throw new Error(`Box picture ${n + 1}: nothing can join here`);
+        log(`Box ${n + 1}: ${name(twin)}, ${free.length} more in the hole${free.length === 1 ? '' : 's'} beside it`);
+        for (const at of free) use(left[0], at);
+        return;
+      }
       if (some && options[0].score < 0.15) return; // no piece explains it, so it is only how the drawing differs
       // Only the likely ones are drawn on the model, which also shows what hides what.
       // A piece in front of others covers little bare page, so those that explain the most colors are drawn too.

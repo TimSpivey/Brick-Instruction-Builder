@@ -500,7 +500,7 @@ if (!opening) {
     }
     const begun = performance.now(), drawn = work.drawings;
     // "2x" in the box: only a half of the pieces goes into each one.
-    const times = plain ? Number((await page.getTextContent()).items.find((t) => /^\dx$/.test(t.str.trim()) && over(box, [t.transform[4], height - t.transform[5]]))?.str.trim()[0] ?? 1) : 1;
+    const said = Number((await page.getTextContent()).items.find((t) => /^\dx$/.test(t.str.trim()) && over(box, [t.transform[4], height - t.transform[5]]))?.str.trim()[0] ?? 1), even = [...Map.groupBy(loose, (p) => p.element).values()].every((same) => same.length % said === 0), times = plain || even ? said : 1;
     const share = [...Map.groupBy(loose, (p) => p.element).values()].flatMap((same) => (same.length % times ? [] : same.slice(0, same.length / times)));
     const from = ([around, up]) => boxModel(crops, share.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around, up, scale: before[2] * SCALE });
     let quick = byHand ? asGiven(loose) : plain ? from(PARTS_VIEW) : null;
