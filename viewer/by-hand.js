@@ -176,6 +176,20 @@ export async function handSession({ set, booklet, step, alone, split, small, joi
   };
 }
 
+// The likely places as options to choose from: what stands there without this step's pieces, and for each option its pieces and where each item goes,
+// which saveByHand takes. One that leaves out a piece is not among them, as that step would not be done.
+export async function handOptions({ set, booklet, step }) {
+  const files = await stepFiles(folderOf(set, booklet)), found = likely(set, booklet, step, { prior: files.has(step - 1) && !isFirst(step) ? { text: await fsp.readFile(files.get(step - 1), 'utf8') } : null });
+  if (!found.length) throw bad('There are no options for this step');
+  const mine = await look(set, booklet, step, !!found[0].alone), all = mine.joinsApart && mine.joins ? [] : found.filter((p) => !!p.alone === mine.alone);
+  const options = all.flatMap(({ pieces, alone }) => {
+    const left = [...pieces], take = (p) => { const k = left.findIndex((o) => o.part === p.part && o.colour === p.colour); return k < 0 ? null : left.splice(k, 1)[0]; };
+    const places = mine.items.map((i) => { const [first, ...rest] = i.pieces.map(take); return first && rest.every(Boolean) ? combine(first.at, inverse(i.pieces[0].at)) : null; });
+    return left.length || places.some((p) => !p) ? [] : [{ pieces, places, alone: !!alone }];
+  });
+  return { base: mine.base.all, options, stamp: mine.stamp, now: mine.now && await readPlacements(mine.now.file, mine.now.text), printed: (mine.now ?? mine.before ?? mine.prior)?.text.match(/^0 !PRINTED \S+ .*$/m)?.[0] ?? '' };
+}
+
 // Whether a piece goes into others: { depth, part } of the deepest one, or null.
 export function handCheck({ mine, others }) {
   const ok = (l) => Array.isArray(l) && l.length < 3000 && l.every((p) => /^[\w-]+$/.test(p?.part) && isAt(p.at));

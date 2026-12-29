@@ -11,11 +11,13 @@ const inClip = (p) => p.met.some((c) => c.kind === 'clip'), round = (p) => p.met
 // How far a bar can go on from where it was clicked: through a clip up to its other end, into a hole until its foot or the bottom is reached. An axle is 10 in already when it is clicked, a bar 4.
 const roomOf = ({ met }) => { const [bar, other] = met[0].kind === 'peg' ? met : met.toReversed(); return bar.reach === undefined ? 0 : other.kind === 'clip' ? bar.reach : other.kind === 'hole' ? Math.min(bar.reach + 4, Math.max(0, (other.reach ?? 0) - (bar.axle && other.reach < 1000 ? 6 : 0))) : 0; };
 
-// source: { set, booklet, step, title, save(body), check(body), leave(saved) }; view: the big model view.
+// source: { set, booklet, step, title, save(body), check(body), changed(), leave(saved) }; view: the big model view.
 export function createByHand(source, view) {
   let session = null, small = null, turn = 0, told = ''; // told: said when the next picture opens
 
+  let wanted = null; // the small picture that is open, or null for the whole step
   async function start(options = {}) {
+    wanted = Number(options.small) || null;
     const mine = ++turn, { set, booklet, step } = source;
     say('Opening…');
     $('hand-tools').hidden = false;
@@ -303,7 +305,7 @@ export function createByHand(source, view) {
   }
   $('hand-cancel').onclick = () => { if (sureToDrop()) close(); };
   $('hand-save').onclick = async () => {
-    const s = session, body = { ...(s.small && { small: s.small }), ...(s.options.alone || s.alone ? { alone: s.alone } : {}), ...('split' in s.options && { split: true }), ...('join' in s.options && { join: true }), stamp: s.stamp, places: s.items.map((i) => i.at) };
+    const s = session, body = { ...(s.small && { small: s.small }), ...(s.options.alone || s.alone ? { alone: s.alone } : {}), ...('split' in s.options && { split: true }), ...('join' in s.options && { join: true }), stamp: s.stamp, places: s.items.map((i) => i.at), ...(s.items.every((i) => i.at) && { check: true }) };
     s.saving = true;
     say(s.small ? 'Saving…' : 'Saving, and finding how the model stands on the page. This can take a minute…');
     render();
@@ -321,6 +323,7 @@ export function createByHand(source, view) {
 
   // ---- What is on screen ----
   function render() {
+    source.changed();
     const s = session, item = s?.current;
     for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slot', 'hand-slide', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
     pictures();
@@ -385,7 +388,7 @@ export function createByHand(source, view) {
     $('hand-stage-below').textContent = belowSmall ? 'From above' : 'From below';
     $('hand-below').textContent = below ? 'From above' : 'From below';
     const missing = s.items.filter((i) => !i.at).length;
-    $('hand-save').textContent = last || missing === s.items.length ? (s.small ? `Save ${s.pictures[s.small - 1].name}` : 'Save this step') : `Save ${s.small ? `${s.pictures[s.small - 1].name} ` : ''}without ${count(missing, 'piece')}`;
+    $('hand-save').textContent = last || missing === s.items.length ? (s.small ? `Save ${s.pictures[s.small - 1].name}` : 'Lock in this position') : `Save ${s.small ? `${s.pictures[s.small - 1].name} ` : ''}without ${count(missing, 'piece')}`;
     $('hand-save').disabled = s.saving || (s.small ? s.stepExists : missing === s.items.length) || !s.dirty;
     $('hand-cancel').disabled = s.saving;
     $('hand-note').textContent = s.small ? s.stepExists ? 'This step has its model already. Here you can only look. Whole step changes the model.' : missing ? 'Place only what this picture adds. The other pieces come in the next ones.' : '' : s.exists && s.later && s.dirty ? `${count(s.later, 'later step')} ${s.later === 1 ? 'has' : 'have'} a model already. A piece that you move here moves there too, but what was built on it stays where it is.` : '';
@@ -393,6 +396,7 @@ export function createByHand(source, view) {
   return {
     start,
     get open() { return !$('hand-tools').hidden; },
+    get small() { return $('hand-tools').hidden ? null : wanted; },
     get saving() { return !!session?.saving; },
     // Before another step is opened: gives false if the person wants to stay.
     leave() { if ($('hand-tools').hidden) return true; if (session?.saving || !sureToDrop()) return false; close(); return true; },

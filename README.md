@@ -24,7 +24,7 @@ Today the app works from the first step to the last. It has to settle each step 
 2. **Backward pass: rule out what is wrong.** A step with one obvious answer is an **anchor**. It is compared only with the options of the step before it. That settles that step, which then settles the one before it, and so on. The options of different steps are never multiplied with each other, so the work only adds up. If the anchor's piece does not touch the unsure piece, the unsure step is compared with the last step whose piece does touch it.
 3. **Relationships, not only positions.** The app records which bricks and submodels connect, and how. This starts with models and submodels, and is also what tells the backward pass which pieces touch.
 4. **Pending steps.** A step that still has several likely answers stays pending. Any pending step can be opened, in any order. It shows its options with the most likely one first, and locking in the right one makes that step an anchor too, which can settle others.
-5. **A simpler screen.** The viewer has become hard to use and needs a rethink around these ideas. No design has been chosen.
+5. **A simpler screen.** This is built: see "The step screen" below. Until the forward and backward pass are there, a build still stops at its first unsure step, so only a few steps are pending at a time, and locking one in does not settle the steps before it.
 
 For example, step 10 has two places that fit equally well, and step 11 has only one. If the piece of step 11 can only connect to one of the two, step 10 is settled without a question.
 
@@ -80,6 +80,25 @@ Run these inside `viewer\`:
 - `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
 - `node overlaps.js <set> <booklet.pdf> [step] [--joins]` lists pieces whose plastic goes into each other, and how deep. With `--joins` it only looks between booklets.
 
+## The step screen
+
+The tree at the left holds the whole set: booklet, step, and sub steps such as 12.1. It is how you get around. Type a number and press **Go** to jump to a step of the open booklet. Where a booklet's numbers start over, a line shows it, and **Go** pressed again opens the other step with that number. The funnel button filters the steps by state, and folds or unfolds the tree.
+
+| State | Meaning |
+| --- | --- |
+| Checked | You confirmed it |
+| Solved | The app worked it out, and you have not checked it |
+| Pending | There are likely places to choose from |
+| No answer yet | The app tried, and found nothing to choose from |
+| Look again, Marked wrong | It changed since you checked it, or you marked a piece in it |
+| Not built yet | The build has not come to it |
+
+The booklet and the model are side by side, and what you can do with the step is below them. **Next step** and **Finished** show another picture of the booklet in place of this step's.
+
+A pending step shows its options, the most likely one first. Point at one to see it large in the model, with its new pieces outlined in red. **Lock in** saves it and marks the step as Checked; **Undo** takes that back until a later step stands on it. **None of these** opens the tools for placing by hand. A step that is solved shows the same options with **See other options**, if the app found more than one.
+
+`viewer\options.js` reads the options from `data\<set>\places\`, where `place-step.js` keeps up to eight likely places for each step it tried. They have an order but no percentages, and they no longer count once the step before changes.
+
 ## Build a whole set
 
 Press **Build this set** in the viewer. It reads the booklets first if that was not done yet, then builds every step that has no model, and shows each one as it is done. It goes on when you close the page, as long as the viewer's own window stays open. **Stop** ends it, and **Carry on building** starts again at the first step without a model. **Build from this step** begins with the build that the open step belongs to, at its first step without a model, and stays with it until it stops. Opening a step where a build stopped shows why.
@@ -90,7 +109,7 @@ A step that it cannot do holds up only the build it belongs to: other booklets, 
 
 Where a white box with a faded picture stands above the parts, a part of the model is built apart. The builder starts a new model there, goes on with it even when the main model is stopped at an earlier step, and puts it back on the main model in the step that shows that (a step without new pieces). `node submodels.js <set>` lists the steps where such a part starts. Before the part is put back, the builder compares it with the faded picture, and stops once if they differ. Small or hidden pieces do not show in that picture, so a match does not prove that every piece is right.
 
-It stops by itself at a step it is not sure of, cannot work out or takes more than 15 minutes over, or when a piece it would build on is marked wrong, and says why. It also stops when a piece would not stand straight on its studs. A piece on a part that is swung at a hinge takes the angle of that part. Once that step has a model, it can carry on. Models that are there already are never changed. Where it found a place but is not sure of it, **Use the best guess** puts the pieces there and stops, so that you can compare it with the page. **Take the guess back** removes that step again. **Place by hand** lets you put the pieces there yourself (see below). The last lines of what went wrong are in `data\<set>\build.json`.
+It stops by itself at a step it is not sure of, cannot work out or takes more than 15 minutes over, or when a piece it would build on is marked wrong, and says why. It also stops when a piece would not stand straight on its studs. A piece on a part that is swung at a hinge takes the angle of that part. Once that step has a model, it can carry on. Models that are there already are never changed. Where it found places but is not sure of them, the step is pending, and you choose one (see "The step screen"). **Place by hand** lets you put the pieces there yourself (see below). The last lines of what went wrong are in `data\<set>\build.json`.
 
 Each booklet starts from an empty model. Where a later booklet ends by setting its model on the earlier ones, the build does that too, with `join-booklets.js`.
 
@@ -121,7 +140,7 @@ When a step has small numbered pictures, **Place by hand** shows a button for ea
 
 An assembly moves as one; **Take assembly apart** gives its pieces one by one. In a step that puts a part back that was built apart, that whole part is the piece in hand. When that step also adds pieces, or already has a model beside the rest, press **Join the parts**, there or beside **Place by hand**. It shows on the last step of a part that is still built apart. A part that the booklet needs twice ("2x") is offered twice. Tick **This step starts a model of its own** when the page draws something new beside the model: its largest piece is put on the empty canvas, and the others go on that. To begin with another piece, press **Take off**, choose it, and press **Start with this piece**. The viewer tells how many studs a piece is joined by, and whether it goes into another piece.
 
-**Save this step** writes the step's model and works out how it stands on the page, so that the build can carry on from it. If later steps have a model already, a piece that you move is moved there too, but what was built on it stays where it was. The files as they were before are kept in `data\<set>\by-hand\`. Steps that join a later booklet to the earlier ones cannot be changed this way.
+**Lock in this position** writes the step's model, marks the step as Checked if no piece was left out, and works out how it stands on the page, so that the build can carry on from it. If later steps have a model already, a piece that you move is moved there too, but what was built on it stays where it was. The files as they were before are kept in `data\<set>\by-hand\`. Steps that join a later booklet to the earlier ones cannot be changed this way.
 
 ## Reporting a problem
 
@@ -129,22 +148,22 @@ When a step looks wrong or a build stops, open that step and press **Report a pr
 
 ## Checking a step
 
-Open a step in the viewer and press **Checked** if every piece is placed correctly, or **Wrong piece** and then click the piece that is off. Press **Wrong orientation** instead when it is the right piece turned the wrong way. That mark stays until the piece is turned; moving it is not enough. **Step list** shows which steps are worth checking: those with small pieces, three or more pieces at once, or a turned model.
+Open a step in the viewer and press **Mark as checked** if every piece is placed correctly, or **Wrong piece** and then click the piece that is off. Press **Wrong orientation** instead when it is the right piece turned the wrong way. That mark stays until the piece is turned; moving it is not enough. The line below the model says when a step is worth checking: when it has small pieces, three or more pieces at once, or a turned model.
 
 The file keeps the placements themselves, so rewriting or reordering a model does not matter. If a piece of a checked step moves, the step asks to be looked at again.
 
 ## Export
 
-Open a step in the viewer. Both buttons save to your downloads, in the format picked beside them:
+Open a step in the viewer and press **Export**. Both buttons save to your downloads, in the format picked beside them:
 
 - **For BrickLink Studio (.io)** carries the stickers drawn as LDraw shapes, which Studio would skip in a plain LDraw file. Prints that are not drawn yet are pictures.
 - **With part files (.zip)** is for programs that have no LDraw parts library.
 - **Plain LDraw (.ldr)** has only the model. Its stickers are pictures stored Studio's way.
 
-- **Export All Steps** has every step up to the open one, with a `0 STEP` line between them, so it opens as building steps. Small assemblies are submodels with their own steps.
-- **Export This Step** has the model as shown, without the `0 STEP` lines of the steps before it.
+- **Export all steps up to this one** has every step up to the open one, with a `0 STEP` line between them, so it opens as building steps. Small assemblies are submodels with their own steps.
+- **Export this step** has the model as shown, without the `0 STEP` lines of the steps before it.
 
-The booklet sometimes starts a separate build and joins it later. While there is more than one, **Export All Steps** opens a window that shows each build with a checkbox, and asks whether they go in one file, side by side, or in a file each. Builds you leave out are not in the file, nor are the parts only they need. From the step that joins a build on, it is a submodel with its own steps. The last steps of booklets 2 to 4 hold everything built so far in one file. `{ "oneFile": true }` in `data\<set>\export.json`, as set 60500 has, makes one file the first choice.
+The booklet sometimes starts a separate build and joins it later. While there is more than one, **Export all steps up to this one** opens a window that shows each build with a checkbox, and asks whether they go in one file, side by side, or in a file each. Builds you leave out are not in the file, nor are the parts only they need. From the step that joins a build on, it is a submodel with its own steps. The last steps of booklets 2 to 4 hold everything built so far in one file. `{ "oneFile": true }` in `data\<set>\export.json`, as set 60500 has, makes one file the first choice.
 
 BrickLink Studio does not know a few parts by LDraw's number and shows a black box with a red mark for them. The Studio and plain exports use the number Studio knows instead (`STUDIO_PARTS` in `export-ldraw.js`). The zip keeps LDraw's own.
 

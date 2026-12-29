@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { strips } from './decal-shape.js';
 import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawConditionalLineMaterial.js';
 
@@ -24,6 +27,8 @@ export function createModelView(stage, onView) {
   // Stop Windows' middle-button scrolling from taking over the drag.
   renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
+  const RED = new LineMaterial({ color: '#e3000b', linewidth: 1.5, depthTest: false, transparent: true }); // seen through the model, as a place can be hidden behind it
+  let framed = []; // the red lines of showOnly
   let model = null, radius = 100, turn = 0;
   let printed = null; // how the booklet draws this model: { page, around, up, scale, x, y, flat }
   const centre = new THREE.Vector3();
@@ -259,7 +264,7 @@ export function createModelView(stage, onView) {
     clearUnits();
     if (model) { scene.remove(model); disposeModel(model); model = null; }
     printed = null;
-    parts = []; tints = []; marked = {};
+    parts = []; tints = []; marked = {}; framed = [];
     render();
   }
 
@@ -329,6 +334,36 @@ export function createModelView(stage, onView) {
     mark(next) { marked = next; tint(); },
     // Shows only the first n pieces, in the order they were placed.
     showPieces(n) { model?.children.forEach((piece, i) => { piece.visible = i < n; }); render(); },
+    // The part of the canvas that some pieces take up, [left, top, right, bottom] from 0 to 1, whether they are shown or not.
+    whereabouts(which) {
+      const box = new THREE.Box3(), at = [1, 1, 0, 0], v = new THREE.Vector3();
+      scene.updateMatrixWorld(true);
+      perspective();
+      parts.forEach((part, i) => {
+        if (!part || !which(i)) return;
+        box.setFromObject(part.group);
+        for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+          v.set(x, y, z).project(camera);
+          const [a, b] = [(v.x + 1) / 2, (1 - v.y) / 2];
+          at[0] = Math.min(at[0], a); at[1] = Math.min(at[1], b); at[2] = Math.max(at[2], a); at[3] = Math.max(at[3], b);
+        }
+      });
+      return at;
+    },
+    // Shows only some pieces, by their number in the list the server gave, and draws the lines of some of those in red as the booklet does.
+    showOnly(shown, red = () => false) {
+      for (const l of framed) { l.removeFromParent(); l.geometry.dispose(); }
+      framed = [];
+      parts.forEach((part, i) => {
+        if (!part) return;
+        part.group.visible = shown(i);
+        if (!part.group.visible || !red(i)) return;
+        const lines = [];
+        part.group.traverse((o) => { if (o.isLineSegments && !o.isConditionalLine) lines.push(o); });
+        for (const o of lines) { const l = new LineSegments2(new LineSegmentsGeometry().fromLineSegments(o), RED); l.raycast = () => {}; l.renderOrder = 3; o.add(l); framed.push(l); }
+      });
+      render();
+    },
     // Loads what a server address returns. Gives null if something else was opened meanwhile.
     async open(url, keepView) {
       const mine = ++turn;
@@ -343,7 +378,7 @@ export function createModelView(stage, onView) {
       if (mine !== turn) { disposeModel(next); return null; }
       if (model) { scene.remove(model); disposeModel(model); }
       model = next;
-      tints = [];
+      tints = []; framed = [];
       findParts(answer.pieces ?? []);
       const p = answer.text.match(/^0 !PRINTED((?: -?[\d.]+){6,7})(?: over)?(?: roll -?[\d.]+)?\s*$/m)?.[1].trim().split(' ').map(Number);
       printed = p ? { page: p[0], around: p[1], up: p[2], scale: p[3], x: p[4], y: p[5], flat: p[6] ?? 0, over: /^0 !PRINTED .* over\b/m.test(answer.text), roll: Number(answer.text.match(/^0 !PRINTED .* roll (\S+)/m)?.[1] ?? 0) } : null;

@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const time = (s) => (s < 90 ? `${s} seconds` : `${Math.round(s / 60)} minutes`);
 
-// source: { set, booklet, step, save(body), open(step, booklet), hand(step, booklet), paint(step, booklet), busy, nameOf(booklet), scanned(read) }: the set, what is open, and what to do when its steps become known or are found again.
+// source: { set, booklet, step, save(body), open(step, booklet), hand(step, booklet), paint(step, booklet), busy, nameOf(booklet), scanned(read), changed(), hasOptions(booklet, step) }: the set, what is open, and what to do when its steps become known or are found again.
 export function createBuildBar(source) {
   let status = null, shown = '', seen = null, opened = null, problem = '', turn = 0, looked = null;
   const key = (s) => (s ? `${s.booklet}/${s.step}` : '');
@@ -27,6 +27,7 @@ export function createBuildBar(source) {
     if (!open || key(open) !== looked) { looked = open && key(open); status.stopped = status.stops.find((s) => key(s) === looked) ?? status.stopped; }
     if (!status.running) shown = key(status.stopped); // a guess is a run of its own, and comes back as the same stop
     source.scanned(status.read);
+    source.changed();
     follow(wasRunning);
     render();
   }
@@ -70,9 +71,9 @@ export function createBuildBar(source) {
     $('build-small').hidden = !left || source.busy;
     if (left) { $('build-bar').hidden = false; $('build-text').textContent += `${$('build-text').textContent ? ' ' : ''}${small.ready} of ${small.total} small parts are ready to go on.`; }
     $('build-next').hidden = running || !many;
-    $('build-look').hidden = running || !stopped?.step;
+    $('build-look').hidden = running || !stopped?.step || key(stopped) === key(source);
     $('build-start').hidden = running || !(['missing', 'failed'].includes(stopped?.kind) && /Point out step 1/.test(stopped.advice));
-    $('build-guess').hidden = running || source.busy || stopped?.kind !== 'unsure';
+    $('build-guess').hidden = running || source.busy || !!stopped?.step && source.hasOptions(stopped.booklet, stopped.step) || stopped?.kind !== 'unsure';
     $('build-back').hidden = running || source.busy || stopped?.kind !== 'guess';
     $('build-hand').hidden = running || !Number.isInteger(stopped?.step) || source.busy || ['part', 'marked', 'ghost'].includes(stopped.kind) || /booklets before it/.test(stopped.reason);
     $('build-paint').hidden = $('build-hand').hidden || isFirst(stopped.step) || !['unsure', 'failed', 'late', 'guess', 'refused'].includes(stopped.kind);
@@ -104,5 +105,10 @@ export function createBuildBar(source) {
   $('build-look').onclick = () => source.open(status.stopped.step, status.stopped.booklet);
   // The last step of a booklet can show the finished model and add nothing: then it is the step before that has the model.
   const modelStep = (booklet, step) => (status?.set === source.set && status.finished && key(status.finished) === key({ booklet, step }) ? step - 1 : step);
-  return { load, modelStep, watch() { problem = ''; opened = null; seen = key(status?.last); $('build-follow').checked = true; } };
+  return { load, modelStep,
+    // Where a build of this set stopped at a step, or null. Not while it is only looked at once more.
+    stopAt: (booklet, step) => (status?.set === source.set ? status.stops.find((s) => key(s) === key({ booklet, step })) ?? null : null),
+    get running() { return !!status?.running; },
+    from: () => act('from'),
+    watch() { problem = ''; opened = null; seen = key(status?.last); $('build-follow').checked = true; } };
 }

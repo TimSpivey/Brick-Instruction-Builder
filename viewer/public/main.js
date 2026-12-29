@@ -10,7 +10,9 @@ import { openPiece, closePieces } from './piece-window.js';
 import { chooseBuilds } from './export-dialog.js';
 import { createPaintStep } from './paint-step.js';
 import { createStartStep } from './start-step.js';
-import { RUN, buildOf, numberOf, stepName } from './step-name.js';
+import { createStepTree, mark, STATES } from './step-tree.js';
+import { createChoices } from './choices.js';
+import { buildOf, numberOf, stepName } from './step-name.js';
 
 const $ = (id) => document.getElementById(id);
 const saved = new URLSearchParams(location.hash.slice(1));
@@ -34,17 +36,22 @@ const checks = createChecks({
     return (set?.booklets ?? []).map((b) => ({ name: b.booklet, steps: b.steps.map((s) => s.step), address: `/api/checks?set=${encodeURIComponent(set.set)}&booklet=${encodeURIComponent(b.booklet)}` }));
   },
   get step() { return state.step; },
-  save: (body) => post('/api/checks', { booklet: fileName(), ...body }),
-  open: (step, booklet = fileName()) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)),
+  save: async (body) => { await post('/api/checks', { booklet: fileName(), ...body }); done = null; showDone(); },
+  open: (step, booklet = fileName()) => goTo(booklet, step),
+  changed: () => showTree(),
+  next: () => tree.openNext(),
+  get hidden() { return choices.isOpen; },
 }, modelView);
 const buildBar = createBuildBar({
   get set() { return state.booklet && setName(); },
   get booklet() { return fileName(); },
   get step() { return state.step; },
   save: (body) => post('/api/build', body),
-  open: (step, booklet) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)),
-  hand: async (step, booklet, options) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step) placeByHand(options); },
-  paint: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step && !byHand.open) painter.begin(); },
+  open: (step, booklet) => goTo(booklet, step),
+  changed: () => showTree(),
+  hasOptions: (booklet, step) => !!outlook[booklet]?.[step]?.options,
+  hand: async (step, booklet, options) => { if (state.step !== step || fileName() !== booklet) await goTo(booklet, step); if (state.step === step) placeByHand(options); },
+  paint: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await goTo(booklet, step); if (state.step === step && !byHand.open) { choices.close(); peek = ''; showPeek(); painter.begin(); } },
   get busy() { return byHand.open || painter.open; },
   nameOf: (booklet) => bookletName(`${setName()}/${booklet}`).toLowerCase(),
   scanned(read) { if (set?.set === setName() && !byHand.open && !pointer.open && !painter.open && read !== undefined && (set.read ?? null) !== read) reread(state.page, state.step); },
@@ -56,20 +63,25 @@ const byHand = createByHand({
   get step() { return state.step; },
   save: (body) => post('/api/hand', { booklet: fileName(), step: state.step, ...body }),
   check: (body) => post('/api/hand-check', body),
+  changed: () => showTree(),
   async leave(saved) {
     shown = null;
-    if (saved) await refreshFiles().catch(() => {});
+    if (saved) await reload().catch(() => {});
+    showTree();
     await showModel();
-    if (!saved) return;
+    if (saved) await afterLock({ booklet: fileName(), step: state.step, ...saved });
+  },
+}, modelView);
+// What a saved step changed besides itself.
+function alsoChanged(saved) {
     const list = (n) => { // [3, 4, 5, 8] is "steps 3 to 5, 8"
       const runs = [];
       for (const s of n) if (runs.at(-1)?.at(-1) === s - 1) runs.at(-1).push(s); else runs.push([s]);
       return `step${n.length > 1 ? 's' : ''} ${runs.map((r) => (r.length > 1 ? `${numberOf(r[0])} to ${numberOf(r.at(-1))}` : numberOf(r[0]))).join(', ')}`;
     };
-    $('model-message').textContent = ['Saved.', saved.changed.length ? `The same pieces were moved in ${list(saved.changed)}.` : '', saved.stale.length ? `I could not change ${list(saved.stale)}, which still show the old model.` : '',
+    return [saved.changed.length ? `The same pieces were moved in ${list(saved.changed)}.` : '', saved.stale.length ? `I could not change ${list(saved.stale)}, which still show the old model.` : '',
       saved.joinedLater ? 'A later booklet holds a copy of this model, which was not changed.' : '', saved.viewed ? '' : 'I could not find how the model stands on this page, so the printed picture may not lie over it well.'].filter(Boolean).join(' ');
-  },
-}, modelView);
+}
 const reread = (page, step = null) => { set = null; return openBooklet(state.booklet, page, step); }; // the steps were found again
 const pointer = createStartStep($('overlay'), {
   get page() { return state.page; },
@@ -94,6 +106,7 @@ const painter = createPaintStep($('overlay'), {
 async function showBefore() {
   const base = `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(state.step - 1).padStart(3, '0')}`, file = files.models.find((m) => m.path === base + '.ldr' || m.path === base + '.mpd');
   shown = 'before';
+  choices.close();
   checks.show(null);
   $('compare-tools').hidden = $('hand').hidden = $('join').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
   $('view-reset').hidden = !file; $('model-empty').hidden = !!file;
@@ -105,13 +118,15 @@ async function showBefore() {
 function placeByHand(options) {
   if (!Number.isInteger(state.step) || byHand.open || !painter.leave()) return;
   closePieces();
+  choices.close();
   checks.show(null);
   $('compare-tools').hidden = $('model-empty').hidden = $('view-reset').hidden = $('hand').hidden = $('join').hidden = true;
   $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
   $('view-reset').hidden = false;
-  $('model-message').textContent = '';
+  $('model-message').textContent = $('model-about').textContent = '';
   modelView.clear();
   byHand.start(options);
+  showTree();
 }
 $('hand').onclick = () => placeByHand();
 $('join').onclick = () => placeByHand({ join: 'yes' });
@@ -132,6 +147,140 @@ const report = createReport({
 // "Booklet 2": where a booklet comes in its set.
 const bookletName = (path, paths = files.booklets.map((b) => b.path)) => `Booklet ${paths.filter((p) => p.split('/')[0] === path.split('/')[0]).indexOf(path) + 1}`;
 const activeStep = () => steps.find((s) => s.step === state.step) ?? null;
+
+// ---- The step tree, and the options of a pending step ----
+let outlook = {};       // per booklet and step: how many options it has, and the states of its small pictures
+let redo = false;       // the options of a step that has an answer already were asked for
+let locking = false, keepDone = false;
+let done = null;        // what was locked in last: { booklet, step, text, undo }
+const goTo = (booklet, step) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step));
+async function loadOutlook() {
+  const name = setName(), response = await fetch('/api/outlook?set=' + encodeURIComponent(name));
+  if (response.ok && state.booklet && name === setName()) outlook = await response.json();
+}
+// Reads again what a change on the server may have touched.
+async function reload() { await refreshFiles(); await checks.load(); }
+function stateOf(booklet, step) {
+  const known = checks.of(booklet, step), stop = buildBar.stopAt(booklet, step), before = buildBar.modelStep(booklet, step);
+  if (before !== step) return stateOf(booklet, before) === 'checked' ? 'checked' : 'solved'; // it only shows the finished model
+  if (known?.state) return known.state;
+  if (known) return stop?.kind === 'guess' ? 'pending' : stop?.kind === 'ghost' ? 'again' : 'solved';
+  if (outlook[booklet]?.[step]?.options) return 'pending';
+  return stop && !['stopped', 'cut off', 'waits', 'part', 'error'].includes(stop.kind) ? 'none' : 'empty';
+}
+const tree = createStepTree({
+  get set() { return state.booklet && setName(); },
+  get booklets() { return (set?.set === setName() ? set.booklets : []).map((b) => ({ name: b.booklet, steps: b.steps.map((s) => s.step) })); },
+  get booklet() { return fileName(); },
+  get step() { return state.step; },
+  get small() { return byHand.small; },
+  stateOf,
+  // Once a step has its model, its small pictures are part of that.
+  pictures(booklet, step) { const whole = checks.of(booklet, step) && stateOf(booklet, step); return (outlook[booklet]?.[step]?.pictures ?? []).map((own) => (whole ? (whole === 'checked' ? 'checked' : 'solved') : own === 'missed' ? 'none' : 'solved')); },
+  async open(booklet, step, small) {
+    const same = booklet === fileName() && step === state.step;
+    if (same && byHand.open && (byHand.small === small || !byHand.leave())) return;
+    if (!same) { await goTo(booklet, step); if (state.step !== step || fileName() !== booklet) return; }
+    if (small) placeByHand({ small });
+  },
+});
+function showTree() {
+  if (!state.booklet || set?.set !== setName()) return;
+  tree.render();
+  const own = state.step && stateOf(fileName(), state.step);
+  if (!painter.open) $('model-title').textContent = state.step ? `${bookletName(state.booklet)}, ${stepName(state.step)}` : '';
+  const html = own ? `${mark(own)}${STATES[own]}` : '';
+  if ($('step-state').dataset.state !== (own || '')) { $('step-state').dataset.state = own || ''; $('step-state').innerHTML = html; }
+}
+const choices = createChoices({
+  async load() {
+    const response = await fetch('/api/options?' + new URLSearchParams({ set: setName(), booklet: fileName(), step: state.step }));
+    if (!response.ok) throw new Error(await response.text());
+    return response.json();
+  },
+  lock: lockIn,
+  none: () => placeByHand(),
+  back() { redo = false; shown = null; showModel(); },
+}, modelView);
+// Shows the options of the open step if it is pending, or if they were asked for. Gives false for any other step.
+function showOptions() {
+  const own = outlook[fileName()]?.[state.step];
+  if (!own?.options || !(redo || stateOf(fileName(), state.step) === 'pending')) return false;
+  const key = `options|${fileName()}/${state.step}|${own.key}|${redo}`;
+  if (key === shown) return true;
+  shown = key;
+  checks.show(null);
+  for (const id of ['compare-tools', 'model-empty', 'hand', 'join', 'export-step', 'export-all', 'export-format']) $(id).hidden = true;
+  $('view-reset').hidden = false;
+  $('print-mix').value = 0;
+  $('model-message').textContent = '';
+  $('options-text').textContent = redo ? 'Nothing changes unless you lock in an option.' : 'Which one matches the booklet?';
+  choices.open(redo).catch((e) => { console.error(e); if (shown === key) $('model-message').textContent = `The options could not be shown: ${e.message}`; });
+  return true;
+}
+async function lockIn(n) {
+  const booklet = fileName(), { step } = state, { key } = outlook[booklet][step];
+  locking = true;
+  choices.busy(true);
+  $('options-text').textContent = 'Saving, and finding how the model stands on the page. This can take a minute…';
+  try {
+    const saved = await post('/api/options', { booklet, step, n, key });
+    locking = false; redo = false; shown = null;
+    await reload();
+    await afterLock({ booklet, step, ...saved });
+  } catch (e) { locking = false; if (state.step === step && fileName() === booklet) $('options-text').textContent = `Not locked in: ${e.message}.`.replace(/\.\.$/, '.'); }
+  finally { locking = false; choices.busy(false); }
+}
+// Tells what was locked in, and opens the next pending step if that is wanted.
+async function afterLock(saved) {
+  const { booklet, step } = saved, more = alsoChanged(saved), rest = set.booklets.find((b) => b.booklet === booklet).steps.some((s) => buildOf(s.step) === buildOf(step) && s.step > step && !checks.of(booklet, s.step));
+  done = { booklet, step, undo: saved.undo, more: rest, text: `${stepName(step).replace(/^s/, 'S')} is ${saved.checked ? 'checked' : 'saved'}.${saved.unchecked ? ` It is not marked as checked, because ${saved.unchecked}.` : ''}${more ? ` ${more}` : ''}` };
+  if (saved.checked && $('go-on-check').checked && fileName() === booklet && state.step === step) { keepDone = true; try { showTree(); tree.openPending(); } finally { keepDone = false; } }
+  showDone();
+}
+function showDone() {
+  $('done').hidden = !done;
+  if (!done) return;
+  $('done-text').textContent = done.text;
+  $('done-undo').hidden = !done.undo;
+  $('done-build').hidden = !done.more || buildBar.running;
+}
+$('done-undo').onclick = async () => {
+  const { booklet, step, undo } = done;
+  try { await post('/api/options', { booklet, step, undo }); done = null; shown = null; await reload(); await goTo(booklet, step); showDone(); }
+  catch (e) { done = { ...done, undo: null, text: `That could not be undone: ${e.message}.` }; showDone(); }
+};
+$('done-build').onclick = async () => {
+  const { booklet, step } = done;
+  try { await post('/api/build', { action: 'from', booklet, step }); done = null; buildBar.watch(); if ($('go-on-check').checked) $('build-follow').checked = false; await buildBar.load(); }
+  catch (e) { done = { ...done, more: false, text: `The build did not start: ${e.message}` }; }
+  showDone();
+};
+$('options-open').onclick = () => { redo = true; showModel(); };
+
+// ---- Another picture of the booklet in place of this step's: that of the next step, or of the last one of this build ----
+let peek = '', peeked = '';
+const peekStep = (which) => { const at = steps.findIndex((s) => s.step === state.step); return which === 'next' ? steps[at + 1] : steps.findLast((s) => Number.isInteger(s.step) && buildOf(s.step) === buildOf(state.step)); };
+async function showPeek() {
+  for (const b of $('peeks').children) { b.setAttribute('aria-pressed', b.dataset.peek === peek); b.disabled = !!b.dataset.peek && !(state.step && peekStep(b.dataset.peek)); }
+  const other = peek && state.step ? peekStep(peek) : null, box = $('peek');
+  box.hidden = !other;
+  const key = other ? `${fileName()}/${other.step}/${$('page-stage').clientWidth}x${$('page-stage').clientHeight}` : '';
+  if (key === peeked) return;
+  peeked = key;
+  if (!other) return;
+  const { page, rect } = other.regions[0], canvas = box.querySelector('canvas'), room = [$('page-stage').clientWidth - 24, $('page-stage').clientHeight - 56], by = Math.min(room[0] / (rect[2] - rect[0]), room[1] / (rect[3] - rect[1]));
+  box.querySelector('p').textContent = stepName(other.step).replace(/^s/, 'S');
+  canvas.style.width = (rect[2] - rect[0]) * by + 'px';
+  canvas.width = canvas.height = 0;
+  await pageView.picture(page, rect, by * devicePixelRatio, canvas).catch(console.error);
+}
+$('peeks').onclick = (e) => { const b = e.target.closest('button'); if (b) { peek = b.dataset.peek; showPeek(); } };
+new ResizeObserver(() => showPeek()).observe($('page-stage'));
+// Menus close when something else is clicked.
+addEventListener('pointerdown', (e) => { for (const m of document.querySelectorAll('details.menu[open]')) if (!m.contains(e.target)) m.open = false; });
+try { $('go-on-check').checked = localStorage.getItem('go-on') !== 'no'; } catch { /* not kept then */ }
+$('go-on-check').onchange = (e) => { try { localStorage.setItem('go-on', e.target.checked ? 'yes' : 'no'); } catch { /* not kept then */ } };
 
 function saveState() {
   const p = new URLSearchParams();
@@ -161,14 +310,14 @@ async function loadSet(name) {
 }
 const copy = (regions) => regions.map((r) => ({ page: r.page, rect: [...r.rect] }));
 async function openBooklet(path, page = 1, step = null) {
-  if (!byHand.leave() || !painter.leave()) { $('booklet').value = state.booklet; return; }
+  if (!byHand.leave() || !painter.leave()) { $('set').value = setName(); return; }
   pointer.close();
   closeStep();
   state.booklet = path;
   $('parts-link').href = '/parts.html?set=' + encodeURIComponent(setName());
   steps = [];
-  if (set?.set !== setName()) checks.forget();
-  $('booklet').value = path;
+  if (set?.set !== setName()) { checks.forget(); outlook = {}; done = null; }
+  $('set').value = setName();
   $('page-message').textContent = 'Opening booklet…';
   try {
     await loadSet(setName());
@@ -178,7 +327,9 @@ async function openBooklet(path, page = 1, step = null) {
       const mine = set.rectangles[`${fileName()}/${s.step}`];
       return { step: s.step, detected: s.regions, corrected: !!mine, regions: copy(mine?.regions ?? s.regions) };
     });
-    checks.load();
+    await Promise.all([checks.load(), loadOutlook()]);
+    if (state.booklet !== path) return;
+    showTree();
     if (!await pageView.open('/booklets/' + path.split('/').map(encodeURIComponent).join('/'))) return;
     if (step && steps.some((s) => s.step === step)) await openStep(step, page);
     else await showPage(page);
@@ -208,16 +359,12 @@ async function showPage(page) {
 }
 
 // ---- Step ----
-// A booklet can have several builds that each count from 1: the one that is open, or else the one on this page.
-const buildHere = () => buildOf(state.step ?? steps.findLast((s) => Number.isInteger(s.step) && s.regions[0].page <= state.page)?.step ?? 1);
 function showStepTools() {
   const step = activeStep();
   report.moved();
   pointer.render(); painter.render();
-  $('step').value = Number.isInteger(step?.step) ? numberOf(step.step) : ''; // a minifigure's steps have names
-  const build = buildHere(), many = steps.some((s) => buildOf(s.step) > 1);
-  $('step-count').textContent = steps.length ? `of ${numberOf(steps.findLast((s) => Number.isInteger(s.step) && buildOf(s.step) === build)?.step ?? steps.at(-1).step)}${many ? `, build ${build}` : ''}` : '';
-  $('step-tools').hidden = !step;
+  for (const id of ['step-pages', 'page-add', 'page-remove', 'rect-reset', 'step-close', 'peeks']) $(id).hidden = !step;
+  showPeek();
   $('split').classList.toggle('with-step', !!step);
   if (!step) return;
   const pages = step.regions.map((r) => r.page);
@@ -233,10 +380,12 @@ function showStepTools() {
 }
 async function openStep(n, page) {
   pointer.close();
+  if (state.step !== n) { redo = false; peek = ''; if (!keepDone) done = null; }
   const step = steps.find((s) => s.step === n);
   if (!step || state.step !== n && !(byHand.leave() && painter.leave())) return;
   if (state.step !== n) closePieces();
   state.step = n;
+  showTree(); showDone();
   showModel();
   await showPage(step.regions.some((r) => r.page === page) ? page : step.regions[0].page);
 }
@@ -246,23 +395,12 @@ function closeStep() {
   shown = null;
   closePieces();
   modelView.clear();
+  choices.close();
   checks.show(null);
+  showTree();
   showStepTools();
   showOverlay();
   saveState();
-}
-// Moves to the neighbouring step, on into the next booklet of the set if needed.
-function moveStep(by) {
-  const at = steps.findIndex((s) => s.step === state.step);
-  let target;
-  if (at >= 0) target = steps[at + by];
-  else if (by > 0) target = steps.find((s) => s.regions.at(-1).page >= state.page);
-  else target = steps.findLast((s) => s.regions[0].page <= state.page);
-  if (target) return openStep(target.step);
-  const list = files.booklets.map((b) => b.path).filter((p) => p.split('/')[0] === setName());
-  const next = list[list.indexOf(state.booklet) + by];
-  const other = next && set.booklets.find((b) => b.booklet === next.split('/').at(-1))?.steps.at(by > 0 ? 0 : -1);
-  if (other) openBooklet(next, other.regions[0].page, other.step);
 }
 async function saveRectangles(step, reset = false) {
   step.regions.sort((a, b) => a.page - b.page);
@@ -298,7 +436,9 @@ $('rect-reset').onclick = async () => {
 // ---- Model of the open step: models/<set>/<booklet>/step-001.ldr (or .mpd) ----
 let shown = null; // "path|step|modified" of the model on screen
 async function showModel() {
-  if (!state.step || byHand.open || painter.open) return;
+  if (!state.step || byHand.open || painter.open || locking) return;
+  if (showOptions()) return;
+  choices.close();
   const from = buildBar.modelStep(fileName(), state.step); // another step when this one only shows the finished model
   const base = `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(from).padStart(3, '0')}`;
   const file = files.models.find((m) => m.path === base + '.ldr' || m.path === base + '.mpd');
@@ -307,9 +447,9 @@ async function showModel() {
   const again = !!file && !!shown?.startsWith(`${file.path}|${state.step}|`);
   shown = key;
   if (!again) checks.show(null);
-  $('model-title').textContent = `${bookletName(state.booklet)}, ${stepName(state.step)}`;
   $('model-message').textContent = '';
   $('model-empty').hidden = !!file;
+  $('options-open').hidden = !file || !((outlook[fileName()]?.[state.step]?.options ?? 0) > 1);
   $('hand').hidden = !Number.isInteger(state.step) || from !== state.step;
   offerJoin();
   $('view-reset').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = !file;
@@ -320,7 +460,7 @@ async function showModel() {
   if (!again) { $('compare-tools').hidden = true; $('print-mix').value = 0; }
   if (!file) {
     modelView.clear();
-    $('model-empty').textContent = `There is no LDraw model for this step yet. It will show here when models/${base}.ldr is saved.`;
+    $('model-empty').textContent = 'This step is not built yet.';
     return;
   }
   try {
@@ -414,9 +554,9 @@ async function refreshFiles() {
   const response = await fetch('/api/files');
   if (!response.ok) throw new Error('the server answered ' + response.status);
   files = await response.json();
-  const paths = files.booklets.map((f) => f.path), names = JSON.stringify(paths), first = !state.booklet;
+  const paths = files.booklets.map((f) => f.path), names = JSON.stringify(paths), first = !state.booklet, sets = [...new Set(paths.map((p) => p.split('/')[0]))];
   if (names !== listed) {
-    $('booklet').replaceChildren(...paths.map((p) => new Option(`${p.split('/')[0]}, ${bookletName(p, paths).toLowerCase()}`, p, false, p === state.booklet)));
+    $('set').replaceChildren(...sets.map((s) => new Option(`Set ${s}`, s, false, !!state.booklet && s === setName())));
     listed = names;
   }
   if (!paths.length) $('page-message').textContent = 'There is no set yet. Press "Add a set" to begin.';
@@ -427,6 +567,8 @@ async function refreshFiles() {
   const models = JSON.stringify(files.models);
   if (models !== built && !first) checks.load(); // a model changed, so its check may no longer hold
   built = models;
+  if (!first) await loadOutlook();
+  showTree();
   showModel();
   await buildBar.load();
 }
@@ -441,36 +583,26 @@ async function poll() {
 poll();
 
 // ---- Controls ----
-$('booklet').onchange = (e) => openBooklet(e.target.value);
+$('set').onchange = (e) => openBooklet(files.booklets.find((b) => b.path.startsWith(`${e.target.value}/`)).path);
 $('zoom-in').onclick = () => pageView.zoomBy(1.25);
 $('zoom-out').onclick = () => pageView.zoomBy(0.8);
 $('zoom-fit').onclick = () => pageView.fit();
-$('step').onchange = (e) => {
-  const build = buildHere(), own = steps.filter((s) => Number.isInteger(s.step) && buildOf(s.step) === build);
-  if (own.length && e.target.value) openStep((build - 1) * RUN + clamp(e.target.valueAsNumber, 1, numberOf(own.at(-1).step))); else closeStep();
-  $('step').value = Number.isInteger(state.step) ? numberOf(state.step) : '';
-};
-$('step-prev').onclick = () => moveStep(-1);
-$('step-next').onclick = () => moveStep(1);
 $('step-close').onclick = closeStep;
 $('view-reset').onclick = () => modelView.resetView();
 
 addEventListener('keydown', (e) => {
   if (painter.open && (e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); painter.undo(); return; }
   if (e.ctrlKey || e.altKey || e.metaKey || $('export-dialog').open || $('add-dialog').open || e.target.closest?.('input, select, textarea, #divider')) return;
-  const action = (painter.open ? { Escape: painter.leave } : pointer.open ? { ArrowLeft: () => pointer.turn(-1), ArrowRight: () => pointer.turn(1), Escape: pointer.close } : {
-    ArrowLeft: () => moveStep(-1), ArrowRight: () => moveStep(1),
-    ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : byHand.stop() || checks.stop() || closeStep()),
-  })[e.key];
+  const action = (painter.open ? { Escape: painter.leave } : pointer.open ? { Escape: pointer.close } : { Escape: () => byHand.stop() || checks.stop() })[e.key];
   if (action) { e.preventDefault(); action(); }
 });
 
 const divider = $('divider');
 const setSplit = (percent) => document.documentElement.style.setProperty('--left', Math.min(80, Math.max(20, percent)) + '%');
 divider.onpointerdown = (e) => divider.setPointerCapture(e.pointerId);
-divider.onpointermove = (e) => { if (divider.hasPointerCapture(e.pointerId)) setSplit((e.clientX / innerWidth) * 100); };
+divider.onpointermove = (e) => { if (divider.hasPointerCapture(e.pointerId)) { const box = $('split').getBoundingClientRect(); setSplit((e.clientX - box.left) / box.width * 100); } };
 divider.ondblclick = () => setSplit(50);
 divider.onkeydown = (e) => {
   const move = { ArrowLeft: -2, ArrowRight: 2 }[e.key];
-  if (move) { e.preventDefault(); setSplit((divider.offsetLeft / innerWidth) * 100 + move); }
+  if (move) { e.preventDefault(); setSplit((divider.offsetLeft - $('split').offsetLeft) / $('split').clientWidth * 100 + move); }
 };

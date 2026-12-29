@@ -24,6 +24,7 @@ import { saveReport } from './report.js';
 import { saveStart } from './start-step.js';
 import { isFirst } from './public/step-name.js';
 import { handCheck, handSession, joinsHere, saveByHand } from './by-hand.js';
+import { canTakeBack, optionsView, outlook, placementsNow, saveOption } from './options.js';
 import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -360,14 +361,34 @@ async function saveHand(folder, body) {
   const done = await saveByHand(body);
   if (!body.small) placedByHand(body.set, body.booklet, body.step);
   learnSoon();
-  return done;
+  return body.check && !body.small ? { ...done, ...await checkNow(folder, body) } : done;
+}
+// Locking in is how the user says that a step is right, so it is marked Checked as well.
+async function checkNow(folder, { set, booklet, step }) {
+  try { await saveCheck(folder, { set, booklet, step, action: 'check', seen: await placementsNow(set, booklet, step) }); return { checked: true }; }
+  catch (e) { return { checked: false, unchecked: e.message }; }
+}
+// Locks in one of the options of a step, or with "undo" takes that back.
+async function changeOption(folder, body) {
+  if ((await buildStatus(body.set)).running) throw bad('This set is being built. Stop the build first');
+  const { set, booklet, step } = body;
+  if ('undo' in body) {
+    const file = await canTakeBack(body);
+    await saveCheck(folder, { set, booklet, step, action: 'uncheck', seen: await placementsNow(set, booklet, step) });
+    await fsp.unlink(file);
+    return { step };
+  }
+  const done = await saveOption(body);
+  placedByHand(set, booklet, step);
+  learnSoon();
+  return { ...done, ...await checkNow(folder, body) };
 }
 async function changeStart(folder, body) {
   if ((await buildStatus(body.set)).running) throw bad('This set is being built. Stop the build first');
   await saveStart(folder, body);
   stepsChanged(body.set, body.booklet);
 }
-const SAVE = { '/api/start': changeStart, '/api/hand': saveHand, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+const SAVE = { '/api/start': changeStart, '/api/hand': saveHand, '/api/options': changeOption, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
@@ -489,6 +510,14 @@ async function handle(req, res) {
   if (pathname === '/api/hand') { // everything needed to place the pieces of a step by hand
     const q = url.searchParams, alone = q.get('alone');
     return sendJson(res, await handSession({ set: q.get('set'), booklet: q.get('booklet'), step: Number(q.get('step')), alone: alone === null ? undefined : alone === 'yes', split: q.has('split'), small: Number(q.get('small')) || null, join: q.has('join') }, (text) => packModel(text, path.join(MODELS, 'hand.ldr')), pieceName));
+  }
+  if (pathname === '/api/outlook') { // which steps have options or small pictures
+    const set = url.searchParams.get('set') ?? '';
+    return sendJson(res, /^\w+$/.test(set) ? await outlook(set) : {});
+  }
+  if (pathname === '/api/options') { // the step before with the pieces of every option
+    const q = url.searchParams;
+    return sendJson(res, await optionsView({ set: q.get('set'), booklet: q.get('booklet'), step: Number(q.get('step')) }, (text) => packModel(text, path.join(MODELS, 'hand.ldr')), pieceName));
   }
   if (pathname === '/api/paint') { // what was painted over in a step before
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = Number(url.searchParams.get('step'));

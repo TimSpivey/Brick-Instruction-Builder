@@ -122,7 +122,7 @@ function startOf(set, steps, open) {
 // What the user can do about a stop, in plain words. The buttons it names are those of the viewer.
 function adviceFor({ kind, step, advice }) {
   return advice ?? {
-    unsure: 'You can press Paint the new pieces to show me where they are, let me use my best guess and look at it yourself, or press Place by hand.',
+    unsure: 'Open the step and lock in the option that matches the page. If none does, press Place by hand, or Paint the new pieces to show me where they are.',
     ghost: 'Compare it with the faded picture. If it is right, press Carry on building. If a piece is wrong, open the step that adds it and press Place by hand there.',
     guess: `Compare it with the page. If it is right, press Carry on building. If not, press Place by hand to put it right, Paint the new pieces to show me where they are, or Take the guess back.`,
     failed: 'Press Paint the new pieces to show me where they are, or Place by hand to put its pieces on yourself. The steps before it are kept.',

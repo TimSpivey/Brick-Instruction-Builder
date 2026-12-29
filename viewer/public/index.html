@@ -10,28 +10,29 @@
 <script type="module" src="/main.js"></script>
 </head>
 <body>
-<main id="split">
-  <section class="pane" id="page-pane" aria-label="Instruction page">
-    <header>
-      <select id="booklet" aria-label="Booklet"></select>
-      <button id="add-set">Add a set</button>
-      <div class="stepper">
-        <button id="step-prev" aria-label="Previous step" title="Previous step (Left arrow)">&#8249;</button>
-        <label>Step <input id="step" type="number" min="1" placeholder="–"></label><span id="step-count"></span>
-        <button id="step-next" aria-label="Next step" title="Next step (Right arrow)">&#8250;</button>
-        <button id="list-open" popovertarget="step-list">Step list</button>
-        <a class="button" id="parts-link" href="/parts.html">Parts list</a>
-      </div>
-      <button id="start" title="For when the steps were not found where building starts">Point out step 1</button>
-      <button id="build" hidden>Build this set</button>
-      <button id="build-from" hidden>Build from this step</button>
-      <button id="report" title="Save what is on screen, so that Claude can look into it later">Report a problem</button>
-      <div class="stepper">
-        <button id="zoom-out" aria-label="Zoom out">&minus;</button>
-        <button id="zoom-fit">Fit</button>
-        <button id="zoom-in" aria-label="Zoom in">+</button>
-      </div>
-    </header>
+<header id="top">
+  <select id="set" aria-label="Set"></select>
+  <button id="add-set">Add a set</button>
+  <button id="build" hidden>Build this set</button>
+  <button id="build-from" hidden>Build from this step</button>
+  <span class="gap"></span>
+  <a class="button" id="parts-link" href="/parts.html">Parts list</a>
+  <details class="menu">
+    <summary>Export</summary>
+    <div>
+      <button id="export-step" title="LDraw file of the model as shown, as a single step" hidden>Export this step</button>
+      <button id="export-all" title="LDraw file with every step up to this one, as building steps" hidden>Export all steps up to this one</button>
+      <select id="export-format" aria-label="What to export for" title="What the export buttons save" hidden>
+        <option value="&amp;io" title="With the drawn stickers">For BrickLink Studio (.io)</option>
+        <option value="&amp;zip" title="For programs without a parts library: the model and every LDraw file it uses">With part files (.zip)</option>
+        <option value="">Plain LDraw (.ldr)</option>
+      </select>
+      <p id="export-none">Open a step that has a model first.</p>
+    </div>
+  </details>
+  <button id="report" title="Save what is on screen, so that Claude can look into it later">Report a problem</button>
+</header>
+<div id="bars">
     <div class="tools" id="build-bar" hidden>
       <progress id="build-progress" aria-label="Steps with a model"></progress>
       <span id="build-text" role="status"></span>
@@ -46,9 +47,53 @@
       <button id="build-hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
       <button id="build-back" title="Removes the model of this step">Take the guess back</button>
     </div>
+    <form class="tools" id="report-form" hidden>
+      <span id="report-about"></span><span id="report-piece" role="status"></span>
+      <textarea id="report-note" maxlength="2000" rows="2" aria-label="What is wrong" placeholder="What is wrong? (optional)"></textarea>
+      <button id="report-save">Save report</button>
+      <button type="button" id="report-cancel">Cancel</button>
+    </form>
+    <p class="message" id="report-done" role="status"></p>
+</div>
+<div id="work">
+<nav id="steps" aria-label="Steps">
+  <div id="steps-top">
+    <form id="jump">
+      <button type="button" id="filter" aria-label="Filter and fold the steps" aria-expanded="false" aria-controls="filter-list"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 3.5h15l-5.8 7v6l-3.4-2v-4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+      <input id="step" autocomplete="off" aria-label="Step number" placeholder="Step number">
+      <button>Go</button>
+      <div id="filter-list" role="group" aria-label="Filter and fold the steps" hidden></div>
+    </form>
+    <p id="jump-note" role="status"></p>
+  </div>
+  <div id="tree"></div>
+</nav>
+<main id="split">
+  <div id="step-head">
+    <h1 id="model-title"></h1><span id="step-state"></span>
+    <span class="gap"></span>
+    <button id="step-prev">Previous</button><button id="step-next">Next</button><button id="next-pending">Next pending</button>
+  </div>
+  <section class="pane" id="page-pane" aria-label="Instruction page">
+    <div class="bar">
+      <h2>Booklet</h2>
+      <span id="peeks"><button data-peek="" aria-pressed="true">This step</button><button data-peek="next" aria-pressed="false">Next step</button><button data-peek="end" aria-pressed="false" title="The last step of this build">Finished</button></span>
+      <span class="stepper"><button id="zoom-out" aria-label="Zoom out">&minus;</button><button id="zoom-fit">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></span>
+      <details class="menu" id="page-menu">
+        <summary>Page</summary>
+        <div>
+          <span id="step-pages"></span>
+          <button id="page-add">Include next page</button>
+          <button id="page-remove">Remove this page</button>
+          <button id="rect-reset">Undo my changes to the frame</button>
+          <button id="step-close">Close the step, show the whole page</button>
+          <button id="start" title="For when the steps were not found where building starts">Point out step 1</button>
+        </div>
+      </details>
+    </div>
     <form class="tools" id="start-form" hidden>
       <span id="start-text" role="status"></span>
-      <span class="stepper"><button type="button" id="start-before" aria-label="Page before" title="Page before (Left arrow)">&#8249;</button><label>Page <input id="start-page" type="number" min="1"></label><span id="start-pages"></span><button type="button" id="start-next" aria-label="Next page" title="Next page (Right arrow)">&#8250;</button></span>
+      <span class="stepper"><button type="button" id="start-before" aria-label="Page before" title="Page before">&#8249;</button><label>Page <input id="start-page" type="number" min="1"></label><span id="start-pages"></span><button type="button" id="start-next" aria-label="Next page" title="Next page">&#8250;</button></span>
       <button id="start-save">This is step 1</button>
       <button type="button" id="start-more">A second build starts here</button>
       <button type="button" id="start-undo" title="Forget what was pointed out in this booklet">Let the app find step 1</button>
@@ -63,40 +108,29 @@
       <button id="paint-try">Try again with my paint</button>
       <button type="button" id="paint-cancel" title="Esc">Cancel</button>
     </form>
-    <form class="tools" id="report-form" hidden>
-      <span id="report-about"></span><span id="report-piece" role="status"></span>
-      <textarea id="report-note" maxlength="2000" rows="2" aria-label="What is wrong" placeholder="What is wrong? (optional)"></textarea>
-      <button id="report-save">Save report</button>
-      <button type="button" id="report-cancel">Cancel</button>
-    </form>
-    <p class="message" id="report-done" role="status"></p>
-    <div class="tools" id="step-tools" hidden>
-      <span id="step-pages"></span>
-      <button id="page-add">Include next page</button>
-      <button id="page-remove">Remove this page</button>
-      <button id="rect-reset">Undo my changes</button>
-      <button id="step-close" title="Close the step (Esc)">Close step</button>
-    </div>
     <div class="stage" id="page-stage">
       <div id="sheet" hidden><canvas id="page-canvas"></canvas><svg id="overlay"></svg></div>
+      <div id="peek" hidden><canvas></canvas><p></p></div>
     </div>
     <p class="message" id="page-message" role="status"></p>
   </section>
   <div id="divider" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabindex="0"></div>
   <section class="pane" id="model-pane" aria-label="LDraw model">
-    <header>
-      <h1 id="model-title"></h1>
-      <button id="view-reset">Reset view</button>
-      <button id="hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
-      <button id="join" title="The part of this step is still built apart. If the page shows it on the rest of the model, put it on" hidden>Join the parts</button>
-      <button id="export-step" title="LDraw file of the model as shown, as a single step">Export This Step</button>
-      <button id="export-all" title="LDraw file with every step up to this one, as building steps">Export All Steps</button>
-      <select id="export-format" aria-label="What to export for" title="What the export buttons save">
-        <option value="&amp;io" title="With the drawn stickers">For BrickLink Studio (.io)</option>
-        <option value="&amp;zip" title="For programs without a parts library: the model and every LDraw file it uses">With part files (.zip)</option>
-        <option value="">Plain LDraw (.ldr)</option>
-      </select>
-    </header>
+    <div class="bar"><h2>Model</h2><span id="model-about"></span><button id="view-reset">Reset view</button></div>
+    <div class="tools" id="compare-tools" hidden>
+      <label id="placed-label">Pieces placed <input id="placed" type="range" min="1" step="1"> <output id="placed-count" for="placed"></output></label>
+      <label>Printed picture on top <input id="print-mix" type="range" min="0" max="100" value="0"></label>
+    </div>
+    <div class="stage" id="model-stage"><canvas id="print" hidden></canvas><p id="model-empty" hidden></p></div>
+    <p class="message" id="model-message" role="status"></p>
+  </section>
+  <div id="foot">
+    <div class="note" id="done" hidden><span id="done-text" role="status"></span><button id="done-undo">Undo</button><button id="done-build">Carry on building</button></div>
+    <div id="options" hidden>
+      <div class="tools"><span id="options-text">Which one matches the booklet?</span><button id="options-back" hidden>Back to checking</button></div>
+      <div id="option-list"></div>
+      <label id="go-on"><input type="checkbox" id="go-on-check" checked> After locking in, open the next pending step</label>
+    </div>
     <div id="hand-tools" hidden>
       <div id="hand-piece" hidden><div id="hand-stage"></div><button id="hand-stage-below" title="Look at the piece from the other side">From below</button></div>
       <div class="tools" id="hand-body">
@@ -132,13 +166,12 @@
       <span id="hand-end"><button id="hand-save">Save this step</button><button id="hand-cancel">Cancel</button></span>
       </div>
     </div>
-    <div class="tools" id="compare-tools" hidden>
-      <label id="placed-label">Pieces placed <input id="placed" type="range" min="1" step="1"> <output id="placed-count" for="placed"></output></label>
-      <label>Printed picture on top <input id="print-mix" type="range" min="0" max="100" value="0"></label>
-    </div>
+    <div id="acts">
     <div class="tools" id="check-tools" hidden>
-      <span id="check-state"></span><span id="check-text" role="status"></span>
-      <button id="check-yes" aria-pressed="false">Checked</button>
+      <span id="check-text" role="status"></span>
+      <button id="check-yes" class="main">Mark as checked</button>
+      <button id="check-next">Mark as checked, go to next</button>
+      <button id="options-open" hidden>See other options</button>
       <button id="check-wrong" aria-pressed="false" title="Mark a piece that is placed wrong">Wrong piece</button>
       <button id="check-turn" aria-pressed="false" title="Mark a piece that is the right one, but turned the wrong way">Wrong orientation</button>
       <form id="wrong-form" hidden>
@@ -155,13 +188,13 @@
       </form>
       <ul id="wrong-list"></ul>
     </div>
-    <div class="stage" id="model-stage"><canvas id="print" hidden></canvas><p id="model-empty" hidden></p></div>
-    <p class="message" id="model-message" role="status"></p>
-  </section>
+    <div class="tools" id="by-hand-row">
+      <button id="hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
+      <button id="join" title="The part of this step is still built apart. If the page shows it on the rest of the model, put it on" hidden>Join the parts</button>
+    </div>
+    </div>
+  </div>
 </main>
-<div id="step-list" popover aria-label="Step list">
-  <p id="list-count"></p>
-  <ol id="list-steps"></ol>
 </div>
 <dialog id="add-dialog" class="window" aria-labelledby="add-heading">
   <form id="add-form">
