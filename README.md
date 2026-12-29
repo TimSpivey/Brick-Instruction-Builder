@@ -65,7 +65,6 @@ If the app missed where building starts, press **Point out step 1**, go to the p
 | `ldraw-shadow\` | The LDCad Shadow Library: where parts connect. Without it the program goes by the shapes of the parts alone | No, `node get-downloads.js --libraries` fetches it |
 | `ldraw-own\` | Parts drawn in this project because LDraw does not have them: 4652, the hood of set 60447, and 60447-winch-rope, the rope of its winch, wound up. `node ldraw-own\make-4652.js` and `node ldraw-own\make-60447-winch-rope.js` write them again after a size is changed | Yes |
 | `animate\` | Scripts that make a Blender animation of a set being built from its step models | Yes, without the recordings and sounds |
-| `earlier-attempt\` | The first version of this project, in Python, kept for reference | Yes |
 
 ## Scripts
 

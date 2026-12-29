@@ -46,15 +46,15 @@ node_modules/
 .env
 .claude/settings.local.json
 
-# From the earlier attempt
+# The earlier attempt was removed; copies left on a PC can hold booklets
+/earlier-attempt/
+
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
 .pytest_cache/
-/earlier-attempt/jobs/*/
-/earlier-attempt/fixtures/*.pdf
-/earlier-attempt/fixtures/*.PDF
 
 # Recordings for the click sounds
 /animate/*.mp4
