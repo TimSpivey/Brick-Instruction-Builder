@@ -1,7 +1,7 @@
 // "Place by hand": puts a step's pieces on the model by clicking a stud and the recess it goes into, by picking one of the likely places
 // the builder found, or by moving and turning. The server side is in ../by-hand.js.
 import { createModelView } from './model-view.js';
-import { EYE, about, combine, dot, fromCorners, fromMany, fromOne, inverse, joined, less, meet, moveConnector, openOnly, place } from './hand-math.js';
+import { EYE, about, atSlot, combine, dot, freeSlots, fromCorners, fromMany, fromOne, inverse, joined, less, meet, moveConnector, openOnly, place, sharesHole, slots } from './hand-math.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (name, properties, ...children) => { const node = Object.assign(document.createElement(name), properties); node.append(...children); return node; };
@@ -102,11 +102,14 @@ export function createByHand(source, view) {
     render();
     dots();
   }
-  function pair(mine, theirs) {
-    const { current } = session, met = meet(mine, theirs);
+  function pair(mine, theirs, by) {
+    const { current } = session, plain = meet(mine, theirs);
     session.chosen = null;
-    if (!met) return;
-    const kept = current.pairs.filter((p) => !same(p.mine, mine) && !same(p.theirs, theirs)), pairs = [...kept, { mine, theirs, met }];
+    if (!plain) return;
+    // On a long pin: the place nearest its collar that is still free, or the one that was asked for.
+    const peg = plain.find((c) => c.kind === 'peg'), ways = peg ? slots(peg) : [0], slot = by ?? freeSlots(peg ?? plain[0], peg === plain[0] ? standing({ ...current, at: EYE }) : others())[0] ?? 0;
+    let met = atSlot(plain, slot);
+    const kept = current.pairs.filter((p) => !same(p.mine, mine) && !same(p.theirs, theirs)), pairs = [...kept, { mine, theirs, met, plain, slot }];
     if (pairs.some((p) => p.mine.kind === 'corner')) {
       // At first it lies over the piece that was clicked: of the four quarter turns, the one in which both corners point the same way.
       const flat = (m) => { const way = moveConnector(m, mine).way, up = moveConnector(theirs.host, { ...theirs, at: [0, 0, 0], way: [0, 1, 0], show: [0, 0, 0] }).way, over = (v) => { const by = dot(v, up); return v.map((n, k) => n - by * up[k]); }; return dot(over(way), over(theirs.way)); };
@@ -129,6 +132,8 @@ export function createByHand(source, view) {
       else if (met[1].axle && untilTouch(met) <= 14) slide(untilTouch(met)); // the hole goes right through, and the part before it is close by
     }
     else {
+      // The other pairs say how far a long pin goes in.
+      if (ways.length > 1) { met = ways.map((w) => ({ w: atSlot(plain, w), off: fromMany([...kept.map((p) => p.met), atSlot(plain, w)]).off })).sort((a, b) => a.off - b.off)[0].w; pairs.at(-1).met = met; }
       const { at, off, tilt } = fromMany(pairs.map((p) => p.met));
       if (off > 1 || tilt > 3) { say(`That pair does not go with ${kept.length === 1 ? 'the one' : 'the ones'} before it: the piece would be ${off > 1 ? `${off.toFixed(0)} units off (a stud is 20 apart from the next)` : `${tilt.toFixed(0)} degrees off`}. I left it out.`); return; }
       move(at, pairs);
@@ -198,6 +203,7 @@ export function createByHand(source, view) {
     if (far) slide(far - (first.slid ?? 0));
     redo();
   };
+  $('hand-slot').onclick = () => { const [{ mine, theirs, plain, slot }] = session.current.pairs, all = slots(plain.find((c) => c.kind === 'peg')); say(''); pair(mine, theirs, all[(all.indexOf(slot) + 1) % all.length]); redo(); };
   $('hand-little').onclick = () => rotate(session.current.pairs[0].met[1].way, 15);
   // Moves a bar on through the clip that holds it, or a clip along its bar.
   function slide(by) {
@@ -314,7 +320,7 @@ export function createByHand(source, view) {
   // ---- What is on screen ----
   function render() {
     const s = session, item = s?.current;
-    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slide', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
+    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slot', 'hand-slide', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
     pictures();
     $('hand-piece').hidden = !item;
     $('hand-piece').classList.toggle('wide', item?.pieces.length > 6); // a whole part of the model needs room for its studs
@@ -335,7 +341,10 @@ export function createByHand(source, view) {
       return button;
     }));
     const { chosen } = s, sits = item.at ? joined(standing(item), others()) : 0, last = s.items.every((i) => i.at);
-    const where = item.at ? `${sits ? ` It is joined in ${count(sits, 'place')}.` : item.pairs.some((p) => p.mine.kind === 'corner') ? '' : ' It is not joined to anything yet.'}${s.into ? ` It goes ${s.into.depth.toFixed(0)} units into another piece (${s.into.name}).` : ''}` : '';
+    const same = !!item.at && sharesHole(standing(item), others()), overlaps = !!item.at && (!!s.into || same);
+    if (overlaps && s.warned !== item) { s.warned = item; $('hand-move').open = true; } // opened once for a piece, it can be closed again
+    if (!overlaps && s.warned === item) s.warned = null;
+    const where = item.at ? `${sits ? ` It is joined in ${count(sits, 'place')}.` : item.pairs.some((p) => p.mine.kind === 'corner') ? '' : ' It is not joined to anything yet.'}${s.into ? ` It goes ${s.into.depth.toFixed(0)} units into another piece (${s.into.name}).` : same ? ' It is in the same spot as another piece.' : ''}${overlaps ? ' Move and turn can shift it.' : ''}${item.pairs.length === 1 && item.pairs[0].plain && slots(item.pairs[0].plain.find((c) => c.kind === 'peg') ?? item.pairs[0].plain[0]).length > 1 ? ' This pin is long: press Other position on pin to move it along.' : ''}` : '';
     const only = item.at && item.pairs.length === 1 ? item.pairs[0] : null, clip = only && inClip(only), reach = only && round(only) ? roomOf(only) : 0, over = only && !clip && !!otherEnd(only);
     if (!message) $('hand-text').textContent = chosen ? `Now click the ${chosen.dot.kind === 'corner' ? 'corner' : isStud(chosen.dot) ? 'recess' : nameOf(chosen.dot) === 'recess' ? 'stud' : ['hole', 'clip'].includes(nameOf(chosen.dot)) ? 'pin or bar' : 'clip or hole'} it goes with on the ${chosen.side === 'piece' ? 'model' : 'piece at the left'}.`
       : nothingYet() ? 'Nothing stands here yet. Choose the piece to begin with, then press Start with this piece. The others go on that one.'
@@ -353,6 +362,9 @@ export function createByHand(source, view) {
     $('hand-begin').disabled = s.saving;
     $('hand-turn').disabled = $('hand-off').disabled = !item.at || s.saving;
     $('hand-over').hidden = !(item.at && !item.pairs.length || clip || over || only?.mine.kind === 'corner');
+    const places = only?.plain ? slots(only.plain.find((c) => c.kind === 'peg') ?? only.plain[0]) : [0];
+    $('hand-slot').hidden = places.length < 2;
+    $('hand-slot').disabled = s.saving;
     $('hand-little').hidden = !(only && round(only));
     $('hand-slide').hidden = !reach;
     $('hand-slide-at').max = reach;

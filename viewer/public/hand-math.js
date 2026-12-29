@@ -99,6 +99,25 @@ function largest(m) {
   return v.map((r) => r[best]);
 }
 // How many of a piece's connectors meet one of the others. Both lists as they stand in the model.
+// A pin that is longer than one hole is deep can be in a hole in more than one place: how far each is from its collar.
+export const slots = (peg) => (peg.kind !== 'peg' || peg.reach !== undefined || peg.free ? [0] : Array.from({ length: Math.max(1, Math.round(Math.hypot(...less(peg.show, peg.at)) / 20)) }, (_, k) => 20 * k));
+const outTo = (peg, by) => ({ ...peg, at: peg.at.map((v, k) => v + by * peg.way[k]) });
+// Those places that no hole of "list" is in already.
+export const freeSlots = (peg, list) => slots(peg).filter((by) => !list.some((h) => { const d = less(h.at, peg.at), t = dot(d, peg.way); return h.kind === 'hole' && dot(h.way, peg.way) > 0.999 && Math.abs(t - by) < 19 && Math.hypot(...less(d, peg.way.map((v) => v * t))) < 0.6; }));
+export const atSlot = (met, by) => met.map((c) => (c.kind === 'peg' ? outTo(c, by) : c));
+// Whether a hole of one piece and a hole of another lie over each other: then the two pieces are in the same spot.
+export function sharesHole(mine, theirs) {
+  const across = (h, list) => Math.max(0, ...list.filter((c) => c.kind === 'hole' && dot(c.way, h.way) < -0.999).map((c) => { const d = less(c.at, h.at), t = dot(d, h.way); return t < 45 && Math.hypot(...less(d, h.way.map((v) => v * t))) < 0.6 ? t : 0; }));
+  // The bore of a hollow pin does not count, as that pin does go into a hole.
+  const bore = (h, list) => list.some((c) => { const d = less(c.at, h.at), t = dot(d, h.way); return c.kind === 'peg' && String(c.host) === String(h.host) && Math.abs(dot(c.way, h.way)) > 0.999 && Math.hypot(...less(d, h.way.map((v) => v * t))) < 0.6; });
+  mine = mine.filter((h) => h.kind !== 'hole' || !bore(h, mine));
+  return mine.some((a) => a.kind === 'hole' && theirs.some((b) => {
+    if (b.kind !== 'hole' || Math.abs(dot(a.way, b.way)) < 0.999) return false;
+    const d = less(b.at, a.at), t = dot(d, a.way); if (Math.hypot(...less(d, a.way.map((v) => v * t))) > 0.6 || Math.abs(t) > 60 || bore(b, theirs)) return false;
+    const la = across(a, mine), lb = across(b, theirs), [from, to] = dot(a.way, b.way) > 0 ? [t, t + lb] : [t - lb, t];
+    return Math.min(la, to) - Math.max(0, from) > 2;
+  }));
+}
 export function joined(mine, theirs) {
   let n = 0;
   // A clip holds a bar anywhere along it, and counts once, though it is listed for both its ends.
@@ -108,6 +127,6 @@ export function joined(mine, theirs) {
   const inHole = (a, b) => a.kind === 'peg' && b.kind === 'hole' && a.reach !== undefined && b.reach !== undefined, sunk = (a, b) => { const d = less(b.at, a.at), t = dot(d, a.way); return dot(a.way, b.way) > 0.999 && t < 0.6 && t > -a.reach - 4.6 && Math.hypot(...less(d, a.way.map((v) => v * t))) < 0.6; };
   for (const [bars, holes] of [[mine, theirs], [theirs, mine]]) for (const a of bars) if (holes.some((b) => inHole(a, b) && sunk(a, b))) held.add(`in ${a.at.map((v, k) => Math.round(v - a.way[k] * a.reach / 2)).join()}`);
   n += held.size;
-  for (const a of mine) if (a.kind !== 'clip' && theirs.some((b) => { if (b.kind === 'clip' || inHole(a, b) || inHole(b, a)) return false; if (Math.abs(a.at[0] - b.at[0]) > 6) return false; const m = meet(a, b); return m && Math.hypot(...less(m[0].at, m[1].at)) < 0.6 && dot(m[0].way, m[1].way) > 0.999; })) n++;
+  for (const a of mine) if (a.kind !== 'clip' && theirs.some((b) => { if (b.kind === 'clip' || inHole(a, b) || inHole(b, a)) return false; if (Math.abs(a.at[0] - b.at[0]) > 46) return false; const m = meet(a, b); return m && slots(m.find((c) => c.kind === 'peg') ?? m[0]).some((by) => { const [p, q] = atSlot(m, by); return Math.hypot(...less(p.at, q.at)) < 0.6; }) && dot(m[0].way, m[1].way) > 0.999; })) n++;
   return n;
 }
