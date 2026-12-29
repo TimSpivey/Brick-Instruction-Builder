@@ -41,6 +41,7 @@
       <button id="build-next" title="Another build of this set stopped too: shows where and why">Next stop</button>
       <button id="build-start" title="Show me on the page where building starts">Point out step 1</button>
       <button id="build-guess" title="Puts the pieces where I think they go, and stops so that you can look">Use the best guess</button>
+      <button id="build-paint" title="Brush over the new pieces on the page, and I try this step again">Paint the new pieces</button>
       <button id="build-hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
       <button id="build-back" title="Removes the model of this step">Take the guess back</button>
     </div>
@@ -51,6 +52,15 @@
       <button type="button" id="start-more">A second build starts here</button>
       <button type="button" id="start-undo" title="Forget what was pointed out in this booklet">Let the app find step 1</button>
       <button type="button" id="start-cancel">Cancel</button>
+    </form>
+    <form class="tools" id="paint-form" hidden>
+      <span id="paint-text" role="status"></span>
+      <label>Brush <input id="paint-size" type="range" min="2" max="40" step="1" value="10"></label>
+      <button type="button" id="paint-wipe" aria-pressed="false" title="Takes paint away where you brush">Erase</button>
+      <button type="button" id="paint-undo" title="Take back the last stroke (Ctrl+Z)">Undo</button>
+      <button type="button" id="paint-clear">Clear</button>
+      <button id="paint-try">Try again with my paint</button>
+      <button type="button" id="paint-cancel" title="Esc">Cancel</button>
     </form>
     <form class="tools" id="report-form" hidden>
       <span id="report-about"></span><span id="report-piece" role="status"></span>

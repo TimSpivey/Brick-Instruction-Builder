@@ -24,6 +24,8 @@ button:disabled { opacity: .4; cursor: default; }
 #overlay { overflow: visible; }
 #overlay .mask { fill: rgb(28 34 44 / .62); }
 #overlay.drawing { cursor: crosshair; touch-action: none; }
+#overlay .paint { fill: rgb(0 170 90 / .5); pointer-events: none; }
+#overlay .brush { fill: none; stroke: #1c222c; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 #overlay .start { fill: rgb(30 90 168 / .12); stroke: #1e5aa8; stroke-width: 3; vector-effect: non-scaling-stroke; }
 #overlay .step { fill: transparent; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; }
 #overlay .step:hover { fill: rgb(30 90 168 / .08); stroke: #1e5aa8; }

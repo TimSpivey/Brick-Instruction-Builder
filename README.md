@@ -79,6 +79,8 @@ Steps that were placed by hand or marked **Checked** teach the builder when it c
 
 ## Placing pieces by hand
 
+When a build stops at a step it cannot work out or is not sure of, press **Paint the new pieces**. The model of the step before is shown beside the page. Brush over all that you can see of the new pieces, and nothing else; it does not have to be exact. Press **Try again with my paint**, and the app tries that step again, once with the edge of your paint in place of the red line and once with the paint only to choose between its answers. If it is sure, it goes on building. If not, it shows its best guess for you to look at. The paint is kept in `data/<set>/paint`, and once you have built on from that step, the app learns from it as it does from a step placed by hand.
+
 When a build stops, or a piece stands in the wrong place, open that step and press **Place by hand**. The pieces of the step are listed at the top, and the one in hand is drawn next to them, seen from its recesses.
 
 When a step has small numbered pictures, **Place by hand** shows a button for each of them: 12.1, 12.2, 12.3. Each opens what is built up to that picture, and says whether the app built it. Place only what that picture adds and save it. Then go on with the next one yourself, or let the app build on from there. The finished part goes on the model as one piece. The step numbers of the booklet stay as they are.
