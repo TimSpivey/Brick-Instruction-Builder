@@ -33,6 +33,7 @@ import { isShaft, axes, axleFrames, onAxle, slides } from './axles.js';
 import { slideIn } from './slide-in.js';
 import { restOn } from './rest-on.js';
 import { hangOn, redFit } from './hang.js';
+import { halves, posed, swingOnPage } from './hinge-pose.js';
 import { stalk, plant, freePegs, plantPulled } from './stalk.js';
 import { onThePole, dressed, raise } from './pole.js';
 import { clipBars, clipsIn, inClip } from './clip.js';
@@ -1260,6 +1261,27 @@ function thoroughView() {
 const thoroughPlace = (camera) => [0, 1, 2, 3].flatMap(spots).map((o) => judge({ ...o, placed: [{ ...o, unit: 0 }] }, camera)).sort((x, y) => y.score - x.score).slice(0, 8)
   .map((o) => judge(o, tune(large, o.model, camera, { around: 1, up: 1, scale: 0.01, x: 1, y: 1 }, false).camera)).sort((x, y) => y.score - x.score);
 
+// A hinge can stand at another angle on this page than in the model (step 55 of build 2 of booklet 1 of 60494). Then the model as a whole fits from no side.
+// What was placed while it was turned, as it goes into the model: back with the half it sits on.
+const asSaved = (unit) => { if (!swung) return unit; const back = swung.home(unit); return back ? unit.map((p) => ({ ...p, at: combine(back, p.at) })) : null; };
+const eachSaved = (list) => asSaved(list) ?? list.flatMap((p) => asSaved([p]) ?? [p]);
+let swung = null;
+const hinged = before && !opening && !begins && !threaded && !joins && !matches && !given && !flags.includes('--as-saved') ? halves(built) : null;
+if (hinged) {
+  const o = swingOnPage(whole, built, hinged, (half, turned) => { // each half by itself, from the angle of the step before or a quarter turn from it
+    const labels = [0, ...half.map((p) => p.label)], [around, up, perUnit, flat] = before;
+    return (turned ? [90, 180, 270] : [0]).map((by) => lay(large, half, { around: around + by, up, scale: perUnit * SCALE * large.f, flat, aim: middle(half), over: wasOver }, labels, freshLabels)).sort((a, b) => b.score - a.score).slice(0, 1).map((o) => toWhole(o.camera));
+  });
+  console.log(`A hinge swings ${hinged.swings.size} of ${built.length} pieces. As it is in the model ${(100 * o.was).toFixed()}% of the lines of the half that turns are on the page, ${o.degrees.toFixed(1)} degrees further ${(100 * o.now).toFixed()}%, any other way ${(100 * o.next).toFixed()}%; of the other half ${(100 * o.stays).toFixed()}%`);
+  if (o.sure) {
+    swung = posed(built, { ...hinged, swings: o.swings }, o.degrees);
+    swung.saved = built;
+    built = swung.model;
+    before = [o.camera.around, o.camera.up, o.camera.scale / SCALE, o.camera.flat];
+    console.log('  So it is turned that far while looking at this page');
+  }
+}
+
 // A piece can cover most of a model of a few pieces, so there the angle of the step before counts for more.
 let slow = flags.includes('--thorough') && !matches, view = matches ? matchedView() : threaded ? { camera: { ...toLarge(axleView), aim: middle(built) }, score: compare(large, built, toLarge(axleView), true) } : slow ? null : quickView();
 if (!threaded && !matches && !(ghost && begins && view?.score > 0.55) && (!view || (!settles && view.score < GOOD - (line ? before && built.length < 5 ? 0.2 : 0.1 : 0) && !view.lined))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
@@ -1752,10 +1774,10 @@ var answer;
 function tell() { fs.writeFileSync(option('--answer'), JSON.stringify(answer)); }
 // The likely places, for someone who places the pieces by hand (see by-hand.js): the best answer first. Each lists the pieces that the step before does not have.
 function keepPlaces(list) {
-  if (option('--answer')) { answer.places = list.map((model) => model.slice(begins || threaded || opening ? 0 : built.length).map(({ part, colour, at }) => ({ part, colour, at }))); return tell(); }
+  if (option('--answer')) { answer.places = list.map((model) => eachSaved(model.slice(begins || threaded || opening ? 0 : built.length)).map(({ part, colour, at }) => ({ part, colour, at }))); return tell(); }
   if (dry || viewFile) return;
   const file = path.join(data, 'places', `${path.basename(booklet, '.pdf')}-step-${String(step).padStart(3, '0')}.json`), alone = begins || threaded, from = alone || opening ? 0 : built.length, told = new Set();
-  const places = list.map((model) => ({ ...(alone && { alone }), pieces: model.slice(from).map((p) => ({ part: p.part, colour: p.colour, at: p.at.map((v) => Math.round(v * 1e4) / 1e4 || 0) })) })).filter((o) => { const key = JSON.stringify(o); return !told.has(key) && told.add(key); }).slice(0, 8);
+  const places = list.map((model) => ({ ...(alone && { alone }), pieces: eachSaved(model.slice(from)).map((p) => ({ part: p.part, colour: p.colour, at: p.at.map((v) => Math.round(v * 1e4) / 1e4 || 0) })) })).filter((o) => { const key = JSON.stringify(o); return !told.has(key) && told.add(key); }).slice(0, 8);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ before: fs.existsSync(stepFile(step - 1)) && !opening ? stampOf(fs.readFileSync(stepFile(step - 1), 'utf8')) : null, places }));
 }
@@ -1916,12 +1938,15 @@ if (doubt && byLine && firstLead === null && !tilts.length && !pulledPeg && !thr
   if (judge) console.log(`By ${judge.steps} steps placed by hand or checked, this answer is right with ${(100 * sure).toFixed()}% (${(100 * judge.limit).toFixed()}% is enough)${sure > judge.limit ? ', so it counts, though by itself it ' + doubt : ''}`);
   if (sure > judge?.limit) doubt = null;
 }
+const both = swung && best.placed.some((o) => !asSaved(moved(o.unit, o.q, o.move, o.frame)));
+if (both) console.log('NOT WRITTEN: the best answer holds both halves of the hinge, which stands at another angle in the model');
 const askew = offStuds(best.model, best.model.slice(built.length))[0];
 if (askew) console.log(`NOT WRITTEN: the best answer has ${askew.piece.element} (${askew.piece.part}) turned ${askew.turn.toFixed(1)} degrees away from the piece it sits on`);
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
 if (wrongBefore) console.log(`NOT WRITTEN: this picture does not show ${wrongBefore.p.element} (${wrongBefore.p.part}) where step ${step - 1} has it, so look at that step first`);
-if (option('--answer')) { answer.places[0] = [...(begins || threaded || opening ? built : []), ...best.placed.flatMap((o) => moved(o.unit, o.q, o.move, o.frame))].map(({ part, colour, at }) => ({ part, colour, at })); answer.done = true; answer.refused = wrongBefore ? 'before' : askew ? 'askew' : doubt || null; tell(); }
-if ((doubt || wrongBefore || askew) && !dry && !flags.includes('--accept')) process.exit(2);
+if (option('--answer')) { answer.places[0] = [...(begins || threaded || opening ? built : []), ...best.placed.flatMap((o) => eachSaved(moved(o.unit, o.q, o.move, o.frame)))].map(({ part, colour, at }) => ({ part, colour, at })); answer.done = true; answer.refused = both ? 'both halves' : wrongBefore ? 'before' : askew ? 'askew' : doubt || null; tell(); }
+if (both && !dry || (doubt || wrongBefore || askew) && !dry && !flags.includes('--accept')) process.exit(2);
+if (swung) built = swung.saved;
 if (!dry) {
   const file = stepFile(step);
   if (fs.existsSync(file) && !flags.includes('--replace')) throw new Error(`${file} exists; add --replace to overwrite it`);
@@ -1932,10 +1957,10 @@ if (!dry) {
   // An assembly is a model of its own, and takes one line in the step. "0 STEP" after each piece keeps the order they were placed in.
   let assemblies = 0;
   const added = best.placed.flatMap((o) => {
-    const unit = o.unit, at = landing(o.q, o.move, o.frame);
-    if (unit.length === 1) return moved(unit, o.q, o.move, o.frame);
+    const unit = o.unit, back = swung?.home(moved(unit, o.q, o.move, o.frame)), home = (m) => (back ? combine(back, m) : m), at = home(landing(o.q, o.move, o.frame));
+    if (unit.length === 1) return moved(unit, o.q, o.move, o.frame).map((p) => ({ ...p, at: home(p.at) }));
     const from = { name: `step-${String(step).padStart(3, '0')}-assembly${assemblies++ ? `-${assemblies}` : ''}.ldr`, at };
-    return moved(unit, o.q, o.move, o.frame).map((p, i) => ({ ...p, assembly: { ...from, own: unit[i].at } }));
+    return moved(unit, o.q, o.move, o.frame).map((p, i) => ({ ...p, at: home(p.at), assembly: { ...from, own: unit[i].at } }));
   });
   const all = [...built, ...added];
   // The same assembly can be there more than once: a line for each, and its pieces written down once.

@@ -144,6 +144,8 @@ A small assembly shown in its own box is built first, following the arrows in th
 
 An answer that does not match well enough, or has a rival that fits about as well, is not written. `--accept` writes it anyway, and `--check` repeats the close look for a step that is already placed.
 
+A model with a hinge brick (3831 with 3830) can stand at another angle on the page than in the saved model. `hinge-pose.js` measures that angle on each page. If it is clear, `place-step.js` turns that half to match while it compares and places, then turns it back before it saves, so saved steps keep their own angle.
+
 Some booklets, such as the one of set 60447, draw no line around new pieces. Then the page is compared with the model so far (`page-match.js`): every way to add the pieces in the parts box is drawn with its lines, and the one that explains the page best wins, if no other comes close. Drawing something where the page is bare counts heaviest against it. The model is also tried turned whenever it does not fit, with or without a sign to turn it. Pieces can join by studs, pins, axles, and bars in clips or holes. A piece with a sticker or a print is compared by its outline only, because the page shows other colors on it.
 
 What still needs a hand there: small assemblies of round pieces, hinged lids, wheels, and pieces that just lie loose, such as the things in a crate.
