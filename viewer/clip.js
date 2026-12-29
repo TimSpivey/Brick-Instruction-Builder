@@ -22,6 +22,8 @@ export const inClip = (clip, part, deg) => clipBars(part).flatMap((bar) => [1, -
   const dir = clip.dir.map((v) => v * side);
   return { side, site: bar.site ?? 0, plain: bar.plain, at: bring(bar.at, bar.dir, clip.at.map((v, k) => v - dir[k] * clip.half), dir, deg) };
 }));
+// A tool is held at `t` units from one end of a handle, whatever is at its ends (see grips.js).
+export const atHandle = (clip, { ends: [a, b], long }, t, side, deg) => { const dir = b.map((v, k) => (v - a[k]) / long); return bring(a.map((v, k) => v + dir[k] * t), dir, clip.at, clip.dir.map((v) => v * side), deg); };
 // The piece with the clip can stand in a hollow stud with a bar of its own. Then it turns there: how it is turned by `deg` about that bar.
 export function rolled(model, i, deg) {
   const bars = shape(model[i].part).bars, others = model.filter((_, k) => k !== i), free = new Set(freePegs(model).filter((o) => o.piece === model[i]).map((o) => String(o.peg.at)));

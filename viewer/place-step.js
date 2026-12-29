@@ -38,7 +38,8 @@ import { hangOn, redFit } from './hang.js';
 import { halves, posed, swingOnPage } from './hinge-pose.js';
 import { stalk, plant, freePegs, plantPulled } from './stalk.js';
 import { onThePole, dressed, raise } from './pole.js';
-import { clipBars, clipsIn, inClip } from './clip.js';
+import { atHandle, clipBars, clipsIn, inClip } from './clip.js';
+import { grips } from './grips.js';
 import { overlap } from './overlaps.js';
 import { isChain, hangChain } from './chain.js';
 import { swivelOn } from './swivel.js';
@@ -1570,6 +1571,33 @@ if (line && !joins && units.length === 1 && units[0].length === 1 && !(options[0
     .filter(({ at, c }) => built.every((p, i) => { const o = overlap({ part: own.part, at }, p, 1); return !o.count || o.depth < (i === c.piece ? 4 : 2); }));
   for (const o of list.slice(0, 3)) console.log(`  In the clip of ${built[o.c.piece].part}, at ${o.at.slice(0, 3).map((v) => Math.round(v * 10) / 10).join(',')}${o.at[7] < -0.9 ? ', upside down' : ''}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`);
   if (list[0]?.follows > (options[0]?.follows ?? 0) + 0.1) options = list.slice(0, 5).map((o) => ({ ...judge({ model: [...built, ...o.model], follows: o.follows }, view.camera), rank: o.rank, placed: [{ unit: 0, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a clip', covers: [], holds: [] }] }));
+}
+// Tools hang in clips by their handles, one in each clip, at any height and turned any way (step 57 of build 2 of booklet 1 of 60494).
+if (line && !joins && units.length && units.every((u) => u.length === 1 && grips(u[0].part).length) && !(options[0]?.follows > 0.75) && !pulledPeg && !stemmed && !onPole && clipsIn(built).length >= units.length) {
+  const fit = redFit(built, view.camera, { ...large, labels: large.printed ?? large.labels }), clips = clipsIn(built).filter((c, i, all) => all.findIndex((o) => Math.hypot(...o.at.map((v, k) => v - c.at[k])) < 1) === i), begun = performance.now();
+  const free = (own, at, c) => built.every((p, i) => { const o = overlap({ part: own.part, at }, p, 1); return !o.count || o.depth < (i === c.piece ? 4 : 2); });
+  const lists = units.map(([own]) => {
+    const piece = { ...own, label: paletteOf.get(own.colour) }, seen = new Map();
+    const look = (o) => { const key = [clips.indexOf(o.c), o.h, o.side, o.t.toFixed(1), (o.deg + 360) % 360].join(' '); if (!seen.has(key)) { const at = atHandle(o.c, grips(own.part)[o.h], o.t, o.side, o.deg), s = fit.look([{ ...piece, at }], units.length > 1); seen.set(key, s?.model ? { ...o, at, ...s } : null); } return seen.get(key); };
+    const some = (list, n) => list.map(look).filter(Boolean).sort((a, b) => b.rank - a.rank).slice(0, n);
+    return clips.flatMap((c) => {
+      const from = grips(own.part).flatMap(({ long }, h) => { const room = Math.max(0, long - 2 * c.half), steps = Math.ceil(room / 6); return Array.from({ length: steps + 1 }, (_, n) => long / 2 - room / 2 + (steps ? room * n / steps : 0)).flatMap((t) => [1, -1].flatMap((side) => Array.from({ length: 8 }, (_, k) => ({ c, h, t, side, deg: k * 45 })))); });
+      let best = some(from, 12);
+      for (const [by, turn] of [[3, 22.5], [1.5, 15], [0.75, 7.5]]) best = some([...best, ...best.slice(0, 4).flatMap((o) => [[by, 0], [-by, 0], [0, turn], [0, -turn], [by, turn], [-by, -turn]].map(([d, r]) => ({ c: o.c, h: o.h, side: o.side, t: o.t + d, deg: o.deg + r })).filter((q) => { const { long } = grips(own.part)[q.h], half = Math.min(c.half, long / 2); return q.t >= half - 0.01 && q.t <= long - half + 0.01; }))], 12);
+      return best.filter((o) => free(own, o.at, c)).slice(0, 4);
+    }).sort((a, b) => b.rank - a.rank);
+  });
+  units.forEach(([own], i) => { for (const o of lists[i].slice(0, 3)) console.log(`  ${own.element} (${own.part}) in clip ${clips.indexOf(o.c) + 1}, held at ${o.t.toFixed(1)}${o.side < 0 ? ', the other way up' : ''}, turned ${o.deg}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, rank ${o.rank.toFixed(3)}`); });
+  // One in each clip: every way to share them out.
+  const sets = [], share = (set) => { if (set.length === units.length) { sets.push(set); return; } const tried = new Set(); for (const o of lists[set.length]) if (!set.some((s) => s.c === o.c) && !tried.has(o.c)) { tried.add(o.c); share([...set, o]); } };
+  if (clips.length <= 8 && units.length <= 5) share([]);
+  const sum = (set, of) => set.reduce((n, o) => n + o[of], 0);
+  sets.sort((a, b) => sum(b, 'rank') - sum(a, 'rank'));
+  // The rival can also be the best set with one tool held in another way.
+  if (sets.length) for (const [i, list] of lists.entries()) for (const o of list) if (o !== sets[0][i] && o.c === sets[0][i].c && (o.side !== sets[0][i].side || Math.abs(o.t - sets[0][i].t) > 6)) sets.push(sets[0].map((s, k) => (k === i ? o : s)));
+  sets.sort((a, b) => sum(b, 'rank') - sum(a, 'rank'));
+  console.log(`  Tools tried in ${clips.length} clips in ${Math.round(performance.now() - begun)} ms`);
+  if (sets.length && sum(sets[0], 'follows') / units.length > (options[0]?.follows ?? 0) + 0.1) options = sets.slice(0, 5).map((set) => ({ ...judge({ model: [...built, ...set.flatMap((o) => o.model)], follows: sum(set, 'follows') / set.length }, view.camera), rank: sum(set, 'rank'), placed: set.map((o, unit) => ({ unit, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a clip', covers: [], holds: [] })) }));
 }
 // A finished door can stand open in the model's picture, and then its outline is that of the open door (step 46 of build 2 of 6650709.pdf).
 if (doorway && line && !joins && units.length === 1) {
