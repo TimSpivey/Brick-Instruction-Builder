@@ -31,6 +31,7 @@ export function createByHand(source, view) {
       const dotsOf = (pieces) => openOnly(pieces.flatMap((p) => cut.get(p.part).map((c) => ({ ...moveConnector(p.at, c), host: p.at }))));
       const cornersOf = (pieces) => pieces.flatMap((p) => (edges.get(p.part) ?? []).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
       const items = answer.items.map((i) => ({ ...i, was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
+      view.clearUnits(); // loose pieces of what was open before have the same numbers
       await view.open(answer.base);
       if (mine !== turn) return;
       small ??= createModelView($('hand-stage'));

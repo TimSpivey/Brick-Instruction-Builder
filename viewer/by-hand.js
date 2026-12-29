@@ -23,6 +23,8 @@ const EYE = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } };
 const after = (step, n) => n > step && buildOf(n) === buildOf(step); // a later step of the same build
+// The later steps whose models hold this one. Where a part is built apart, this one is not in the picture.
+const laterOf = (files, step) => [...files].filter(([n, file]) => after(step, n) && !apartOf(fs.readFileSync(file, 'utf8')).some((s) => s >= step)).map(([n]) => n);
 const number = (step) => String(step).padStart(3, '0');
 const folderOf = (set, booklet) => path.join(ROOT, 'models', set, path.basename(booklet, '.pdf'));
 const placesOf = (set, booklet, step) => path.join(ROOT, 'data', set, 'places', `${path.basename(booklet, '.pdf')}-step-${number(step)}.json`);
@@ -163,7 +165,7 @@ export async function handSession({ set, booklet, step, alone, split, small, joi
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },
     items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins && !n ? `The part that was built apart, ${i.pieces.length} pieces` : i.window ? 'Window with its glass' : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
     connectors: join, corners: edges, places: mine.joinsApart && mine.joins ? [] : found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, canJoin: mine.joinsApart, joining: mine.joinsApart && mine.joins, unknown: mine.unknown, stamp: mine.stamp,
-    pictures: smallNames(step, readSubsteps(ROOT, set, booklet, step)), exists: !!mine.now, joins: mine.joins, later: [...files.keys()].filter((n) => after(step, n)).length,
+    pictures: smallNames(step, readSubsteps(ROOT, set, booklet, step)), exists: !!mine.now, joins: mine.joins, later: laterOf(files, step).length,
   };
 }
 
@@ -213,7 +215,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
   const guess = guessView(mine, pieces);
   await change(file, text(guess, ''));
   const later = old.length ? await carryOn(files, step, old, anew, change) : { changed: [], stale: [] };
-  if (!old.length && moved.some(({ k }) => places[k])) later.stale = [...files.keys()].filter((n) => after(step, n));
+  if (!old.length && moved.some(({ k }) => places[k])) later.stale = laterOf(files, step);
   // A step that had a model already knows how it stands on the page.
   const known = now && /^0 !PRINTED /m.test(now.text) && !/ is a guess$/m.test(now.text), seen = known ? guess : await viewOf(set, booklet, step);
   await writeWhole(file, text(seen ?? guess, seen ? '' : '; how it stands on the page is a guess'));
