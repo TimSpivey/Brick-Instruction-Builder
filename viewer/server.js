@@ -15,7 +15,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps, listBuilds } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
-import { buildFrom, buildStatus, placedByHand, startBuild, stepsChanged, stopBuild, takeBack } from './build-set.js';
+import { buildFrom, building, buildStatus, placedByHand, startBuild, stepsChanged, stopBuild, takeBack } from './build-set.js';
 import { addStatus, cancelAdd, findBooklets, startAdd, takeBooklet } from './add-set.js';
 import { bookletsOf, inOrder } from './booklets.js';
 import { saveReport } from './report.js';
@@ -346,8 +346,14 @@ const SAVE = { '/api/start': changeStart, '/api/hand': saveHand, '/api/hand-chec
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
   const origin = req.headers.origin, booklet = pathname === '/api/booklet';
-  if (!(booklet || SAVE[pathname]) || !req.headers['content-type']?.startsWith(booklet ? 'application/pdf' : 'application/json')
+  if (!(booklet || pathname === '/api/quit' || SAVE[pathname]) || !req.headers['content-type']?.startsWith(booklet ? 'application/pdf' : 'application/json')
     || ![`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].includes(origin)) return send(res, 403, 'text/plain', 'Not allowed');
+  if (pathname === '/api/quit') { // a new viewer was started, and takes the place of this one
+    const busy = building() ?? (addStatus()?.running ? addStatus().set : null);
+    if (busy) return send(res, 409, 'text/plain', busy);
+    res.on('finish', () => process.exit());
+    return send(res, 200, 'text/plain', 'ok');
+  }
   if (booklet) {
     const q = new URL(req.url, 'http://localhost').searchParams;
     await takeBooklet(q.get('set'), q.get('file'), req);
@@ -504,11 +510,28 @@ const server = http.createServer((req, res) => {
 });
 server.on('error', (error) => {
   if (error.code !== 'EADDRINUSE') throw error;
-  console.error(`Port ${PORT} is already in use. The viewer may already be running at http://localhost:${PORT}`);
-  openBrowser();
-  process.exitCode = 1;
+  replaceOld().catch((e) => { console.error(e.message); process.exitCode = 1; });
 });
-server.listen(PORT, '127.0.0.1', () => {
+// An older viewer that still runs would go on showing the old version, so one that is started with --open takes its place.
+let asked = 0;
+async function replaceOld() {
+  const page = `http://localhost:${PORT}`;
+  if (!process.argv.includes('--open')) throw new Error(`Port ${PORT} is already in use. The viewer may already be running at ${page}`);
+  if (++asked > 1) {
+    if (asked > 20) throw new Error(`Port ${PORT} stays in use. Restart the computer, or close what uses it, and start the viewer again.`);
+    await new Promise((done) => { setTimeout(done, 250); });
+    return listen();
+  }
+  // Only this viewer is asked to make way, not another program that has the same port.
+  const ours = (await fetch(`http://127.0.0.1:${PORT}/`, { signal: AbortSignal.timeout(5000) }).then((r) => r.text()).catch(() => '')).includes('<title>Brick Instruction Viewer</title>');
+  const answer = ours && await fetch(`http://127.0.0.1:${PORT}/api/quit`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: page }, body: '{}', signal: AbortSignal.timeout(5000) }).catch(() => null);
+  if (answer?.ok) { console.log('An older viewer was still running. This one takes its place.'); return listen(); }
+  if (answer?.status === 409) { console.log(`The viewer that is already running is still working on set ${await answer.text()}, so it stays open. To start a new one, press Stop in the viewer first, then start it again.`); return openBrowser(); }
+  throw new Error(`Something else uses port ${PORT}, or a viewer too old to make way, so this one did NOT start.\nClose it in the Task Manager (node.exe) and start the viewer again.`);
+}
+const listen = () => server.listen(PORT, '127.0.0.1');
+server.on('listening', () => {
   console.log(`Viewer running at http://localhost:${PORT}  (close this window to stop)`);
   openBrowser();
 });
+listen();

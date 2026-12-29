@@ -150,6 +150,7 @@ function stopAt(set, note, stop, first = false) {
   note.stops.splice(first ? 0 : at >= 0 ? at : note.stops.length, 0, stop);
 }
 // Removes the step that was written as a guess, if it is still as it was written.
+export const building = () => job?.set ?? null; // the set that this process is building
 export function takeBack(set, which) {
   if (job?.set === set) throw new Error('This set is being built');
   const note = json(noteOf(set), {}), stops = stopsOf(note), { kind, booklet, step } = stops.find((s) => s.kind === 'guess' && (!which?.step || same(s, which))) ?? {}, log = kind === 'guess' && textOf(logOf(set, booklet, step));
