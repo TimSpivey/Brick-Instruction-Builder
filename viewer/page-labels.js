@@ -103,7 +103,10 @@ export function redPieces({ w, h, labels }, piece, wide, least) {
 // A clear red piece is as red as an arrow where one of its studs or tubes shows through it, but duller. Beside such a piece the arrows can be green as well.
 export function redGlass({ w, h, labels }, piece, data) {
   const ink = (i) => arrowInk(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
-  const reds = [...labels.keys()].filter((i) => labels[i] === RED), green = reds.filter(ink).length > 0.2 * reds.length, own = (i) => (green ? ink(i) : data[i * 4] > 203);
+  const reds = [...labels.keys()].filter((i) => labels[i] === RED), green = reds.filter(ink).length > 0.2 * reds.length;
+  // Not every booklet prints its arrows in the same red, so the brightest full red in the picture tells which one it is (step 19 of 60500).
+  const full = reds.filter((i) => data[i * 4 + 1] < 48).map((i) => data[i * 4]).sort((x, y) => x - y), bright = full[Math.floor(0.9 * full.length)] ?? 255;
+  const own = (i) => (green ? ink(i) : data[i * 4 + 1] < 48 && data[i * 4] > bright - 28);
   const glass = reds.filter((i) => { let mine = 0, all = 0; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const j = i + y * w + x; if (labels[j] === RED) { all++; if (own(j)) mine++; } } return mine < 0.5 * all; });
   for (const i of glass) labels[i] = piece;
   // What is left within the piece is much smaller than an arrow.
