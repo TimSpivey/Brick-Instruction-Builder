@@ -70,6 +70,13 @@ It stops by itself at a step it is not sure of, cannot work out or takes more th
 
 Each booklet starts from an empty model. Where a later booklet ends by setting its model on the earlier ones, the build does that too, with `join-booklets.js`.
 
+## Learning from what was placed by hand
+
+Steps that were placed by hand or marked **Checked** teach the builder when it can trust its first choice. A minute and a half after such a step was saved, the viewer tries it again in the background, as if it had not been placed yet, and compares its answer with yours. It never does this while a set is being built, and does one step at a time. What it learns goes in `data\<set>\learned.json`, and `viewer\learned-start.json` holds what was learned before. The next build uses it right away: an answer that was refused as "does not match the page well enough" now counts when answers like it were right in the steps learned from. It can only learn this from booklets that draw a red line around the new pieces.
+
+- `node learn.js [<set>]` practices all new steps at once.
+- `node practice.js <set>` tries the steps placed by hand again and shows how many it gets right; `--all` does the same with the checked ones.
+
 ## Placing pieces by hand
 
 When a build stops, or a piece stands in the wrong place, open that step and press **Place by hand**. The pieces of the step are listed at the top, and the one in hand is drawn next to them, seen from its recesses.

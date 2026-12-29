@@ -8,6 +8,7 @@
 // A step with a box of small pictures is built there first (assembly.js), then attached as if it were one piece.
 // --trial places a step as if its booklet had no outline around new pieces, compares that with the step's saved model, and writes nothing.
 // Usage: node place-step.js <set> <booklet> <step> [--trial] [--dry] [--compare] [--replace] [--accept] [--check [--all]] [--thorough] [--pictures <folder>]
+// --answer <file>: writes nothing but the answer, for practice.js. It looks at nothing that was placed by hand in this step.
 // --compare, with --dry, compares the answer with the step's saved model.
 // --accept writes a doubtful answer, --check only looks again at a step that has been written.
 // Limits for now: studs up, joined by studs, and at most one box per step.
@@ -19,7 +20,8 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { shape, place, combine, inverse, turned, draw, layer, partLines, fit, project, middle, work, DARK } from './ldraw-shape.js';
-import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed, turnSigns, redFaces, paintedArrows, fillWhite, fillStickers, redArrows, arrowHeads } from './page-labels.js';
+import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, redGlass, fillClear, unring, isRed, turnSigns, redFaces, paintedArrows, fillWhite, fillStickers, redArrows, arrowHeads } from './page-labels.js';
+import { learned, lessonsLearned, refused, sureness } from './judge.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
 import { tilted as swungGlass, windowOf } from './windows.js';
@@ -50,7 +52,7 @@ import { findView, evidence, placeOnPage, solid, pictured, facing, boxModel, exp
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [set, booklet, stepText, ...flags] = process.argv.slice(2);
-const step = Number(stepText), opening = isFirst(step), dry = flags.includes('--dry') || flags.includes('--trial'), check = flags.includes('--check'), viewing = flags.includes('--view'); // viewing: only how the model stands on the page
+const step = Number(stepText), opening = isFirst(step), dry = flags.includes('--dry') || flags.includes('--trial') || flags.includes('--answer'), check = flags.includes('--check'), viewing = flags.includes('--view'); // viewing: only how the model stands on the page
 const pictures = flags.includes('--pictures') ? flags[flags.indexOf('--pictures') + 1] : null;
 if (!/^\w+$/.test(set ?? '') || !/^[\w-]+\.pdf$/.test(booklet ?? '') || !step) { console.error('Usage: node place-step.js <set> <booklet.pdf> <step>'); process.exit(1); }
 const json = (f, fallback) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fallback);
@@ -268,7 +270,7 @@ if (joins) {
 }
 // A step can take a page of its own for numbered pictures of an assembly, and show on the next page where it goes (step 86).
 // The small pictures of this step, one box after another. What each leads to is kept, also when a later one does not work out.
-const smallOnes = [], keptOnes = readSubsteps(ROOT, set, booklet, step);
+const smallOnes = [], keptOnes = flags.includes('--answer') ? null : readSubsteps(ROOT, set, booklet, step);
 function keepingEach(photos, pieces, build) {
   const box = new Set(smallOnes.map((p) => p.box)).size, first = smallOnes.length, stages = [], start = handStart(keptOnes, box, pieces);
   if (start) console.log(`Picture ${start.from} was placed by hand, so that stays`);
@@ -476,6 +478,7 @@ if (!opening) {
       }
       const picture = label(image, edgeColour(image), palette, null, true, true, false, pieces.map((p) => palette[paletteOf.get(p.colour) - 1]).filter(Boolean));
       if (redLabel) redPieces(picture, redLabel, 0, (pieces.some((p) => paletteOf.get(p.colour) === redLabel) ? 60 : 120) * SCALE * SCALE);
+      if (pieces.some((p) => p.colour === 36)) redGlass(picture, paletteOf.get(36), image.data);
       // White is as pale as the page, so white pieces are gaps in the picture as well.
       const white = pieces.some((p) => p.colour === 15) ? paletteOf.get(15) : 0;
       if (clear.size || white) fillClear(picture, [...clear][0] ?? white, new Set(pieces.map((p) => paletteOf.get(p.colour))), clear.size ? white : 0, image.data);
@@ -483,6 +486,8 @@ if (!opening) {
       return picture;
     });
     if (redLabel && pieces.some((p) => paletteOf.get(p.colour) === redLabel) && crops.some((c, i) => paintedArrows(c, photos[i].data, SCALE))) crops.forEach((c, i) => redFaces(c, redLabel, photos[i].data));
+    // One piece and how many of it there are: that says nothing about where they go (step 10 of booklet 2 of 60494).
+    if (!plain && crops.length === 1 && loose.length > 1 && loose.every((p) => p.element === loose[0].element) && (await page.getTextContent()).items.some((t) => t.str.trim() === `${loose.length}x` && over(box, [t.transform[4], height - t.transform[5]]))) { console.log(`  A box that only shows ${loose[0].element} (${loose[0].part})`); continue; }
     // A box can show one piece by itself: from its other side, or how a sticker goes on it.
     if (plain && crops.length) {
       const alone = pictured(crops.at(-1), loose.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: before[0], up: before[1] })[0];
@@ -949,6 +954,12 @@ function quickView() {
       if (alone[0].score > 0.5) { alone[0].lined = true; return alone[0]; }
     }
     // A real turn fits far better (by 0.2 or more so far). On a small, mostly black model a hair's difference says nothing.
+    // A big new piece without a red line, as a red one, hides many lines of the model. With no sign to turn it, and no turn that fits better, it still stands as it did (step 126 of booklet 2 of 60494).
+    if (line && !signs.length && straight > 0.5 && best.score < straight + 0.05) {
+      const { off, share } = settle(whole, toWhole(unturned.camera), built);
+      console.log(`  Not turned, ${(100 * share).toFixed()}% of the lines found, ${(off / SCALE).toFixed(2)} points off`);
+      if (share > 0.45 && off < 0.4 * SCALE) { unturned.lined = true; return unturned; }
+    }
     if (straight > 0.45 && best.score > straight && best.score < straight + 0.05) { console.log(`Not turned: ${straight.toFixed(3)}, and turned ${best.score.toFixed(3)} is hardly better`); return unturned; }
     if (best.score > straight) console.log(`The model was turned: ${apart(best.camera.around, around)} degrees fits ${best.score.toFixed(3)}, not turned ${straight.toFixed(3)}`);
     best.camera.around = ((best.camera.around + 540) % 360) - 180;
@@ -1262,12 +1273,12 @@ if (viewFile) {
   process.exit(0);
 }
 // The pins and holes that a pulled out unit is in line with, on the side it is pulled out to.
-function alongPins(model, pulled, seen, camera) {
+function alongPins(model, pulled, seen, camera, home = false) { // home: it is on the pin already
   const page = { ...camera, flat: 0 };
   return pinSpots(model, pulled).map((o) => {
     const [x, y] = project(o.move, camera), [dx, dy] = project(o.way, page), size = Math.hypot(dx, dy) || 1, px = seen.x - camera.x - x * camera.scale, py = seen.y - camera.y - y * camera.scale;
     return { ...o, back: -(px * dx + py * dy) / size / camera.scale, aside: Math.abs(px * dy - py * dx) / size / camera.scale };
-  }).filter((o) => o.back > 5 && o.aside < 5).sort((a, b) => a.aside - b.aside);
+  }).filter((o) => (home ? Math.abs(o.back) < 3 && o.aside < 3 : o.back > 5 && o.aside < 5)).sort((a, b) => a.aside - b.aside);
 }
 const pulledPeg = !joins && blobs.length === 1 && units.length === 1 && freePegs(units[0]).length ? blobs[0] : null;
 const lifted = (pulledPeg ? [] : blobs).map((blob) => {
@@ -1736,14 +1747,19 @@ function byNextPicture(list) {
   }
   return list.map((o, n) => ({ ...o, next: all ? right[n] / all : 0 })).sort((a, b) => b.next - a.next);
 }
+// What practice.js compares with the model that was made by hand: the likely places, best first, and at the end why the best one was refused.
+var answer;
+function tell() { fs.writeFileSync(option('--answer'), JSON.stringify(answer)); }
 // The likely places, for someone who places the pieces by hand (see by-hand.js): the best answer first. Each lists the pieces that the step before does not have.
 function keepPlaces(list) {
+  if (option('--answer')) { answer.places = list.map((model) => model.slice(begins || threaded || opening ? 0 : built.length).map(({ part, colour, at }) => ({ part, colour, at }))); return tell(); }
   if (dry || viewFile) return;
   const file = path.join(data, 'places', `${path.basename(booklet, '.pdf')}-step-${String(step).padStart(3, '0')}.json`), alone = begins || threaded, from = alone || opening ? 0 : built.length, told = new Set();
   const places = list.map((model) => ({ ...(alone && { alone }), pieces: model.slice(from).map((p) => ({ part: p.part, colour: p.colour, at: p.at.map((v) => Math.round(v * 1e4) / 1e4 || 0) })) })).filter((o) => { const key = JSON.stringify(o); return !told.has(key) && told.add(key); }).slice(0, 8);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ before: fs.existsSync(stepFile(step - 1)) && !opening ? stampOf(fs.readFileSync(stepFile(step - 1), 'utf8')) : null, places }));
 }
+answer = { places: [], done: false, refused: null };
 const others = options.slice(1, 6), placedSoFar = best.model.length;
 keepPlaces([best, ...others].map((o) => o.model));
 // Pieces drawn apart from the model go on last, where their arrows point.
@@ -1764,6 +1780,15 @@ for (const { blob, seen, unit } of lifted) {
   }
   // Pulled out in line with a pin or a pin's hole (steps 133 and 134).
   if (freeTips([...best.model, ...unit]).length) {
+    // A big piece that hangs on pins only just touches the model, so it was taken for one that is lifted off (step 129 of booklet 2 of 60494).
+    const home = alongPins(best.model, pulled, seen, whereSeen, true)[0];
+    if (home && line && seen.score > GOOD) {
+      console.log(`  ${unit.map((p) => `${p.element} (${p.part})`).join(' + ')}: turn ${seen.q}, already on its pin, at ${home.move.join(',')}, ${Math.hypot(home.back, home.aside).toFixed(1)} units off`);
+      const at = seen.frame ? { move: [0, 0, 0], frame: [...home.move, ...seen.frame.slice(3)] } : { move: home.move };
+      best.placed.push({ q: seen.q, ...at, covers: [], holds: [], unit, slid: seen.score });
+      best.model = [...best.model, ...moved(unit, seen.q, at.move, at.frame)];
+      continue;
+    }
     const spots = alongPins(best.model, pulled, seen, whereSeen);
     if (spots.length) {
       const [o, second] = spots;
@@ -1866,8 +1891,16 @@ const lined = (() => {
   console.log(`The new pieces account for ${(100 * near / Math.max(1, red)).toFixed()}% of the red lines`);
   return red ? near / red : 0;
 })();
+// What tells how sure an answer is, compared with the next one (see judge.js, which learns from it).
+const clueOf = (o, next, first) => {
+  if (o.rank === undefined || o.follows == null || !units.length) return null;
+  const duel = next && duelOf(o, next), before = first ? best.score : o.score;
+  return { score: before, colours: o.colours, follows: first ? best.follows ?? o.follows : o.follows, lead: next ? Math.min(1.5, o.rank - next.rank) : 1.5, differ: duel ? duel.differ : 0, mine: duel ? duel.mine : 1, theirs: duel ? duel.theirs : 0, pieces: o.model.length - built.length, view: view.score, over: view.camera.over ? 1 : 0 };
+};
+const byLine = line && !matches && units.length > 0;
+if (option('--answer') && byLine) answer.clues = options.slice(0, 5).map((o, i) => ({ ...clueOf(o, options[i + 1], !i), pieces: o.model.slice(built.length).map(({ part, colour, at }) => ({ part, colour, at })) }));
 // What slid along an axle was recognised by itself, and stood in line with that axle.
-const doubt = firstLead !== null ? (best.score < GOOD || best.lines < 0.5 ? 'does not match the page well enough' : firstLead < CLEAR ? 'has a rival that fits about as well' : null) : matches ? best.fresh < (best.alone ? 0.5 : 0.7) ? 'does not match the page well enough' : best.close ? 'has a rival that fits about as well' : best.miss > 7.5 ? 'puts the lifted piece where its arrows do not end' : null : tilts.length && best.score < 0.4 ? 'does not match the page well enough' : pulledPeg ? (pulledPeg.sure ? null : 'does not match the page well enough') : threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < (begins && built[0].label === DARK && lifted.every((l) => l.seen.score > 0.6) || lifted.every((l) => l.seen.score > 0.7) ? 0.4 : 0.5) ? // black pieces are printed with white lines, which count as wrong
+let doubt = firstLead !== null ? (best.score < GOOD || best.lines < 0.5 ? 'does not match the page well enough' : firstLead < CLEAR ? 'has a rival that fits about as well' : null) : matches ? best.fresh < (best.alone ? 0.5 : 0.7) ? 'does not match the page well enough' : best.close ? 'has a rival that fits about as well' : best.miss > 7.5 ? 'puts the lifted piece where its arrows do not end' : null : tilts.length && best.score < 0.4 ? 'does not match the page well enough' : pulledPeg ? (pulledPeg.sure ? null : 'does not match the page well enough') : threaded || !units.length && best.placed.every((o) => o.slid > 0.6) ? null : line && !units.length ? (best.colours < (begins && built[0].label === DARK && lifted.every((l) => l.seen.score > 0.6) || lifted.every((l) => l.seen.score > 0.7) ? 0.4 : 0.5) ? // black pieces are printed with white lines, which count as wrong
    'does not match the page well enough' : null) : line && (best.score < GOOD - (lined > 0.8 ? 0.1 : view.camera.over ? 0.08 : 0) && !farAhead ? 'does not match the page well enough' : rival && closeCall ? 'has a rival that fits about as well' : null);
 if (matches && (flags.includes('--trial') || flags.includes('--compare'))) {
   const mine = best.model.slice(built.length), kept = built.length;
@@ -1877,10 +1910,17 @@ if (matches && (flags.includes('--trial') || flags.includes('--compare'))) {
   console.log(`TRIAL step ${step}: ${off.length || saved.length ? `WRONG, ${off.length} of ${mine.length} differ from the saved model` : 'same as the saved model'}${doubt || wrongBefore || askew ? ', and refused' : ''}; new pieces ${best.fresh.toFixed(3)}, next ${best.margin ?? 'none'}`);
 }
 // A piece held by studs sits exactly on them, turned the same way as what it is on.
+// The limits above refuse many answers that are right. What was learned from the steps placed by hand can overrule them (see learn.js), but never the other way round.
+if (doubt && byLine && firstLead === null && !tilts.length && !pulledPeg && !threaded) {
+  const clue = clueOf(options[0], options[1], true), judge = clue && refused(clue) && learned(lessonsLearned(ROOT, `${set} ${path.basename(booklet, '.pdf')}/${step}`)), sure = judge ? sureness(judge, clue) : 0;
+  if (judge) console.log(`By ${judge.steps} steps placed by hand or checked, this answer is right with ${(100 * sure).toFixed()}% (${(100 * judge.limit).toFixed()}% is enough)${sure > judge.limit ? ', so it counts, though by itself it ' + doubt : ''}`);
+  if (sure > judge?.limit) doubt = null;
+}
 const askew = offStuds(best.model, best.model.slice(built.length))[0];
 if (askew) console.log(`NOT WRITTEN: the best answer has ${askew.piece.element} (${askew.piece.part}) turned ${askew.turn.toFixed(1)} degrees away from the piece it sits on`);
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
 if (wrongBefore) console.log(`NOT WRITTEN: this picture does not show ${wrongBefore.p.element} (${wrongBefore.p.part}) where step ${step - 1} has it, so look at that step first`);
+if (option('--answer')) { answer.places[0] = [...(begins || threaded || opening ? built : []), ...best.placed.flatMap((o) => moved(o.unit, o.q, o.move, o.frame))].map(({ part, colour, at }) => ({ part, colour, at })); answer.done = true; answer.refused = wrongBefore ? 'before' : askew ? 'askew' : doubt || null; tell(); }
 if ((doubt || wrongBefore || askew) && !dry && !flags.includes('--accept')) process.exit(2);
 if (!dry) {
   const file = stepFile(step);

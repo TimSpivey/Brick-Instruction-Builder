@@ -10,6 +10,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -278,6 +279,7 @@ async function saveCheck(folder, { set, booklet, step, action, seen, piece, note
   if (!model) throw bad('This step has no model');
   const pieces = model.pieces, lines = (v) => Array.isArray(v) && v.every((p) => typeof p === 'string');
   if (!lines(seen)) throw bad('Bad model');
+  if (action === 'check') learnSoon();
   const d = compare(seen, pieces);
   if (d.gone.length || d.fresh.length) throw bad('the model has just changed. Look at it again first');
   const at = new Date().toISOString();
@@ -330,10 +332,29 @@ async function changeBuild(folder, { set, action, booklet, step }) {
   try { await act(); } catch (e) { throw bad(e.message); }
 }
 const changeAdd = (folder, body) => { if (body.stop) cancelAdd(); else startAdd(body, (set) => { startBuild(set); }); };
+// What was placed by hand or marked Checked is practiced later on, so that the builder learns from it (see learn.js): one step at a time, only while no set is
+// being built, and with a low priority. It starts again after the next such step, or the next time the viewer starts.
+const REST = 90_000;
+let lesson = null, waiting = null;
+function learnSoon() {
+  clearTimeout(waiting);
+  waiting = setTimeout(() => {
+    if (lesson || building() || addStatus()?.running) return learnSoon();
+    lesson = spawn(process.execPath, [path.join(HERE, 'learn.js'), '--most', '1'], { cwd: HERE, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    try { os.setPriority(lesson.pid, os.constants.priority.PRIORITY_LOW); } catch { /* it has ended already */ }
+    let told = '';
+    lesson.stdout.on('data', (d) => { told += d; });
+    lesson.on('error', () => { lesson = null; });
+    lesson.on('close', () => { lesson = null; if (told.trim()) { console.log(`Practiced ${told.trim()}`); learnSoon(); } });
+  }, REST);
+  waiting.unref();
+}
+process.on('exit', () => lesson?.kill());
 async function saveHand(folder, body) {
   if ((await buildStatus(body.set)).running) throw bad('This set is being built. Stop the build first');
   const done = await saveByHand(body);
   if (!body.small) placedByHand(body.set, body.booklet, body.step);
+  learnSoon();
   return done;
 }
 async function changeStart(folder, body) {
@@ -533,5 +554,6 @@ const listen = () => server.listen(PORT, '127.0.0.1');
 server.on('listening', () => {
   console.log(`Viewer running at http://localhost:${PORT}  (close this window to stop)`);
   openBrowser();
+  learnSoon();
 });
 listen();

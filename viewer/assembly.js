@@ -213,6 +213,20 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
     // The shaft can be cut off from its head by a pixel or two (step 34 of booklet 4).
     for (const s of heads) for (const t of [...strokes, ...strokes].filter((t) => !heads.includes(t))) if (!s.with?.has(t) && t.box[2] - t.box[0] < 0.6 * (s.box[2] - s.box[0]) && Math.abs(t.box[0] + t.box[2] - s.box[0] - s.box[2]) < 6 && t.box[3] - t.box[1] > 1.5 * (t.box[2] - t.box[0]) && Math.max(t.box[1] - s.box[3], s.box[1] - t.box[3]) < 6) { (s.with ??= new Set()).add(t); s.dots.push(...t.dots); s.box = s.box.map((v, k) => Math[k < 2 ? 'min' : 'max'](v, t.box[k])); }
     const arrows = heads.map((s) => arrow(s, picture.w));
+    // The red line around a piece that is in place can run into an arrow, and then that arrow says little. But what is lifted off is the shape that
+    // the pieces so far do not explain, and below it the arrow runs straight on from it (step 48 of build 2 of 6650709.pdf).
+    const sortOut = (blobs, arrows) => {
+      if (!built.length || blobs.length !== 2 || !arrows.length) return;
+      const [upper, lower] = blobs, now = draw(built, lay(cutOut(picture, lower), built, camera, colours(), new Set(left.map((p) => p.label))).camera, picture.w, picture.h), share = (b) => b.dots.filter((i) => now[i]).length / b.dots.length;
+      if (arrows[0].down || lower.dots.length < 2 * upper.dots.length || share(lower) < 0.5 || upper.box[3] > lower.box[1] + 0.7 * (lower.box[3] - lower.box[1])) return;
+      // The ring is taken out, and that can cut the arrow in two. Its parts stand right above each other.
+      const under = arrows.filter((a) => a.x > upper.box[0] && a.x < upper.box[2] && a.box[1] > upper.box[1]).sort((a, b) => b.size - a.size), whole = [];
+      for (const a of under) { const o = whole.find((o) => Math.min(o.box[2], a.box[2]) > Math.max(o.box[0], a.box[0])); if (o) { o.box = o.box.map((v, k) => Math[k < 2 ? 'min' : 'max'](v, a.box[k])); o.size += a.size; } else whole.push({ ...a }); }
+      if (!whole.length) return;
+      log(`Box ${n + 1}: ${name(built[0])} and what is on it stay, so the shape above is lifted off, with ${whole.length} arrow${whole.length > 1 ? 's' : ''}`);
+      // The widest part of an arrow is its head, and the shaft runs through the middle of that.
+      arrows.splice(0, arrows.length, ...whole.map((a) => ({ ...a, x: (a.box[0] + a.box[2]) / 2, leans: false, down: true, tip: a.box[3] })));
+    };
     // Joins a shape that is pulled apart from the pieces so far. `origin` is where those stand on the page.
     const attach = (moving, arrows, origin, down) => {
       const list = recognise(picture, moving, left, camera), best = list[0];
@@ -502,6 +516,7 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
       // An arrow partly hidden by a piece can seem to point the other way, so the most visible one counts.
       arrows.sort((a, b) => b.size - a.size);
       for (const a of arrows) if (a.down !== arrows[0].down) { a.down = arrows[0].down; a.tip = a.down ? a.box[3] : a.box[1]; }
+      sortOut(blobs, arrows);
       const down = arrows[0]?.down, [goal, moving] = !arrows.length ? [blobs[0]] : down ? [blobs[1], blobs[0]] : [blobs[0], blobs[1]];
       let origin;
       // Beside the lifted piece another can be in place already.
@@ -710,8 +725,8 @@ if (!built.length) {
       let core = open;
       for (let by = 0; by < 3; by++) core = core.map((v, i) => (v && core[i - 1] && core[i + 1] && core[i - picture.w] && core[i + picture.w] ? 1 : 0));
       let [largest] = shapes({ ...picture, labels: core }, (v) => v, least / 6).sort((a, b) => b.dots.length - a.dots.length);
-      // The handle of a door lies wholly in front of the model. Then its color tells, when nothing built has it. (Without a door this found pieces a picture too early.)
-      if (door && !largest && !some && left.length && !clear.size) {
+      // The handle of a door lies wholly in front of the model. Then its color tells, when nothing built has it. (Without a door this found pieces a picture too early, so then only in the last picture.)
+      if ((door || n && n === pictures.length - 1) && !largest && !some && left.length && !clear.size) {
         const fresh = new Set(left.map((p) => p.label).filter((v) => v !== DARK && !built.some((p) => p.label === v)));
         const over = picture.labels.map((v, i) => (fresh.has(v) && now[i] ? 1 : 0)), [spot] = shapes({ ...picture, labels: over }, (v) => v, least / 6).sort((a, b) => b.dots.length - a.dots.length);
         if (spot) { largest = spot; open = over; log(`Box ${n + 1}: a new piece in front of the model`); }

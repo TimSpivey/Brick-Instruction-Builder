@@ -100,6 +100,23 @@ export function redPieces({ w, h, labels }, piece, wide, least) {
   const side = (dots) => { const [l, r, t] = span(dots); return big.some((o) => Math.abs(o[0] - l) < 8 && Math.abs(o[1] - r) < 8 && t > o[2] && t < o[3] + 8); };
   for (const dots of rest) if (side(dots) || dots.filter(near).length > 0.4 * dots.length) for (const i of dots) labels[i] = piece;
 }
+// A clear red piece is as red as an arrow where one of its studs or tubes shows through it, but duller. Beside such a piece the arrows can be green as well.
+export function redGlass({ w, h, labels }, piece, data) {
+  const ink = (i) => arrowInk(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+  const reds = [...labels.keys()].filter((i) => labels[i] === RED), green = reds.filter(ink).length > 0.2 * reds.length, own = (i) => (green ? ink(i) : data[i * 4] > 203);
+  const glass = reds.filter((i) => { let mine = 0, all = 0; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const j = i + y * w + x; if (labels[j] === RED) { all++; if (own(j)) mine++; } } return mine < 0.5 * all; });
+  for (const i of glass) labels[i] = piece;
+  // What is left within the piece is much smaller than an arrow.
+  const seen = new Uint8Array(w * h), found = [];
+  for (const s of reds) {
+    if (labels[s] !== RED || seen[s]) continue;
+    const dots = [s]; seen[s] = 1;
+    for (let n = 0; n < dots.length; n++) for (const j of [dots[n] - 1, dots[n] + 1, dots[n] - w, dots[n] + w]) if (labels[j] === RED && !seen[j]) { seen[j] = 1; dots.push(j); }
+    found.push(dots);
+  }
+  const most = Math.max(0, ...found.map((d) => d.length));
+  for (const dots of found) if (dots.length < 0.25 * most) for (const i of dots) labels[i] = piece;
+}
 // The head of an arrow is as wide as a narrow piece. Where the model has red pieces it was taken for one, and only the thin shaft was left as an arrow.
 // So what lies at the end of a shaft and is no larger than a head goes back to the arrow. `pt`: pixels in a point of the page.
 export function arrowHeads({ w, h, labels }, piece, pt) {

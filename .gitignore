@@ -29,6 +29,10 @@
 /data/*/places/
 /data/*/by-hand/
 
+# What this PC learned from steps that were placed by hand or checked; the start of it comes with the program
+/data/*/learned.json
+/data/*/practice.json
+
 # What the small pictures of a step lead to, with those pictures
 /data/*/substeps/
 
