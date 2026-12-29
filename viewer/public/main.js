@@ -8,6 +8,7 @@ import { createReport } from './report.js';
 import { createByHand } from './by-hand.js';
 import { openPiece, closePieces } from './piece-window.js';
 import { chooseBuilds } from './export-dialog.js';
+import { createPaintStep } from './paint-step.js';
 import { createStartStep } from './start-step.js';
 import { RUN, buildOf, numberOf, stepName } from './step-name.js';
 
@@ -43,9 +44,10 @@ const buildBar = createBuildBar({
   save: (body) => post('/api/build', body),
   open: (step, booklet) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)),
   hand: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step) placeByHand(); },
-  get busy() { return byHand.open; },
+  paint: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step && !byHand.open) painter.begin(); },
+  get busy() { return byHand.open || painter.open; },
   nameOf: (booklet) => bookletName(`${setName()}/${booklet}`).toLowerCase(),
-  scanned(read) { if (set?.set === setName() && !byHand.open && !pointer.open && read !== undefined && (set.read ?? null) !== read) reread(state.page, state.step); },
+  scanned(read) { if (set?.set === setName() && !byHand.open && !pointer.open && !painter.open && read !== undefined && (set.read ?? null) !== read) reread(state.page, state.step); },
   async point({ booklet } = {}) { if (booklet && booklet !== fileName()) await openBooklet(`${setName()}/${booklet}`); pointer.begin(); },
 });
 const byHand = createByHand({
@@ -79,8 +81,29 @@ const pointer = createStartStep($('overlay'), {
   save: (start) => post('/api/start', { booklet: fileName(), start }),
   async saved(page) { await reread(page); const first = steps.findLast((s) => numberOf(s.step) === 1 && s.regions[0].page <= page) ?? steps[0]; if (first) await openStep(first.step); await buildBar.load(); },
 });
+const painter = createPaintStep($('overlay'), {
+  get page() { return state.page; },
+  get step() { return state.step; },
+  rect: () => activeStep()?.regions.find((r) => r.page === state.page)?.rect,
+  load: async () => (await fetch(`/api/paint?set=${encodeURIComponent(setName())}&booklet=${encodeURIComponent(fileName())}&step=${state.step}`)).json(),
+  save: (paint) => post('/api/paint', { booklet: fileName(), step: state.step, ...paint }),
+  changed() { closePieces(); showOverlay(); showBefore(); buildBar.load().catch(() => {}); },
+  async closed(saved) { shown = null; showOverlay(); if (saved) { buildBar.watch(); await refreshFiles().catch(() => {}); } await showModel(); await buildBar.load().catch(() => {}); },
+});
+// While painting, the other pane shows the model that the new pieces go on.
+async function showBefore() {
+  const base = `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(state.step - 1).padStart(3, '0')}`, file = files.models.find((m) => m.path === base + '.ldr' || m.path === base + '.mpd');
+  shown = 'before';
+  checks.show(null);
+  $('compare-tools').hidden = $('hand').hidden = $('join').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
+  $('view-reset').hidden = !file; $('model-empty').hidden = !!file;
+  $('model-title').textContent = `${stepName(state.step - 1).replace(/^s/, 'S')}, before the new pieces`;
+  $('model-message').textContent = '';
+  if (!file) { modelView.clear(); $('model-empty').textContent = 'The step before has no model.'; return; }
+  try { await modelView.open('/api/model?path=' + encodeURIComponent(file.path)); } catch (e) { $('model-message').textContent = `The model could not be loaded: ${e.message}`; }
+}
 function placeByHand(options) {
-  if (!Number.isInteger(state.step) || byHand.open) return;
+  if (!Number.isInteger(state.step) || byHand.open || !painter.leave()) return;
   closePieces();
   checks.show(null);
   $('compare-tools').hidden = $('model-empty').hidden = $('view-reset').hidden = $('hand').hidden = $('join').hidden = true;
@@ -138,7 +161,7 @@ async function loadSet(name) {
 }
 const copy = (regions) => regions.map((r) => ({ page: r.page, rect: [...r.rect] }));
 async function openBooklet(path, page = 1, step = null) {
-  if (!byHand.leave()) { $('booklet').value = state.booklet; return; }
+  if (!byHand.leave() || !painter.leave()) { $('booklet').value = state.booklet; return; }
   pointer.close();
   closeStep();
   state.booklet = path;
@@ -165,6 +188,7 @@ async function openBooklet(path, page = 1, step = null) {
 
 // ---- Page ----
 function showOverlay() {
+  if (painter.open) return painter.draw(drawn?.page === state.page ? drawn : null);
   if (pointer.open) return pointer.draw(drawn?.page === state.page ? drawn : null);
   if (!drawn || drawn.page !== state.page) return overlay.render(null);
   const active = activeStep(), rect = active?.regions.find((r) => r.page === state.page)?.rect;
@@ -189,7 +213,7 @@ const buildHere = () => buildOf(state.step ?? steps.findLast((s) => Number.isInt
 function showStepTools() {
   const step = activeStep();
   report.moved();
-  pointer.render();
+  pointer.render(); painter.render();
   $('step').value = Number.isInteger(step?.step) ? numberOf(step.step) : ''; // a minifigure's steps have names
   const build = buildHere(), many = steps.some((s) => buildOf(s.step) > 1);
   $('step-count').textContent = steps.length ? `of ${numberOf(steps.findLast((s) => Number.isInteger(s.step) && buildOf(s.step) === build)?.step ?? steps.at(-1).step)}${many ? `, build ${build}` : ''}` : '';
@@ -210,14 +234,14 @@ function showStepTools() {
 async function openStep(n, page) {
   pointer.close();
   const step = steps.find((s) => s.step === n);
-  if (!step || state.step !== n && !byHand.leave()) return;
+  if (!step || state.step !== n && !(byHand.leave() && painter.leave())) return;
   if (state.step !== n) closePieces();
   state.step = n;
   showModel();
   await showPage(step.regions.some((r) => r.page === page) ? page : step.regions[0].page);
 }
 function closeStep() {
-  if (!state.step || !byHand.leave()) return;
+  if (!state.step || !byHand.leave() || !painter.leave()) return;
   state.step = null;
   shown = null;
   closePieces();
@@ -274,7 +298,7 @@ $('rect-reset').onclick = async () => {
 // ---- Model of the open step: models/<set>/<booklet>/step-001.ldr (or .mpd) ----
 let shown = null; // "path|step|modified" of the model on screen
 async function showModel() {
-  if (!state.step || byHand.open) return;
+  if (!state.step || byHand.open || painter.open) return;
   const from = buildBar.modelStep(fileName(), state.step); // another step when this one only shows the finished model
   const base = `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(from).padStart(3, '0')}`;
   const file = files.models.find((m) => m.path === base + '.ldr' || m.path === base + '.mpd');
@@ -432,8 +456,9 @@ $('step-close').onclick = closeStep;
 $('view-reset').onclick = () => modelView.resetView();
 
 addEventListener('keydown', (e) => {
+  if (painter.open && (e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); painter.undo(); return; }
   if (e.ctrlKey || e.altKey || e.metaKey || $('export-dialog').open || $('add-dialog').open || e.target.closest?.('input, select, textarea, #divider')) return;
-  const action = (pointer.open ? { ArrowLeft: () => pointer.turn(-1), ArrowRight: () => pointer.turn(1), Escape: pointer.close } : {
+  const action = (painter.open ? { Escape: painter.leave } : pointer.open ? { ArrowLeft: () => pointer.turn(-1), ArrowRight: () => pointer.turn(1), Escape: pointer.close } : {
     ArrowLeft: () => moveStep(-1), ArrowRight: () => moveStep(1),
     ArrowDown: () => moveStep(-1), ArrowUp: () => moveStep(1), Escape: () => ($('step-list').matches(':popover-open') ? $('step-list').hidePopover() : byHand.stop() || checks.stop() || closeStep()),
   })[e.key];

@@ -16,9 +16,10 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps, listBuilds } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
-import { buildFrom, building, buildStatus, placedByHand, startBuild, stepsChanged, stopBuild, takeBack } from './build-set.js';
+import { buildFrom, building, buildPainted, buildStatus, placedByHand, startBuild, stepsChanged, stopBuild, takeBack } from './build-set.js';
 import { addStatus, cancelAdd, findBooklets, startAdd, takeBooklet } from './add-set.js';
 import { bookletsOf, inOrder } from './booklets.js';
+import { checkPaint, paintFile, readPaint, savePaint } from './paint.js';
 import { saveReport } from './report.js';
 import { saveStart } from './start-step.js';
 import { isFirst } from './public/step-name.js';
@@ -331,6 +332,10 @@ async function changeBuild(folder, { set, action, booklet, step }) {
   if (!act) throw bad('Unknown action');
   try { await act(); } catch (e) { throw bad(e.message); }
 }
+async function changePaint(folder, body) {
+  const { set, booklet, step } = body;
+  try { checkPaint(body); await buildPainted(set, { booklet, step }, () => savePaint(ROOT, body)); } catch (e) { throw bad(e.message); }
+}
 const changeAdd = (folder, body) => { if (body.stop) cancelAdd(); else startAdd(body, (set) => { startBuild(set); }); };
 // What was placed by hand or marked Checked is practiced later on, so that the builder learns from it (see learn.js): one step at a time, only while no set is
 // being built, and with a low priority. It starts again after the next such step, or the next time the viewer starts.
@@ -362,7 +367,7 @@ async function changeStart(folder, body) {
   await saveStart(folder, body);
   stepsChanged(body.set, body.booklet);
 }
-const SAVE = { '/api/start': changeStart, '/api/hand': saveHand, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+const SAVE = { '/api/start': changeStart, '/api/hand': saveHand, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
@@ -484,6 +489,10 @@ async function handle(req, res) {
   if (pathname === '/api/hand') { // everything needed to place the pieces of a step by hand
     const q = url.searchParams, alone = q.get('alone');
     return sendJson(res, await handSession({ set: q.get('set'), booklet: q.get('booklet'), step: Number(q.get('step')), alone: alone === null ? undefined : alone === 'yes', split: q.has('split'), small: Number(q.get('small')) || null, join: q.has('join') }, (text) => packModel(text, path.join(MODELS, 'hand.ldr')), pieceName));
+  }
+  if (pathname === '/api/paint') { // what was painted over in a step before
+    const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '', step = Number(url.searchParams.get('step'));
+    return sendJson(res, /^\w+$/.test(set) && /^[\w-]+\.pdf$/i.test(booklet) && Number.isInteger(step) ? readPaint(paintFile(ROOT, set, booklet, step)) : null);
   }
   if (pathname === '/api/checks') {
     const set = url.searchParams.get('set') ?? '', booklet = url.searchParams.get('booklet') ?? '';

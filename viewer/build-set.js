@@ -11,9 +11,10 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { logOf, stampOf, version } from './report.js';
 import { bookletsOf } from './booklets.js';
+import { paintFile } from './paint.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
-import { buildOf, numberOf, stepName } from './public/step-name.js';
+import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
 import { lookedFor, submodelsOf } from './submodels.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -110,10 +111,10 @@ function startOf(set, steps, open) {
 // What the user can do about a stop, in plain words. The buttons it names are those of the viewer.
 function adviceFor({ kind, step, advice }) {
   return advice ?? {
-    unsure: 'You can let me use my best guess and look at it yourself, or press Place by hand.',
+    unsure: 'You can press Paint the new pieces to show me where they are, let me use my best guess and look at it yourself, or press Place by hand.',
     ghost: 'Compare it with the faded picture. If it is right, press Carry on building. If a piece is wrong, open the step that adds it and press Place by hand there.',
-    guess: `Compare it with the page. If it is right, press Carry on building. If not, press Place by hand to put it right, or Take the guess back.`,
-    failed: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.',
+    guess: `Compare it with the page. If it is right, press Carry on building. If not, press Place by hand to put it right, Paint the new pieces to show me where they are, or Take the guess back.`,
+    failed: 'Press Paint the new pieces to show me where they are, or Place by hand to put its pieces on yourself. The steps before it are kept.',
     late: 'Press Carry on building to try it once more. If it stops here again, press Place by hand.',
     before: 'Open the step before. If a piece is wrong there, press Place by hand in that step. If that step is right, press Place by hand in this one.',
     marked: 'Open that step and press Place by hand to put it right. If the mark is a mistake, press Remove mark there and then Carry on building.',
@@ -158,7 +159,7 @@ export function takeBack(set, which) {
   if (!log || !fs.existsSync(file) || log.match(/^Model (\w+)/m)?.[1] !== stampOf(fs.readFileSync(file, 'utf8'))) throw new Error('That step is not my guess any more, so I left it alone');
   fs.unlinkSync(file);
   Object.assign(note, { stopped: undefined, stops });
-  stopAt(set, note, { booklet, step, kind: 'refused', reason: 'My best guess for this step was wrong, and you took it back.', advice: 'Press Place by hand to put its pieces on yourself. The steps before it are kept.' });
+  stopAt(set, note, { booklet, step, kind: 'refused', reason: 'My best guess for this step was wrong, and you took it back.', advice: 'Press Paint the new pieces to show me where they are, or Place by hand to put its pieces on yourself. The steps before it are kept.' });
   save({ set, note });
 }
 // A step that was placed by hand is no longer a guess, or what the build stopped at.
@@ -181,6 +182,19 @@ export async function buildFrom(set, open) {
   if (!from) throw new Error('Every step of that build has a model already');
   if (job?.set === set) { const { done } = job; stopBuild(set); await done; }
   startBuild(set, { from });
+}
+// The new pieces of a step were painted over: tries that step again, and then goes on. `save` keeps the paint once it is clear that this can be done.
+export async function buildPainted(set, at, save) {
+  if (job) throw new Error(job.set === set ? 'This set is being built. Stop the build first' : `Set ${job.set} is being built. Stop that first`);
+  const ready = async () => { const from = startOf(set, await plan(set), at); return !!from && same(from, at); };
+  if (isFirst(at.step)) throw new Error('Paint cannot help with the first step');
+  if (!await ready()) {
+    const files = await stepFiles(modelsOf(set, at.booklet));
+    if (!files.has(at.step)) throw new Error('A step before this one has no model yet');
+    takeBack(set, at); // only a guess is taken away
+  }
+  save();
+  startBuild(set, { from: at });
 }
 export function stopBuild(set) {
   if (job?.set !== set) throw new Error('This set is not being built by this viewer');
@@ -299,8 +313,8 @@ async function run(mine) {
       const unlike = await unlikeGhost(mine, found, booklet, step, files);
       if (mine.stopping) return user();
       if (unlike) { at({ booklet, step: step - 1 }); return halt('ghost', `The part that is built apart is finished here, but it does not look like the faded picture in ${stepName(unlike)}, where it starts.`); }
-      const guess = !!mine.guess && same(mine.guess, { booklet, step });
-      const result = await program(mine, ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);
+      const painted = fs.existsSync(paintFile(ROOT, set, booklet, step)), guess = painted || !!mine.guess && same(mine.guess, { booklet, step });
+      const result = await program(mine, painted ? ['paint-step.js', set, booklet, String(step)] : ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);
       const file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`), took = seconds(mine.note.now.since);
       await keepLog(set, booklet, step, result, took, file);
       // Ended in the middle of writing: half a model is worse than none. Only a file this run began can be cut short.
@@ -308,7 +322,7 @@ async function run(mine) {
       if (fs.existsSync(file)) {
         mine.note.steps.push({ booklet, step, seconds: took, ...(/^Wrote /m.test(result.output) ? {} : { elsewhere: true }) });
         mine.tell(`S${stepName(step).slice(1)} of ${booklet}: ${took} s`);
-        if (guess && /^NOT WRITTEN: /m.test(result.output)) return halt('guess', 'This is my best guess for this step, as I am not sure of it.', result);
+        if (guess && /^NOT WRITTEN: /m.test(result.output)) return halt('guess', painted ? 'This is my best guess with your paint, as I am not sure of it.' : 'This is my best guess for this step, as I am not sure of it.', result);
         continue;
       }
       if (mine.stopping) return user();

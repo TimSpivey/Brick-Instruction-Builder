@@ -1,4 +1,4 @@
-// Learns from what was placed by hand and from what was marked Checked: practices those steps one at a time (practice.js) and keeps, for each of them,
+// Learns from what was placed by hand, painted over or marked Checked: practices those steps one at a time (practice.js) and keeps, for each of them,
 // how the first choice looked and whether it was right. judge.js goes by that. The viewer starts this a while after such a step was saved.
 // It writes only ../data/<set>/learned.json, and does each step once, until its model or the one before it changes.
 // node learn.js [<set>] [--most <steps>] [--workers <n>] [--minutes <limit per step>]
@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { paintFile } from './paint.js';
 import { HAND, practice } from './practice.js';
 import { samplesOf } from './judge.js';
 import { stepFiles } from './placements.js';
@@ -23,7 +24,9 @@ export async function lessons(set) {
     const files = await stepFiles(path.join(folder, name)).catch(() => new Map());
     for (const [step, file] of files) {
       const hand = HAND.test(fs.readFileSync(file, 'utf8')), key = `${name}/${step}`;
-      if (hand || checks[`${name}.pdf/${step}`]?.checked) list.push({ key, stamp: stampOf(files, step), hand });
+      // A step that was painted is an example too, once the user has built on from it.
+      const mark = checks[`${name}.pdf/${step}`], painted = files.has(step + 1) && !mark?.wrong && fs.existsSync(paintFile(ROOT, set, name, step));
+      if (hand || mark?.checked || painted) list.push({ key, stamp: stampOf(files, step), hand });
     }
   }
   return list.sort((a, b) => b.hand - a.hand);

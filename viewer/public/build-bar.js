@@ -1,12 +1,12 @@
 // The "Build this set" button and the bar that shows how far it is. The work is done by build-set.js in the viewer's server,
 // so it goes on when this page is closed.
-import { stepName } from './step-name.js';
+import { isFirst, stepName } from './step-name.js';
 
 const $ = (id) => document.getElementById(id);
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const time = (s) => (s < 90 ? `${s} seconds` : `${Math.round(s / 60)} minutes`);
 
-// source: { set, booklet, step, save(body), open(step, booklet), hand(step, booklet), busy, nameOf(booklet), scanned(read) }: the set, what is open, and what to do when its steps become known or are found again.
+// source: { set, booklet, step, save(body), open(step, booklet), hand(step, booklet), paint(step, booklet), busy, nameOf(booklet), scanned(read) }: the set, what is open, and what to do when its steps become known or are found again.
 export function createBuildBar(source) {
   let status = null, shown = '', seen = null, opened = null, problem = '', turn = 0, looked = null;
   const key = (s) => (s ? `${s.booklet}/${s.step}` : '');
@@ -67,10 +67,11 @@ export function createBuildBar(source) {
     $('build-next').hidden = running || !many;
     $('build-look').hidden = running || !stopped?.step;
     $('build-start').hidden = running || !(['missing', 'failed'].includes(stopped?.kind) && /Point out step 1/.test(stopped.advice));
-    $('build-guess').hidden = running || stopped?.kind !== 'unsure';
-    $('build-back').hidden = running || stopped?.kind !== 'guess';
+    $('build-guess').hidden = running || source.busy || stopped?.kind !== 'unsure';
+    $('build-back').hidden = running || source.busy || stopped?.kind !== 'guess';
     $('build-hand').hidden = running || !Number.isInteger(stopped?.step) || source.busy || ['part', 'marked', 'ghost'].includes(stopped.kind) || /booklets before it/.test(stopped.reason);
-    $('build-guess').disabled = $('build-back').disabled = !!busy;
+    $('build-paint').hidden = $('build-hand').hidden || isFirst(stopped.step) || !['unsure', 'failed', 'late', 'guess', 'refused'].includes(stopped.kind);
+    $('build-paint').disabled = $('build-guess').disabled = $('build-back').disabled = !!busy;
   }
   async function act(action) {
     problem = '';
@@ -85,6 +86,7 @@ export function createBuildBar(source) {
   $('build-guess').onclick = () => act('guess');
   $('build-back').onclick = () => act('back');
   $('build-hand').onclick = () => source.hand(status.stopped.step, status.stopped.booklet);
+  $('build-paint').onclick = () => source.paint(status.stopped.step, status.stopped.booklet);
   $('build-start').onclick = () => source.point(stopped());
   $('build-stop').onclick = () => act('stop');
   $('build-next').onclick = () => {
@@ -96,5 +98,5 @@ export function createBuildBar(source) {
   $('build-look').onclick = () => source.open(status.stopped.step, status.stopped.booklet);
   // The last step of a booklet can show the finished model and add nothing: then it is the step before that has the model.
   const modelStep = (booklet, step) => (status?.set === source.set && status.finished && key(status.finished) === key({ booklet, step }) ? step - 1 : step);
-  return { load, modelStep };
+  return { load, modelStep, watch() { problem = ''; opened = null; seen = key(status?.last); $('build-follow').checked = true; } };
 }
