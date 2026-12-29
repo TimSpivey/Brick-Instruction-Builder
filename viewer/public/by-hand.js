@@ -1,7 +1,7 @@
 // "Place by hand": puts a step's pieces on the model by clicking a stud and the recess it goes into, by picking one of the likely places
 // the builder found, or by moving and turning. The server side is in ../by-hand.js.
 import { createModelView } from './model-view.js';
-import { EYE, about, combine, dot, fromCorners, fromMany, fromOne, inverse, joined, less, meet, moveConnector, place } from './hand-math.js';
+import { EYE, about, combine, dot, fromCorners, fromMany, fromOne, inverse, joined, less, meet, moveConnector, openOnly, place } from './hand-math.js';
 
 const $ = (id) => document.getElementById(id);
 const make = (name, properties, ...children) => { const node = Object.assign(document.createElement(name), properties); node.append(...children); return node; };
@@ -27,8 +27,8 @@ export function createByHand(source, view) {
       if (!response.ok) throw new Error(await response.text());
       const answer = await response.json();
       if (mine !== turn) return;
-      const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9), reach: n[9], ...(n[10] && { axle: true }) }))])), cut = read(answer.connectors), edges = read(answer.corners);
-      const dotsOf = (pieces) => pieces.flatMap((p) => cut.get(p.part).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
+      const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9), reach: n[9] ?? undefined, ...(n[10] && { axle: true }), ...(n[11] && { free: true }) }))])), cut = read(answer.connectors), edges = read(answer.corners);
+      const dotsOf = (pieces) => openOnly(pieces.flatMap((p) => cut.get(p.part).map((c) => ({ ...moveConnector(p.at, c), host: p.at }))));
       const cornersOf = (pieces) => pieces.flatMap((p) => (edges.get(p.part) ?? []).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
       const items = answer.items.map((i) => ({ ...i, was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
       await view.open(answer.base);

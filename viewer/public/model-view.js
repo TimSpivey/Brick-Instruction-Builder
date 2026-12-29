@@ -204,7 +204,7 @@ export function createModelView(stage, onView) {
   function showDots(list, onClick) {
     clearDots();
     dots = { list, onClick, meshes: [] };
-    for (const [key, own] of Map.groupBy(list, (d) => `${kindOf(d)} ${d.axle ? 'end' : d.kind === 'corner' ? 'ball' : d.kind === 'tube' || d.kind === 'peg' ? 'small' : 'big'}`)) {
+    for (const [key, own] of Map.groupBy(list, (d) => `${kindOf(d)} ${d.axle || d.free ? 'end' : d.kind === 'corner' ? 'ball' : d.kind === 'tube' || d.kind === 'peg' ? 'small' : 'big'}`)) {
       const [color, size] = key.split(' '), mesh = new THREE.InstancedMesh(discs[size], DOTS[color], own.length), turned = new THREE.Quaternion(), front = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1);
       own.forEach((d, i) => mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(...d.show), turned.setFromUnitVectors(front, new THREE.Vector3(...d.way).normalize()), one)));
       mesh.raycast = () => {};
@@ -227,7 +227,7 @@ export function createModelView(stage, onView) {
     }
     for (const { d } of near.sort((a, b) => a.away - b.away).slice(0, 12)) {
       const spot = new THREE.Vector3(...d.show).applyMatrix4(extras.matrixWorld), flat = spot.clone().project(camera);
-      const from = new THREE.Vector3(flat.x, flat.y, -1).unproject(camera), ray = new THREE.Raycaster(from, spot.clone().sub(from).normalize(), 0, spot.distanceTo(from) - (d.axle ? 14 : 0.2)); // the end of an axle can be clicked from behind as well
+      const from = new THREE.Vector3(flat.x, flat.y, -1).unproject(camera), ray = new THREE.Raycaster(from, spot.clone().sub(from).normalize(), 0, spot.distanceTo(from) - (d.axle || d.free ? 14 : 0.2)); // the end of an axle can be clicked from behind as well
       // The piece in hand is see-through, so that the studs under it can still be clicked.
       if (![model, ...[...units.values()].filter((u) => !u.held).map((u) => u.group)].filter(Boolean).some((o) => ray.intersectObject(o).some((h) => h.object.isMesh && shownAt(h.object)))) return d;
     }

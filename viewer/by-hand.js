@@ -1,6 +1,7 @@
 // "Place by hand": what the viewer needs to let someone put a step's pieces on the model, and writing that step.
 // It works for a step that has no model yet, and for one that is wrong. Then the steps after it get the piece in its new place as well.
 // The files it changes are copied to ../data/<set>/by-hand/ first.
+import { windowOf } from './windows.js';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -26,6 +27,8 @@ const number = (step) => String(step).padStart(3, '0');
 const folderOf = (set, booklet) => path.join(ROOT, 'models', set, path.basename(booklet, '.pdf'));
 const placesOf = (set, booklet, step) => path.join(ROOT, 'data', set, 'places', `${path.basename(booklet, '.pdf')}-step-${number(step)}.json`);
 const apartOf = (text) => text.match(/^0 !APART (.*)$/m)?.[1].trim().split(' ').map(Number) ?? [];
+// Connectors as the page gets them.
+const tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.free ? [c.reach ?? null, 0, 1] : c.reach === undefined ? [] : [c.reach]), ...(c.axle ? [1] : [])]);
 const pieceOf = (line) => { const { colour, place, part } = readPlacement(line); return { part: part.replace(/\.dat$/, ''), colour: Number(colour), at: place }; };
 const lineOf = ({ part, colour, at }) => `1 ${colour} ${at.map((v) => Math.round(v * 1e4) / 1e4 || 0).join(' ')} ${part}.dat`;
 
@@ -79,6 +82,11 @@ async function look(set, booklet, step, alone, split, join) {
   if (!now) for (const list of finished(readSubsteps(ROOT, set, booklet, step))) {
     const left = [...items], own = list.map((p) => { const k = left.findIndex((w) => w.element === p.element && w.pieces.length === 1); return k < 0 ? null : left.splice(k, 1)[0]; });
     if (own.every(Boolean)) items = [{ picture: null, pieces: list.map((p) => ({ part: p.part, colour: p.colour, at: combine(inverse(list[0].at), p.at) })), at: null }, ...left];
+  }
+  // A window comes with its glass in it, as the box beside the step shows it.
+  if (!now) for (const frame of [...items]) {
+    const alone = (i) => i.pieces.length === 1 && !i.at, glass = alone(frame) && items.find((i) => alone(i) && windowOf(frame.pieces[0].part, i.pieces[0].part));
+    if (glass) items = items.filter((i) => i !== glass).map((i) => (i === frame ? { ...frame, window: true, pieces: [...frame.pieces, ...glass.pieces] } : i));
   }
   const elementFor = (p) => wanted.find((w) => w.pieces[0].part === p.part && w.pieces[0].colour === p.colour);
   const asOne = (list) => ({ picture: null, pieces: list.map((p) => ({ ...p, at: combine(inverse(list[0].at), p.at) })), at: null });
@@ -136,7 +144,7 @@ function likely(set, booklet, step, { prior }) {
 export async function handSession({ set, booklet, step, alone, split, small, join: joining }, pack, nameOf) {
   if (small) {
     const mine = await lookSmall(set, booklet, step, small), all = [...mine.base, ...mine.items.flatMap((i) => i.pieces)], join = {}, edges = {};
-    const tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.reach === undefined ? [] : [c.reach]), ...(c.axle ? [1] : [])]), line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`;
+    const line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`;
     for (const { part } of all) if (!join[part]) { try { join[part] = tell(connectors(part)); } catch { join[part] = []; } try { edges[part] = tell(corners(part)); } catch { edges[part] = []; } }
     return {
       base: { ...await pack(mine.base.map(line).join('\n') || '0 Empty'), pieces: mine.base.map((p) => ({ ...p, piece: line(p).slice(2) })) },
@@ -149,11 +157,11 @@ export async function handSession({ set, booklet, step, alone, split, small, joi
   const mine = await look(set, booklet, step, alone ?? (found.length > 0 && !!found[0].alone), split, joining), { base, items, files } = mine;
   const printed = (mine.now ?? mine.before ?? mine.prior)?.text.match(/^0 !PRINTED \S+ .*$/m)?.[0] ?? '';
   const line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`, all = [...base.all.map(pieceOf), ...items.flatMap((i) => i.pieces)];
-  const join = {}, edges = {}, tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.reach === undefined ? [] : [c.reach]), ...(c.axle ? [1] : [])]);
+  const join = {}, edges = {};
   for (const { part } of all) if (!join[part]) { try { join[part] = tell(connectors(part)); } catch { join[part] = []; } try { edges[part] = tell(corners(part)); } catch { edges[part] = []; } }
   return {
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },
-    items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins && !n ? `The part that was built apart, ${i.pieces.length} pieces` : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
+    items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins && !n ? `The part that was built apart, ${i.pieces.length} pieces` : i.window ? 'Window with its glass' : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
     connectors: join, corners: edges, places: mine.joinsApart && mine.joins ? [] : found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, canJoin: mine.joinsApart, joining: mine.joinsApart && mine.joins, unknown: mine.unknown, stamp: mine.stamp,
     pictures: smallNames(step, readSubsteps(ROOT, set, booklet, step)), exists: !!mine.now, joins: mine.joins, later: [...files.keys()].filter((n) => after(step, n)).length,
   };
@@ -164,7 +172,7 @@ export function handCheck({ mine, others }) {
   const ok = (l) => Array.isArray(l) && l.length < 3000 && l.every((p) => /^[\w-]+$/.test(p?.part) && isAt(p.at));
   if (!ok(mine) || !ok(others)) throw bad('Bad pieces');
   let worst = null;
-  for (const a of mine) for (const b of others) { const o = overlap(a, b, 1); if (o.count && o.depth > (worst?.depth ?? 1.5)) worst = { depth: o.depth, part: b.part, colour: b.colour }; }
+  for (const a of mine) for (const b of others) { const glass = [[a, b], [b, a]].some(([f, g]) => windowOf(f.part, g.part) && Math.hypot(...f.at.slice(0, 3).map((v, k) => v - g.at[k])) < 1), o = overlap(a, b, 1); if (!glass && o.count && o.depth > (worst?.depth ?? 1.5)) worst = { depth: o.depth, part: b.part, colour: b.colour }; }
   return worst;
 }
 const isAt = (at) => {

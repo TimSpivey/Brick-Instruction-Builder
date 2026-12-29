@@ -22,7 +22,8 @@ import { shape, place, combine, inverse, turned, draw, layer, partLines, fit, pr
 import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, fillClear, unring, isRed, turnSigns, redFaces, paintedArrows, fillWhite, fillStickers, redArrows, arrowHeads } from './page-labels.js';
 import { pictures as findPictures } from './page-pictures.js';
 import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
-import { buildAssembly, swingDoor } from './assembly.js';
+import { tilted as swungGlass, windowOf } from './windows.js';
+import { buildAssembly, swingDoor, windowIn } from './assembly.js';
 import { placeUnits, moved, landing } from './place-units.js';
 import { hingeOf, isTop, swing, sideways, ontoHinges, hung } from './hinges.js';
 import { takeLifted, recogniseLifted, seat } from './lifted.js';
@@ -287,6 +288,7 @@ function keepingEach(photos, pieces, build) {
     }
   }
 }
+let windowed = false; // a window was put together with its glass
 let doorway = null; // how the door of an assembly hangs, when it has one
 let benched = null, twice = 1, wheels = null;
 if (!opening && !joins && regions.length > 1) {
@@ -502,7 +504,16 @@ if (!opening) {
     if (quick) console.log(`  Box${times > 1 ? `, ${times} times` : ''}: ${quick.made.map((p) => `${p.part} ${p.at.slice(0, 3).join(',')}`).join('; ')}, explains ${quick.score.toFixed(3)} of its picture`);
     if (quick?.score > 0.7) { const all = [...loose]; for (const p of quick.made) all.splice(all.findIndex((o) => o.element === p.element), 1); quick.left = all; }
     const labelled = (times > 1 ? share : loose).map((p) => ({ ...p, label: paletteOf.get(p.colour) })), quickly = quick?.score > 0.7 && !handStart(keptOnes, new Set(smallOnes.map((p) => p.box)).size, labelled);
-    const { built: made, left } = keepingEach(photos, labelled, (start, stages) => (quickly ? { built: quick.made, left: quick.left } : buildAssembly(crops, labelled, views, clear, console.log, { start, stages })));
+    const { built: made, left } = keepingEach(photos, labelled, (start, stages) => {
+      if (quickly) return { built: quick.made, left: quick.left };
+      try { return buildAssembly(crops, labelled, views, clear, console.log, { start, stages }); }
+      catch (error) {
+        const window = crops.length === 1 && !start && windowIn(crops[0], labelled, views, console.log);
+        if (window) windowed = true;
+        if (!window) throw error;
+        return window;
+      }
+    });
     if (times > 1 && !quickly) { left.splice(0, left.length, ...loose); for (const p of made) left.splice(left.findIndex((o) => o.element === p.element), 1); }
     // The same piece with different prints: each spot gets the element whose picture in the parts box looks most like it.
     for (const [, same] of Map.groupBy(made.filter((p) => p.shown), (p) => `${p.part} ${p.colour}`)) {
@@ -813,6 +824,12 @@ if (ghost && begins && blobs.length && blobs.length < units.length) {
 const large = shrink(whole, Math.max(360, Math.max(whole.box[2] - whole.box[0], whole.box[3] - whole.box[1]) / 2)), line = !settles && !plain && whole.labels.includes(RED), matches = plain && !settles && !threaded && !onPole; // matches: the page tells by itself what is new
 large.cut = Boolean(rect) && rect[3] > region.rect[3] - 1; // the picture runs off the bottom of the page
 if (large.cut && plain) for (const p of [{ ...whole, from: Math.floor(whole.box[3]) - 2 }, { ...large, from: large.h - 6 }]) for (let i = p.from * p.w; i < p.labels.length; i++) p.labels[i] = UNSURE;
+// Or off its left or right side (step 49 of build 2 of booklet 1 of 60494). What is beyond the edge says nothing.
+large.sides = rect ? [rect[0] < region.rect[0] + 1, rect[2] > region.rect[2] - 1] : [false, false];
+if (large.sides.includes(true)) {
+  console.log(`  The picture runs off the ${large.sides[0] ? large.sides[1] ? 'left and right sides' : 'left side' : 'right side'} of the page`);
+  for (const [p, room] of [[whole, 2], [large, 1]]) p.labels.forEach((_, i) => { const x = i % p.w; if (large.sides[0] && x < p.box[0] + room || large.sides[1] && x >= p.box[2] - room) p.labels[i] = UNSURE; });
+}
 // The first pieces of a model of its own can be drawn joined already, and then the whole picture is new (step 11 of the cabin of 60494).
 if (!opening && !line && !settles && !matches && !begins) throw new Error('No red line around a new piece in this picture');
 // Without a red line, the new piece may hide what is already built wherever its color shows.
@@ -1366,10 +1383,61 @@ const folded = () => {
   if (next) best.duel = duelOf(best, next);
   return list;
 };
+// Windows that were built in boxes of their own go on the studs, often side by side within one red line, and the glass of some stands open (step 49 of build 2 of 6650709.pdf).
+function glaze() {
+  const own = units.map((u) => u.map((p) => ({ ...p, label: paletteOf.get(p.colour) }))), fit = redFit(built, view.camera, { ...large, labels: large.printed ?? large.labels }), bodies = built.map((p) => body(p.part, p.at));
+  const open = (u, deg) => [own[u][0], { ...own[u][1], at: combine(own[u][0].at, swungGlass(deg)) }], put = (o) => moved(open(o.u, o.deg), o.q, o.move);
+  const clear = (a, b) => { const o = overlap({ part: a[0].part, at: a[0].at }, b[0], 1); return !o.count || o.depth < 2; };
+  const seen = (set) => { const parts = set.map(put), model = parts.flat(), s = fit.look(model); return s && { set, ...s, ...judge({ model: [...built, ...model], follows: s.follows }, view.camera), rank: s.rank }; };
+  // Its middle lies within what the red line takes in.
+  const reds = [...(large.printed ?? large.labels).keys()].filter((i) => (large.printed ?? large.labels)[i] === RED), xs = reds.map((i) => i % large.w).sort((a, b) => a - b), ys = reds.map((i) => Math.floor(i / large.w)).sort((a, b) => a - b), ends = [xs[0], ys[0], xs.at(-1), ys.at(-1)];
+  const inside = (o) => { const [p] = put(o), [x, y] = project(place(p.at, [0, 36, 0]), view.camera), X = view.camera.x + x * view.camera.scale, Y = view.camera.y + y * view.camera.scale; return X > ends[0] && X < ends[2] && Y > ends[1] && Y < ends[3]; };
+  const t0 = performance.now();
+  const better = (a, b) => b.score + b.follows - a.score - a.follows;
+  const lists = own.map((unit, u) => [0, 1, 2, 3].flatMap((q) => joinSpots(bodies, moved([unit[0]], q, [0, 0, 0]).map((p) => body(p.part, p.at))).map((o) => ({ u, q, deg: 0, move: o.move, covers: o.covers, holds: o.holds })))
+    .filter((o) => o.covers.length >= (own[u][0].part.startsWith('60593') ? 2 : 4) && inside(o)).map((o) => seen([o])).filter(Boolean).sort((a, b) => b.follows - a.follows).slice(0, 10).map((o) => o.set[0]));
+  console.log(`  Places for the windows: ${lists.map((l) => l.length).join(', ')}; ${Math.round(performance.now() - t0)} ms`);
+  let sets = [[]];
+  for (const list of lists) sets = sets.flatMap((set) => list.filter((o) => set.every((s) => clear(put(s), put(o)))).map((o) => [...set, o]));
+  let list = sets.map(seen).filter(Boolean).sort(better).slice(0, 4);
+  // Under glass that stands open there is a gap, and the red line goes around that as well.
+  const camera = toWhole(view.camera), printed = whole.printed ?? whole.labels, { w, h } = whole;
+  const enclosed = (drawn) => { // the empty places that nothing leads to from outside
+    const out = new Uint8Array(w * h), next = [0];
+    out[0] = 1;
+    while (next.length) { const n = next.pop(), x = n % w; for (const m of [x ? n - 1 : -1, x < w - 1 ? n + 1 : -1, n - w, n + w]) if (m >= 0 && m < w * h && !out[m] && !drawn[m]) { out[m] = 1; next.push(m); } }
+    return out.map((v, n) => (v || drawn[n] ? 0 : 1));
+  };
+  const near = (all, n, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (all(n + dy * w + dx)) return true; return false; };
+  const gapOf = (s, reach = Math.round(1.2 * SCALE)) => {
+    const inner = enclosed(draw([put(s)[0]], camera, w, h)), red = [];
+    inner.forEach((v, n) => { if (v && printed[n] === RED && !near((m) => !inner[m], n, reach)) red.push(n); });
+    if (red.length < 10 * SCALE) return null; // no red line in the opening: it is closed
+    const look = (deg) => {
+      const gap = enclosed(draw(put({ ...s, deg }), camera, w, h)), edge = [], on = new Uint8Array(w * h);
+      gap.forEach((v, n) => { if (v && !(gap[n - 1] && gap[n + 1] && gap[n - w] && gap[n + w])) { edge.push(n); on[n] = 1; } });
+      return { deg, fits: edge.length < 10 * SCALE ? 0 : Math.min(edge.filter((n) => near((m) => printed[m] === RED, n, 2)).length / edge.length, red.filter((n) => near((m) => on[m], n, reach)).length / red.length) };
+    };
+    const best = (all) => all.map(look).sort((a, b) => b.fits - a.fits)[0];
+    let found = best([-75, -60, -50, -40, -30, -20, -10, 10, 20, 30, 40, 50, 60, 75]);
+    for (const by of [5, 2.5, 1]) found = best([-by, 0, by].map((d) => found.deg + d));
+    return found;
+  };
+  if (list[0]?.follows > 0.5) list = list.map((o) => ({ ...o, set: o.set.map((s) => {
+    const gap = windowOf(own[s.u][0].part, own[s.u][1].part).tilts && gapOf(s);
+    if (gap) console.log(`  The glass of the window at ${s.move.map((v) => Math.round(v * 10) / 10).join(',')} fits the red line in it when it is ${gap.deg} degrees open: ${gap.fits.toFixed(3)}`);
+    return gap && gap.fits > 0.6 ? { ...s, deg: gap.deg } : s;
+  }) })).map((o) => ({ ...o, ...seen(o.set) })).sort(better);
+  for (const o of list.slice(0, 5)) console.log(`  Windows ${o.set.map((s) => `at ${s.move.map((v) => Math.round(v * 10) / 10).join(',')} turn ${s.q}${s.deg ? `, ${s.deg} degrees open` : ''}`).join('; ')}: red line ${o.follows.toFixed(3)}, colors ${o.colours.toFixed(3)}, agreement ${o.score.toFixed(3)}`);
+  if (!(list[0]?.follows > 0.5)) return [];
+  units = list[0].set.map((s) => open(s.u, s.deg));
+  return list.slice(0, 5).map((o) => ({ ...o, placed: o.set.map((s) => ({ unit: s.u, q: s.q, move: s.move, level: 'on top', covers: s.covers, holds: s.holds })) }));
+}
 const asBuilt = units[0]; // before any other way to turn it is tried
 const stemmed = !pulledPeg && line && !joins && units.length === 1 && units[0].some((p) => stalk(p.part)); // no studs hold it, so it has a way of its own below
 const roof = line && !joins && !onPole && ontoHinges(built, units); // onto hinges that are there already, at an angle
-let options = matches ? matched() : stemmed || pulledPeg || onPole || roof ? [] : tilts.length ? tilted() : folds.length ? folded() : chained ? hungChain(view.camera) : slow && !line ? [] : line || begins && !units.length ? (crooked.length ? followCrooked(view.camera) : units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
+const glazed = windowed && line && !joins && !slow && units.length < 4 && units.every((u) => u.length === 2 && windowOf(u[0].part, u[1].part)) ? glaze() : []; // windows with their glass
+let options = glazed.length ? glazed : matches ? matched() : stemmed || pulledPeg || onPole || roof ? [] : tilts.length ? tilted() : folds.length ? folded() : chained ? hungChain(view.camera) : slow && !line ? [] : line || begins && !units.length ? (crooked.length ? followCrooked(view.camera) : units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
 if (units.length && !line && !matches && !settles && !pulledPeg && (!options.length || options[0].score < GOOD)) {
   if (!slow) { console.log(`Quick placing does not fit the page (${options[0]?.score.toFixed(3) ?? 'nothing joins'}), so looking from every side`); }
   slow = true; options = thoroughPlace(view.camera);

@@ -2,6 +2,7 @@
 // and a door leaf whose hinge pins stand in the holes at the top and bottom of its frame.
 import { shape, partLines, combine, turned } from './ldraw-shape.js';
 import { hangs } from './shadow.js';
+import { windowOf } from './windows.js';
 
 const size = (part) => { const v = shape(part).triangles.flatMap((t) => t.v); return [0, 1, 2].map((k) => [Math.min(...v.map((c) => c[k])), Math.max(...v.map((c) => c[k]))]); };
 const mid = ([a, b]) => (a + b) / 2, long = ([a, b]) => b - a;
@@ -68,6 +69,7 @@ const hinge = (at, own, well) => ({ x: well.x, z: well.z, y: own[1].map((v) => v
 export function fits(host, guest) {
   const hole = opening(host), own = size(guest), wide = size(host);
   if (!hole) return [];
+  if (windowOf(host, guest)) return [{ kind: 'pane', at: turned(0) }];
   const list = [], over = [0, 1].map((k) => long(own[k]) - long(hole[k]));
   // A pane is a little larger than the hole, and rests on the ledge around it.
   if (over.every((o) => o > -1 && o < 9) && long(own[2]) < 8) {

@@ -11,6 +11,8 @@ export function combine(a, b) {
   return [...place(a, b.slice(0, 3)), ...[0, 1, 2].flatMap((r) => columns.map((c) => c[r]))];
 }
 export const inverse = (m) => { const r = [m[3], m[6], m[9], m[4], m[7], m[10], m[5], m[8], m[11]]; return [...spin([0, 0, 0, ...r], m.slice(0, 3)).map((v) => -v), ...r]; };
+// A hole for the glass of a window is taken once the glass is in it.
+export const openOnly = (list) => { const own = list.filter((c) => c.free); return list.filter((c) => !c.free || !own.some((o) => o.kind !== c.kind && Math.hypot(...o.at.map((v, k) => v - c.at[k])) < 2)); };
 export const moveConnector = (m, c) => ({ ...c, at: place(m, c.at), way: spin(m, c.way), show: place(m, c.show) });
 // A turn about a line through "through", in degrees.
 export function about(through, axis, degrees) {

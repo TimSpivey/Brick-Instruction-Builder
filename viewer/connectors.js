@@ -5,6 +5,7 @@ import { ends } from './ends.js';
 import { pin, mouths } from './pins.js';
 import { plugs } from './plugs.js';
 import { recesses, rods, hangs } from './shadow.js';
+import { windowPins } from './windows.js';
 
 // The corners of a part, for a piece that no stud holds: { kind: "corner", at, way, show }, "way" pointing out of the piece.
 // Only those on its outside count. A round piece has none, so there the middles of its underside and its top stand in for them.
@@ -97,12 +98,18 @@ export function connectors(part) {
     for (let i = list.length - 1; i >= 0; i--) if (near(list[i])) list.splice(i, 1); // not found as well as this
     list.push({ kind: whole ? 'peg' : 'hole', at, way, show: along(at, way, whole ? 0.4 : -0.4) });
   }
+  // The pins of the glass of a window, and the holes for them in its frame.
+  for (const pin of windowPins(part)) {
+    const { at } = pin;
+    for (let i = list.length - 1; i >= 0; i--) if ((list[i].kind === 'peg' || list[i].kind === 'hole') && far(list[i].at, at) < 8) list.splice(i, 1);
+    list.push(pin);
+  }
   // Nothing to go by at all: it is taken to stand on studs with the squares it covers.
   if (!list.length) {
     const points = shape(part).triangles.flatMap((t) => t.v), [x, y, z] = [0, 1, 2].map((k) => points.reduce(([a, b], v) => [Math.min(a, v[k]), Math.max(b, v[k])], [Infinity, -Infinity])), line = ([a, b]) => { const n = Math.max(1, Math.round((b - a) / 20)); return Array.from({ length: n }, (_, i) => (a + b) / 2 + (i - (n - 1) / 2) * 20); };
     if (points.length) for (const u of line(x)) for (const v of line(z)) add('recess', [u, y[1], v], up, [u, y[1] + 0.4, v]);
   }
-  const tidy = (v) => v.map((n) => Math.round(n * 1000) / 1000 + 0), result = list.map((o) => ({ kind: o.kind, ...(o.axle && { axle: true }), at: tidy(o.at), way: tidy(o.way), show: tidy(o.show), ...(o.reach !== undefined && { reach: Math.round(o.reach * 1000) / 1000 }) }));
+  const tidy = (v) => v.map((n) => Math.round(n * 1000) / 1000 + 0), result = list.map((o) => ({ kind: o.kind, ...(o.axle && { axle: true }), ...(o.free && { free: true }), at: tidy(o.at), way: tidy(o.way), show: tidy(o.show), ...(o.reach !== undefined && { reach: Math.round(o.reach * 1000) / 1000 }) }));
   known.set(part, result);
   return result;
 }

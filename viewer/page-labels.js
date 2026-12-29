@@ -177,24 +177,25 @@ export function lay(target, model, camera, colourOf, fresh) {
   const reach = Math.ceil(far * camera.scale) + 2;
   const size = 2 * reach, labels = draw(model, { ...camera, x: reach, y: reach }, size, size), seen = [];
   labels.forEach((l, i) => { if (l) seen.push(i); });
-  const count = seen.length, dotX = new Int32Array(count), dotY = new Int32Array(count), dotIs = new Int32Array(count), isFresh = new Uint8Array(65536), { w: wide, h: high, labels: page } = target, cutOff = !!target.cut;
+  const count = seen.length, dotX = new Int32Array(count), dotY = new Int32Array(count), dotIs = new Int32Array(count), isFresh = new Uint8Array(65536), { w: wide, h: high, labels: page } = target, cutOff = !!target.cut, [offLeft, offRight] = target.sides ?? [];
   for (const v of fresh) if (v !== undefined) isFresh[v] = 1;
   seen.forEach((i, n) => { dotX[n] = i % size - reach; dotY[n] = Math.floor(i / size) - reach; dotIs[n] = labels[i] === DARK ? DARK : colourOf[labels[i]] ?? -1; });
   const at = (x, y, every) => {
-    let same = 0, all = 0, cut = 0;
+    let same = 0, all = 0, cut = 0, beside = 0;
     for (let n = 0; n < count; n += every) {
       // A picture can run off the bottom of the page. What is cut off there says nothing.
       const X = x + dotX[n], Y = y + dotY[n];
       if (cutOff && Y >= high) { cut++; continue; }
+      if (X < 0 ? offLeft : X >= wide && offRight) { beside++; continue; }
       const a = X >= 0 && Y >= 0 && X < wide && Y < high ? page[Y * wide + X] : 0;
       if (a === RED || a === UNSURE) continue;
       // The new piece's color over something else may be the new piece hiding it, so that counts half.
       all++; if (a === dotIs[n]) same++; else if (isFresh[a]) same += 0.5;
     }
-    return cut * 2 < all ? same / Math.max(1, all) : 0;
+    return cut * 2 < all && beside < all ? same / Math.max(1, all) : 0;
   };
   let left = [];
-  for (let y = 0; y < target.h + (target.cut ? reach : 0); y += 3) for (let x = 0; x < target.w; x += 3) left.push({ x, y, score: at(x, y, 61) });
+  for (let y = 0; y < target.h + (target.cut ? reach : 0); y += 3) for (let x = offLeft ? -reach + 3 - reach % 3 : 0; x < target.w + (offRight ? reach : 0); x += 3) left.push({ x, y, score: at(x, y, 61) });
   left = left.sort((p, q) => q.score - p.score).slice(0, 40).map((p) => ({ ...p, score: at(p.x, p.y, 7) })).sort((p, q) => q.score - p.score).slice(0, 6);
   left = left.flatMap((p) => [-2, -1, 0, 1, 2].flatMap((dy) => [-2, -1, 0, 1, 2].map((dx) => ({ x: p.x + dx, y: p.y + dy, score: at(p.x + dx, p.y + dy, 3) })))).sort((p, q) => q.score - p.score);
   return { camera: { ...camera, x: left[0].x, y: left[0].y }, score: at(left[0].x, left[0].y, 1) };

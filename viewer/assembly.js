@@ -12,6 +12,7 @@ import { axes, isShaft, upright, slides } from './axles.js';
 import { closeup, settle } from './closeup.js';
 import { recogniseLifted, seat } from './lifted.js';
 import { hingeOf, swung } from './hinges.js';
+import { windowOf } from './windows.js';
 import { pin, pinned } from './pins.js';
 import { pluggedPairs, pinStacks, standsOn, overPin } from './plugs.js';
 import { fits } from './fits.js';
@@ -120,6 +121,30 @@ function startOf(picture, blob, pieces, camera, clear) {
     }
   }
   return list.sort((a, b) => b.score - a.score || a.q - b.q);
+}
+// A box of its own with only a window in it, its glass still beside it: which of the windows that are left it is, by the look of its frame (step 49 of build 2 of 6650709.pdf).
+export function windowIn(picture, pieces, views, log) {
+  const pairs = pieces.flatMap((frame) => pieces.filter((glass) => windowOf(frame.part, glass.part)).map((glass) => ({ frame, glass }))).filter((o, i, all) => all.findIndex((p) => p.frame.element === o.frame.element && p.glass.element === o.glass.element) === i);
+  if (!pairs.length) return null;
+  // The box can draw it from another angle than the page, and in shades that do not say which piece it is. So only its shape counts, with the opening in it.
+  const blobs = shapes(picture, (v) => v && !skip(v), picture.w * picture.h * 0.01);
+  if (blobs.length < 2) return null;
+  const masks = blobs.map((b) => { const own = new Uint8Array(picture.w * picture.h); for (const i of b.dots) own[i] = 1; return { ...b, own }; });
+  const alike = ({ own, dots: { length }, box: [l, t, r, b] }, frame, camera) => {
+    const [L, T, R, B] = sprite(frame, 0, camera).box, scale = camera.scale * (b - t) / (B - T);
+    if (Math.abs((R - L) * scale / camera.scale / (r - l) - 1) > 0.15 || Math.abs(scale / camera.scale - 1) > 0.35) return 0;
+    const { dots, box } = sprite(frame, 0, { ...camera, scale }), x = Math.round((l + r - box[0] - box[2]) / 2), y = Math.round((t + b - box[1] - box[3]) / 2);
+    let both = 0, all = 0;
+    for (const [dx, dy] of dots) { const X = x + dx, Y = y + dy, i = Y * picture.w + X, on = X >= 0 && Y >= 0 && X < picture.w && Y < picture.h; if (on && skip(picture.labels[i])) continue; all++; if (on && own[i]) both++; }
+    return both / (all + length - both);
+  };
+  const angles = Array.from({ length: 48 }, (_, k) => ({ ...views[0], around: k * 7.5 })).flatMap((c) => [25, 35, 45].map((up) => ({ ...c, up })));
+  const list = pairs.map((o) => ({ ...o, ...angles.flatMap((camera) => masks.map((m) => ({ camera, score: alike(m, o.frame, camera) }))).sort((x, y) => y.score - x.score)[0] })).sort((x, y) => y.score - x.score), [best, next] = list;
+  log(`Box: a window, ${list.map((o) => `${name(o.frame)} with its glass ${o.score.toFixed(3)} (around ${o.camera.around}, up ${o.camera.up})`).join(', ')}`);
+  if (!(best.score > 0.75) || next?.score > best.score - 0.08) return null;
+  const built = [{ ...best.frame, at: turned(0) }, { ...best.glass, at: turned(0) }], left = [...pieces];
+  for (const p of [best.frame, best.glass]) left.splice(left.indexOf(p), 1);
+  return { built, left };
 }
 // How much of a new piece's own outline is printed there, give or take 2 pixels. Clear pieces have little else to go by.
 function outlined(model, piece, camera, { w, h, labels }) {
