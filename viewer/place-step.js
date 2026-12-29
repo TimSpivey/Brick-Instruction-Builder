@@ -1599,13 +1599,18 @@ if (line && !chained && !pulledPeg) {
         const ranked = byNextPicture(near.map((t) => ({ q: t.q, model: best.model.map((m, k) => (k === i ? { ...m, at: turnsOnTheSpot(best.model[i]).find((x) => x.q === t.q).at } : m)) })), step - 1);
         console.log(`    step ${step + 1} shows it: ${ranked.map((t) => `${t.q * 90} on ${(t.next * 100).toFixed()}%`).join(', ')}`);
         if (ranked[0].next > 0.5 && ranked[0].next - ranked[1].next > 0.1) {
+          const same = turnsOnTheSpot(p).find((t) => t.q === ranked[0].q);
+          if (!same) return p;
           best.model[i] = ranked[0].model[i];
-          return ranked[0].q ? { ...p, at: turnsOnTheSpot(p).find((t) => t.q === ranked[0].q).at } : p;
+          return ranked[0].q ? { ...p, at: same.at } : p;
         }
       }
       if (!first.q || first.score - second.score < 0.01) return p;
+      // A piece that swings along with a door does not have the same turns by itself as in the model.
+      const same = turnsOnTheSpot(p).find((t) => t.q === first.q);
+      if (!same) return p;
       best.model[i] = { ...best.model[i], at: first.at };
-      return { ...p, at: turnsOnTheSpot(p).find((t) => t.q === first.q).at };
+      return { ...p, at: same.at };
     });
     // A pane stands in its frame, so it turns along with it.
     before1.forEach((p, k) => {

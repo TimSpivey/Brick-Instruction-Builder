@@ -92,6 +92,8 @@ export function redPieces({ w, h, labels }, piece, wide, least) {
     if (dots.length > least) { for (const i of dots) labels[i] = piece; big.push(span(dots)); }
     else rest.push(dots);
   }
+  // A few dull pixels on the edge of an arrow are no red piece for it to lie along (step 15 of booklet 2 of 60494).
+  if (!big.length && labels.reduce((n, v) => n + (v === piece), 0) < 40) return;
   // A narrow face of the same piece lies all along it, where an arrow only touches it with its tip.
   const near = (i) => { for (let y = -8; y <= 8; y += 2) for (let x = -8; x <= 8; x += 2) if (labels[i + y * w + x] === piece) return true; return false; };
   // The side of a round piece is as wide as its top.

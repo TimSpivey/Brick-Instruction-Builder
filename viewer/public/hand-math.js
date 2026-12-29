@@ -28,7 +28,7 @@ export function meet(a, b) {
   if (!MALE.includes(a.kind)) return MALE.includes(b.kind) ? meet(b, a)?.toReversed() ?? null : null;
   if ((a.kind === 'stud' || a.kind === 'hollow') && (b.kind === 'recess' || b.kind === 'tube')) return [a, b];
   if (a.kind === 'peg' && b.kind === 'hole') return [a, b];
-  if (a.kind === 'peg' && b.kind === 'clip') return a.reach === undefined ? null : [a, b]; // a clip holds a bar, not a Technic pin
+  if (a.kind === 'peg' && b.kind === 'clip') return a.reach === undefined || a.axle ? null : [a, b]; // a clip holds a bar, not a Technic pin or axle
   const top = (s) => ({ ...s, at: s.at.map((v, k) => v + 4 * s.way[k]), way: s.way.map((v) => -v) });
   if (a.kind === 'peg' && b.kind === 'hollow') return [a, top(b)];
   if (a.kind === 'hollow' && b.kind === 'peg') return [top(a), b];

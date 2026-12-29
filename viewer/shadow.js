@@ -9,9 +9,12 @@ const LIBRARY = path.join(import.meta.dirname, '..', 'ldraw-shadow');
 export const hasShadow = () => fs.existsSync(path.join(LIBRARY, 'parts'));
 const FLAT = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], size = (v) => Math.hypot(...v);
 
+// Pins drawn in the parts library that this one forgot. They are as long as the usual one, and start at the same spot.
+const SAME = new Map(['connect10', 'confric4', 'confric6', 'confric12'].map((n) => [`${n}.dat`, 'connect.dat']));
 const files = new Map();
 function lines(name) {
-  const key = name.toLowerCase().replaceAll('\\', '/');
+  let key = name.toLowerCase().replaceAll('\\', '/');
+  if (SAME.has(key) && !fs.existsSync(path.join(LIBRARY, 'p', key))) key = SAME.get(key);
   if (!files.has(key)) {
     const file = ['parts', 'p'].map((d) => path.join(LIBRARY, d, key)).find((f) => fs.existsSync(f));
     files.set(key, !file ? [] : fs.readFileSync(file, 'utf8').split(/\r?\n/).flatMap((l) => {

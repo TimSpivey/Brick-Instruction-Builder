@@ -27,7 +27,7 @@ export function createByHand(source, view) {
       if (!response.ok) throw new Error(await response.text());
       const answer = await response.json();
       if (mine !== turn) return;
-      const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9), reach: n[9] }))])), cut = read(answer.connectors), edges = read(answer.corners);
+      const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9), reach: n[9], ...(n[10] && { axle: true }) }))])), cut = read(answer.connectors), edges = read(answer.corners);
       const dotsOf = (pieces) => pieces.flatMap((p) => cut.get(p.part).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
       const cornersOf = (pieces) => pieces.flatMap((p) => (edges.get(p.part) ?? []).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
       const items = answer.items.map((i) => ({ ...i, was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
@@ -68,7 +68,7 @@ export function createByHand(source, view) {
     if (item) {
       await small.open({ text: item.text });
       if (session !== s || s.current !== item) return;
-      belowSmall = !item.byCorner && (s.joins || !item.dots.some((d) => isStud(d) && d.way[1] < -0.9)); // without studs on top, its recesses are what matters, and a finished part mostly goes on with its underside
+      belowSmall = !item.byCorner && (s.joins && item.pieces.length > 1 || !item.dots.some((d) => isStud(d) && d.way[1] < -0.9)); // without studs on top, its recesses are what matters, and a finished part mostly goes on with its underside
       small.lookFrom(belowSmall);
       render();
     }
@@ -200,8 +200,9 @@ export function createByHand(source, view) {
     move([...current.at.slice(0, 3).map((v, k) => v + (mine ? 1 : -1) * (slid - now) * way[k]), ...current.at.slice(3)], [{ ...first, met: first.met.map(back), slid }]);
     redo();
   }
-  $('hand-slide-back').onclick = () => slide(-4);
-  $('hand-slide-on').onclick = () => slide(4);
+  $('hand-slide-back').onclick = () => slide(-2);
+  $('hand-slide-on').onclick = () => slide(2);
+  $('hand-slide-at').oninput = () => slide(Number($('hand-slide-at').value) - (session.current.pairs[0].slid ?? 0));
   const heart = (item) => { const p = item.dots.map((d) => d.at), mid = p.length ? [0, 1, 2].map((k) => (Math.min(...p.map((v) => v[k])) + Math.max(...p.map((v) => v[k]))) / 2) : [0, 0, 0]; return place(item.at, mid); };
   $('hand-begin').onclick = begin;
   $('hand-turn').onclick = () => rotate(session.current.pairs.find((p) => p.mine.kind !== 'corner')?.met[1].way ?? [0, 1, 0], 90);
@@ -252,6 +253,7 @@ export function createByHand(source, view) {
   $('hand-below').onclick = () => { below = !below; view.lookFrom(below); render(); };
   $('hand-stage-below').onclick = () => { belowSmall = !belowSmall; small.lookFrom(belowSmall); render(); };
   $('hand-alone').onchange = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) { $('hand-alone').checked = session.alone; return; } start({ alone: $('hand-alone').checked ? 'yes' : 'no' }); };
+  $('hand-join').onchange = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) { $('hand-join').checked = session.joining; return; } start($('hand-join').checked ? { join: 'yes' } : {}); };
   $('hand-split').onclick = async () => {
     const at = session.items.flatMap((i) => i.pieces.map((p) => i.at && combine(i.at, p.at))), { options } = session, { dirty } = session;
     await start({ ...options, split: '' });
@@ -287,7 +289,7 @@ export function createByHand(source, view) {
   }
   $('hand-cancel').onclick = () => { if (sureToDrop()) close(); };
   $('hand-save').onclick = async () => {
-    const s = session, body = { ...(s.small && { small: s.small }), ...(s.options.alone || s.alone ? { alone: s.alone } : {}), ...('split' in s.options && { split: true }), stamp: s.stamp, places: s.items.map((i) => i.at) };
+    const s = session, body = { ...(s.small && { small: s.small }), ...(s.options.alone || s.alone ? { alone: s.alone } : {}), ...('split' in s.options && { split: true }), ...('join' in s.options && { join: true }), stamp: s.stamp, places: s.items.map((i) => i.at) };
     s.saving = true;
     say(s.small ? 'Saving…' : 'Saving, and finding how the model stands on the page. This can take a minute…');
     render();
@@ -310,9 +312,12 @@ export function createByHand(source, view) {
     $('hand-piece').hidden = !item;
     $('hand-piece').classList.toggle('wide', item?.pieces.length > 6); // a whole part of the model needs room for its studs
     $('hand-starts').hidden = !s?.canStart;
+    $('hand-joins').hidden = !s?.canJoin || !!s.small;
     $('hand-split').hidden = !s || s.joins || !s.items.some((i) => i.pieces.length > 1);
     if (!item) return;
     $('hand-alone').checked = s.alone;
+    $('hand-join').checked = !!s.joining;
+    $('hand-join').disabled = s.saving || s.joining && !('join' in s.options);
     $('hand-items').hidden = false;
     $('hand-items').replaceChildren(...s.items.map((i, n) => {
       const button = make('button', { type: 'button', disabled: s.saving, title: i.name, onclick: () => { say(''); hold(i); } },
@@ -341,6 +346,9 @@ export function createByHand(source, view) {
     $('hand-over').hidden = !(item.at && !item.pairs.length || clip || over || only?.mine.kind === 'corner');
     $('hand-little').hidden = !(only && round(only));
     $('hand-slide').hidden = !reach;
+    $('hand-slide-at').max = reach;
+    $('hand-slide-at').value = only?.slid ?? 0;
+    $('hand-slide-at').disabled = s.saving;
     $('hand-over').disabled = $('hand-little').disabled = s.saving;
     $('hand-slide-back').disabled = s.saving || !(only?.slid > 0);
     $('hand-slide-on').disabled = s.saving || (only?.slid ?? 0) >= reach;

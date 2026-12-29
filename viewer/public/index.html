@@ -90,13 +90,14 @@
       <div class="tools" id="hand-body">
       <div id="hand-small" hidden></div>
       <div id="hand-items"></div>
+      <label id="hand-joins"><input type="checkbox" id="hand-join"> The part that was built apart goes on the rest of the model in this step</label>
       <p id="hand-text" role="status"></p>
       <span class="stepper" id="hand-place"><button id="hand-place-before">Back</button><span id="hand-place-text"></span><button id="hand-place-next">Show</button></span>
       <button id="hand-begin" title="Puts it on the empty canvas" hidden>Start with this piece</button>
       <button id="hand-turn" title="A quarter turn about the stud it is on">Turn a quarter</button>
       <button id="hand-little" title="Turns it a little about the pin or bar">Turn 15°</button>
       <button id="hand-over" title="End for end">Turn over</button>
-      <span class="stepper" id="hand-slide"><button id="hand-slide-back" title="Back along the bar">◀</button><span>Slide</span><button id="hand-slide-on" title="Further along the bar">▶</button></span>
+      <span class="stepper" id="hand-slide"><button id="hand-slide-back" title="Back along the bar">◀</button><label>Slide <input type="range" id="hand-slide-at" min="0" step="1" aria-label="How far along"></label><button id="hand-slide-on" title="Further along the bar">▶</button></span>
       <button id="hand-back" title="Forget the pair that was clicked last">Undo last pair</button>
       <button id="hand-off" title="Take this piece off the model again">Take off</button>
       <button id="hand-below" title="Look at the model from below, where the recesses are">From below</button>

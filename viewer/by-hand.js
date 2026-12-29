@@ -47,7 +47,8 @@ const shut = (rows, inner) => {
 const HEAD = /^0 (FILE |Step \d+ of |Name: |\/\/ (Placed |!PRINTED |!APART |Left out: )|!PRINTED |!APART )/;
 
 // What is there before this step's pieces, and which pieces those are. "alone": the step starts a model of its own, beside the one before.
-async function look(set, booklet, step, alone, split) {
+// "join": the part that was built apart goes on the rest of the model in this step, besides the pieces that the step adds.
+async function look(set, booklet, step, alone, split, join) {
   if (!/^\w+$/.test(set ?? '') || !/^[\w-]+\.pdf$/i.test(booklet ?? '') || !Number.isInteger(step) || step < 1) throw bad('Unknown step');
   const data = path.join(ROOT, 'data', set), scan = json(path.join(data, 'scan.json')).booklets?.find((b) => b.booklet === booklet), own = scan?.steps.find((s) => s.step === step);
   if (!own) throw bad('Unknown step');
@@ -63,12 +64,13 @@ async function look(set, booklet, step, alone, split) {
   const wanted = listed.flatMap((p) => { const e = elementOf(p), known = parts[e]; if (!known?.part) { unknown.push(e ?? 'without a number'); return []; } return Array.from({ length: p.quantity }, () => ({ element: e, picture: `${p.picture}`, pieces: [{ part: known.part, colour: known.colour, at: EYE }], at: null })); });
 
   const priorApart = prior ? apartOf(prior.text) : [], nowApart = now && apartOf(now.text);
-  const joins = !listed.length && priorApart.length > 0;
+  const none = !listed.length && priorApart.length > 0; // without pieces of its own that is all it can be
+  const joined = !none && !!now && !isFirst(step) && nowApart.length < priorApart.length, waiting = now && !joined ? nowApart : priorApart, joins = none || waiting.length > 0 && (joined || !!join);
   if (!listed.length && !joins && !now) throw bad('This step adds no pieces, so there is nothing to place');
   if (now) alone = !isFirst(step) && nowApart.length > priorApart.length;
   alone = !!alone && !joins && !isFirst(step);
-  const waits = joins ? await read(priorApart.at(-1)) : null;
-  if (joins && !waits) throw bad(`The model of ${stepName(priorApart.at(-1))}, which this one joins, is not there`);
+  const waits = joins ? await read(waiting.at(-1)) : null;
+  if (joins && !waits) throw bad(`The model of ${stepName(waiting.at(-1))}, which this one joins, is not there`);
   const apart = joins ? apartOf(waits.text) : alone ? [...priorApart, step - 1] : priorApart;
   const before = joins ? waits : alone ? null : prior;
 
@@ -79,7 +81,12 @@ async function look(set, booklet, step, alone, split) {
     if (own.every(Boolean)) items = [{ picture: null, pieces: list.map((p) => ({ part: p.part, colour: p.colour, at: combine(inverse(list[0].at), p.at) })), at: null }, ...left];
   }
   const elementFor = (p) => wanted.find((w) => w.pieces[0].part === p.part && w.pieces[0].colour === p.colour);
-  if (now) {
+  const asOne = (list) => ({ picture: null, pieces: list.map((p) => ({ ...p, at: combine(inverse(list[0].at), p.at) })), at: null });
+  if (joins && !none && !joined) {
+    // Either the step is done already but for joining, or its own pieces come with the part.
+    base = await open(waits.file, waits.text);
+    items = now ? [asOne((await readPlacements(now.file, now.text)).map(pieceOf))] : [asOne((await readPlacements(prior.file, prior.text)).map(pieceOf)), ...items];
+  } else if (now) {
     const model = await open(now.file, now.text), fresh = compare(before ? await readPlacements(before.file, before.text) : [], model.all).fresh, mine = [];
     base = { inner: model.inner, all: [], rows: [] };
     for (const r of model.rows) {
@@ -98,7 +105,7 @@ async function look(set, booklet, step, alone, split) {
   if (split && !joins) items = items.flatMap((i) => (i.pieces.length < 2 ? [i] : i.pieces.map((p) => ({ picture: elementFor(p)?.picture ?? null, pieces: [{ ...p, at: EYE }], at: i.at && combine(i.at, p.at) }))));
   // "0 STEP" keeps the order the pieces were placed in: one after each of them.
   const kept = base.rows.filter((r, i, all) => !HEAD.test(r.row) && !(/^0 STEP/.test(r.row) && !all.slice(0, i).findLast((o) => o.pieces.length || /^0 STEP/.test(o.row))?.pieces.length));
-  return { files, wanted, base: { ...base, rows: kept }, items, joins, alone, apart, unknown, now, prior, before, regions, stamp: stampOf(`${now?.text ?? ''}|${before?.text ?? ''}|${prior?.text ?? ''}`), stuck: before?.text.match(/^0 !STICKERS .*$/m)?.[0] };
+  return { files, wanted, joinsApart: waiting.length > 0 && !none, base: { ...base, rows: kept }, items, joins, alone, apart, unknown, now, prior, before, regions, stamp: stampOf(`${now?.text ?? ''}|${before?.text ?? ''}|${prior?.text ?? ''}`), stuck: before?.text.match(/^0 !STICKERS .*$/m)?.[0] };
 }
 
 // One small picture of a step: on what the picture before it leads to go the pieces that this one adds.
@@ -126,10 +133,10 @@ function likely(set, booklet, step, { prior }) {
 }
 
 // pack(text) gives a model with its parts in one text, nameOf(line) a piece's name.
-export async function handSession({ set, booklet, step, alone, split, small }, pack, nameOf) {
+export async function handSession({ set, booklet, step, alone, split, small, join: joining }, pack, nameOf) {
   if (small) {
     const mine = await lookSmall(set, booklet, step, small), all = [...mine.base, ...mine.items.flatMap((i) => i.pieces)], join = {}, edges = {};
-    const tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.reach === undefined ? [] : [c.reach])]), line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`;
+    const tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.reach === undefined ? [] : [c.reach]), ...(c.axle ? [1] : [])]), line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`;
     for (const { part } of all) if (!join[part]) { try { join[part] = tell(connectors(part)); } catch { join[part] = []; } try { edges[part] = tell(corners(part)); } catch { edges[part] = []; } }
     return {
       base: { ...await pack(mine.base.map(line).join('\n') || '0 Empty'), pieces: mine.base.map((p) => ({ ...p, piece: line(p).slice(2) })) },
@@ -139,15 +146,15 @@ export async function handSession({ set, booklet, step, alone, split, small }, p
     };
   }
   const found = likely(set, booklet, step, { prior: await stepFiles(folderOf(set, booklet)).then(async (f) => (f.has(step - 1) ? { text: await fsp.readFile(f.get(step - 1), 'utf8') } : null)) });
-  const mine = await look(set, booklet, step, alone ?? (found.length > 0 && !!found[0].alone), split), { base, items, files } = mine;
+  const mine = await look(set, booklet, step, alone ?? (found.length > 0 && !!found[0].alone), split, joining), { base, items, files } = mine;
   const printed = (mine.now ?? mine.before ?? mine.prior)?.text.match(/^0 !PRINTED \S+ .*$/m)?.[0] ?? '';
   const line = (p) => `1 ${p.colour} ${p.at.join(' ')} ${p.part}.dat`, all = [...base.all.map(pieceOf), ...items.flatMap((i) => i.pieces)];
-  const join = {}, edges = {}, tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.reach === undefined ? [] : [c.reach])]);
+  const join = {}, edges = {}, tell = (list) => list.map((c) => [c.kind, ...c.at, ...c.way, ...c.show, ...(c.reach === undefined ? [] : [c.reach]), ...(c.axle ? [1] : [])]);
   for (const { part } of all) if (!join[part]) { try { join[part] = tell(connectors(part)); } catch { join[part] = []; } try { edges[part] = tell(corners(part)); } catch { edges[part] = []; } }
   return {
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },
-    items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins ? `The model of ${stepName(step - 1)}, ${i.pieces.length} pieces` : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
-    connectors: join, corners: edges, places: found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, unknown: mine.unknown, stamp: mine.stamp,
+    items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins && !n ? `The part that was built apart, ${i.pieces.length} pieces` : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
+    connectors: join, corners: edges, places: mine.joinsApart && mine.joins ? [] : found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, canJoin: mine.joinsApart, joining: mine.joinsApart && mine.joins, unknown: mine.unknown, stamp: mine.stamp,
     pictures: smallNames(step, readSubsteps(ROOT, set, booklet, step)), exists: !!mine.now, joins: mine.joins, later: [...files.keys()].filter((n) => after(step, n)).length,
   };
 }
@@ -169,9 +176,9 @@ const isAt = (at) => {
 const writeWhole = async (file, text) => { await fsp.mkdir(path.dirname(file), { recursive: true }); await fsp.writeFile(file + '.tmp', text); await fsp.rename(file + '.tmp', file); };
 
 // body: { set, booklet, step, alone, split, stamp, places }: where each item goes, or null for one that is left out.
-export async function saveByHand({ set, booklet, step, alone, split, stamp, places, small }) {
+export async function saveByHand({ set, booklet, step, alone, split, stamp, places, small, join }) {
   if (small) return saveSmall({ set, booklet, step, small, stamp, places });
-  const mine = await look(set, booklet, step, alone, split), { base, items, files, now } = mine;
+  const mine = await look(set, booklet, step, alone, split, join), { base, items, files, now } = mine;
   if (stamp !== mine.stamp) throw bad('The model has just changed. Close this and start again');
   if (!Array.isArray(places) || places.length !== items.length || !places.every((p) => p === null || isAt(p))) throw bad('Bad places');
   if (places.every((p) => p === null)) throw bad('No piece is placed yet');

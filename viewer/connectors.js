@@ -65,7 +65,7 @@ export function connectors(part) {
     const line = axes.filter((b) => b.shaft === a.shaft && !b.round && Math.abs(dot(a.dir, b.dir)) > 0.99 && far(b.at, along(a.at, a.dir, dot(b.at.map((v, k) => v - a.at[k]), a.dir))) < 1).map((b) => dot(b.at.map((v, k) => v - a.at[k]), a.dir));
     for (const [t, way] of [[Math.min(...line), a.dir], [Math.max(...line), minus(a.dir)]]) {
       const at = along(a.at, a.dir, t);
-      if (a.shaft) add('peg', along(at, way, 10), minus(way), along(at, way, -0.4)); // half a stud in, to be moved from there
+      if (a.shaft) { add('peg', along(at, way, 10), minus(way), along(at, way, -0.4), Math.max(0, Math.max(...line) - Math.min(...line) - 10)); if (list.at(-1).kind === 'peg') list.at(-1).axle = true; } // half a stud in, to be slid on from there
       else if (line.length > 1 || dot(way, a.dir) > 0) add('hole', at, way, along(at, way, -0.4));
     }
   }
@@ -102,7 +102,7 @@ export function connectors(part) {
     const points = shape(part).triangles.flatMap((t) => t.v), [x, y, z] = [0, 1, 2].map((k) => points.reduce(([a, b], v) => [Math.min(a, v[k]), Math.max(b, v[k])], [Infinity, -Infinity])), line = ([a, b]) => { const n = Math.max(1, Math.round((b - a) / 20)); return Array.from({ length: n }, (_, i) => (a + b) / 2 + (i - (n - 1) / 2) * 20); };
     if (points.length) for (const u of line(x)) for (const v of line(z)) add('recess', [u, y[1], v], up, [u, y[1] + 0.4, v]);
   }
-  const tidy = (v) => v.map((n) => Math.round(n * 1000) / 1000 + 0), result = list.map((o) => ({ kind: o.kind, at: tidy(o.at), way: tidy(o.way), show: tidy(o.show), ...(o.reach !== undefined && { reach: Math.round(o.reach * 1000) / 1000 }) }));
+  const tidy = (v) => v.map((n) => Math.round(n * 1000) / 1000 + 0), result = list.map((o) => ({ kind: o.kind, ...(o.axle && { axle: true }), at: tidy(o.at), way: tidy(o.way), show: tidy(o.show), ...(o.reach !== undefined && { reach: Math.round(o.reach * 1000) / 1000 }) }));
   known.set(part, result);
   return result;
 }
