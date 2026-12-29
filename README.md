@@ -2,9 +2,31 @@
 
 Builds LDraw models from LEGO instruction booklets, one step at a time, and shows each model next to the printed step so it can be checked.
 
-The first set is **76467**. All four booklets are placed and joined into one model of 739 pieces: step 37 of booklet 6619360 is the finished house. Step 168 of booklet 6619357 has no pieces and no model.
+The goal is an app that builds the LDraw file of a set from its instruction booklets alone, run by one person without help from an AI assistant.
+
+| Set | In this repository |
+| --- | --- |
+| 76467 | All four booklets, joined into one model of 739 pieces. Step 37 of booklet 6619360 is the finished house. Step 168 of booklet 6619357 adds no pieces and has no model. The minifigures are left out. |
+| 60447 | All 75 steps of the truck. Its minifigure is left out. |
+| 60500 | All 108 steps |
+
+Some of these steps were placed or corrected by hand.
 
 LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse this project.
+
+## Where this is going
+
+This is the plan. Except where it says so, it is **not built yet**; the rest of this page describes the app as it is now.
+
+Today the app works from the first step to the last. It has to settle each step before it goes on, so an unsure step stops the build it belongs to, although a later page often shows the answer. The plan is to go through the booklet twice.
+
+1. **Forward pass: find what is possible.** Before anything is placed, the app maps the whole booklet: models, submodels, sub-steps, pieces, and where parts join. The small parts are built first, which the app does already. Then every step gets a list of all its possible answers. A step with several answers does not stop the build.
+2. **Backward pass: rule out what is wrong.** A step with one obvious answer is an **anchor**. It is compared only with the options of the step before it. That settles that step, which then settles the one before it, and so on. The options of different steps are never multiplied with each other, so the work only adds up. If the anchor's piece does not touch the unsure piece, the unsure step is compared with the last step whose piece does touch it.
+3. **Relationships, not only positions.** The app records which bricks and submodels connect, and how. This starts with models and submodels, and is also what tells the backward pass which pieces touch.
+4. **Pending steps.** A step that still has several likely answers stays pending. Any pending step can be opened, in any order. It shows its options with the most likely one first, and locking in the right one makes that step an anchor too, which can settle others.
+5. **A simpler screen.** The viewer has become hard to use and needs a rethink around these ideas. No design has been chosen.
+
+For example, step 10 has two places that fit equally well, and step 11 has only one. If the piece of step 11 can only connect to one of the two, step 10 is settled without a question.
 
 ## Start the viewer
 
@@ -42,6 +64,7 @@ If the app missed where building starts, press **Point out step 1**, go to the p
 | `ldraw-unofficial\` | LDraw parts still waiting for review, used only when the library lacks a part | No, large download |
 | `ldraw-shadow\` | The LDCad Shadow Library: where parts connect. Without it the program goes by the shapes of the parts alone | No, `node get-downloads.js --libraries` fetches it |
 | `ldraw-own\` | Parts drawn in this project because LDraw does not have them: 4652, the hood of set 60447, and 60447-winch-rope, the rope of its winch, wound up. `node ldraw-own\make-4652.js` and `node ldraw-own\make-60447-winch-rope.js` write them again after a size is changed | Yes |
+| `animate\` | Scripts that make a Blender animation of a set being built from its step models | Yes, without the recordings and sounds |
 | `earlier-attempt\` | The first version of this project, in Python, kept for reference | Yes |
 
 ## Scripts
@@ -61,6 +84,8 @@ Run these inside `viewer\`:
 ## Build a whole set
 
 Press **Build this set** in the viewer. It reads the booklets first if that was not done yet, then builds every step that has no model, and shows each one as it is done. It goes on when you close the page, as long as the viewer's own window stays open. **Stop** ends it, and **Carry on building** starts again at the first step without a model. **Build from this step** begins with the build that the open step belongs to, at its first step without a model, and stays with it until it stops. Opening a step where a build stopped shows why.
+
+Building starts with the small parts: the assemblies in the boxes beside all steps that have no model yet, as those need nothing of the model (`place-step.js --parts`). The bar tells how many are ready, and **Next small part** opens the next one that has to be put together by hand. Look the finished ones over, because some come out wrong. Each is used when the building gets to its step.
 
 A step that it cannot do holds up only the build it belongs to: other booklets, and other builds in the same booklet, go on. At the end it lists every place where it stopped, and **Next stop** goes through them. Joining a booklet to the ones before it waits until those are finished.
 
@@ -90,7 +115,6 @@ When a step has small numbered pictures, **Place by hand** shows a button for ea
 - **More pairs:** a second and third pair fix the place and the turn together, also for a piece that stands at an angle. A pair that does not agree with the others is left out, and the viewer says by how much it was off.
 - **Likely places:** where the builder found places but was not sure, **Show** and **Next** go through them, the best one first. You can move the pieces from there.
 - **Use corners:** for a piece that no stud holds. Click a corner on the piece, then the corner on the model it should touch. The piece first lies over the one you clicked; **Turn a quarter** or a second pair of corners sets the turn, and a third one a piece at an angle. A pin or bar also goes into a clip: click its end, then the clip. **Turn over** puts it in from the other side, **Slide** moves it along, and **Turn 15°** turns it round. A hole that goes right through has a dot at both ends, so a piece can go on a pin or axle either way up; **Turn over** swaps the ends.
-- **Small parts first:** building starts with the assemblies in the boxes beside all steps that have no model yet, as those need nothing of the model (`place-step.js --parts`). The bar tells how many are ready, and **Next small part** opens the next one that has to be put together by hand. It is used when the building gets to its step.
 - **Tools and other things minifigures hold:** the purple rings around a handle go with a clip. Click the end of the handle, then the clip; **Slide** moves it up or down, **Turn over** swaps its ends (`grips.js` finds the handles).
 - **Other position on pin:** a long pin holds more than one piece. A piece goes to the first place that is free, and this button moves it to the next one. When a piece ends up inside another, the viewer says so and opens **Move and turn**, which shifts and turns it by any amount.
 - **Slide:** a piece on an axle or bar can go anywhere along it. Click the hole, then the round dot at the end of the axle, and drag the slider or press the arrows beside it.
@@ -135,6 +159,8 @@ Every export is read back and compared with the step's model before it is saved.
 
 ## How a piece is placed
 
+This is how it works now, one step at a time. See "Where this is going" for what will change.
+
 1. The model so far is laid over the printed step, at the angle and size of the step before. If that does not fit, the model was turned, so far always by a multiple of 22.5 degrees.
 2. The view is settled by laying the model's lines over the printed lines, to about a sixth of a point. The booklet's camera looks at the middle of the model from about 200 studs away, so there is a slight perspective.
 3. Each new piece is drawn once in each of its four quarter turns. Trying a stud only means sliding that drawing over the page. It counts what becomes right and wrong, including studs that should be hidden under the model, and how much of the booklet's red line runs along the piece's edge.
@@ -149,13 +175,13 @@ An answer that does not match well enough, or has a rival that fits about as wel
 
 A model with a hinge brick (3831 with 3830) can stand at another angle on the page than in the saved model. `hinge-pose.js` measures that angle on each page. If it is clear, `place-step.js` turns that half to match while it compares and places, then turns it back before it saves, so saved steps keep their own angle.
 
-Some booklets, such as the one of set 60447, draw no line around new pieces. Then the page is compared with the model so far (`page-match.js`): every way to add the pieces in the parts box is drawn with its lines, and the one that explains the page best wins, if no other comes close. Drawing something where the page is bare counts heaviest against it. The model is also tried turned whenever it does not fit, with or without a sign to turn it. Pieces can join by studs, pins, axles, and bars in clips or holes. A piece with a sticker or a print is compared by its outline only, because the page shows other colors on it.
+Some booklets, such as the one of set 60447, draw no line around new pieces. Then the page is compared with the model so far (`page-match.js`): every way to add the pieces in the parts box is drawn with its lines, and the one that explains the page best wins, if no other comes close. Drawing something where the page is bare counts heaviest against it. The model is also tried turned whenever it does not fit, with or without a sign to turn it. A piece with a sticker or a print is compared by its outline only, because the page shows other colors on it.
 
-What still needs a hand there: small assemblies of round pieces, hinged lids, wheels, and pieces that just lie loose, such as the things in a crate.
+What often still needs a hand there: small assemblies of round pieces, hinged lids, and pieces that just lie loose, such as the things in a crate.
 
 A hinge is attached by its base, and its other half is then swung to the angle that fits the step picture best. Whatever is put on that half later tilts with it.
 
-Before a step is written, the step before is checked on its picture: the page must fit better with that step's pieces than without them. Pieces join by studs, which may point up, sideways or at a tilt, or sit half a stud over on a jumper. Clips and bars come next: `earlier-attempt\src\brick_instruction_builder\catalog\connectivity.py` finds those on LDraw parts and is the piece of the earlier attempt most worth reusing.
+Before a step is written, the step before is checked on its picture: the page must fit better with that step's pieces than without them. Pieces join by studs, which may point up, sideways or at a tilt, or sit half a stud over on a jumper. They also join by pins, axles, and bars in clips or holes.
 
 ## Credits
 
