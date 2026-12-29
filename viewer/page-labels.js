@@ -51,6 +51,7 @@ export function label(image, back, palette, keep, line = false, all = false, bes
     if (line && d[i * 4] > 140 && d[i * 4 + 1] < 70 && d[i * 4 + 2] < 80 && !(d[i * 4] < 170 && mine.some((c) => !isRed(c) && near(i * 4, c) < 40 && near(i * 4, c) < near(i * 4, [205, 5, 25])))) { out[i] = RED; continue; }
     // In boxes the arrows can be blue or green, where red would not stand out from the pieces.
     if (all && arrowInk(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) && mine.every((c) => near(i * 4, c) > 45)) { out[i] = RED; continue; }
+    if (!palette.length) { out[i] = DARK; continue; } // every piece is black
     out[i] = palette.map((c, k) => [near(i * 4, c), k + 1]).sort((a, b) => a[0] - b[0])[0][1];
   }
   if (all) return { w, h, labels: out, box: [0, 0, w, h] };

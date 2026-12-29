@@ -37,7 +37,8 @@ export function createByHand(source, view) {
       small ??= createModelView($('hand-stage'));
       session = { ...answer, options, items, baseDots: dotsOf(answer.base.pieces), baseCorners: cornersOf(answer.base.pieces), current: items.find((i) => !i.at) ?? items[0], chosen: null, showing: -1, dirty: false, into: null, saving: false };
       // A new model starts with its largest piece, as the others mostly go on that. Another one can be put first instead.
-      if (!answer.base.pieces.length && items.length && !items.some((i) => i.at)) { session.current = items.reduce((a, b) => (spread(b) > spread(a) ? b : a)); session.current.at = EYE; session.dirty = true; session.current = items.find((i) => !i.at) ?? session.current; }
+      // The first of several small pictures shows only some of the pieces, so there the user takes one.
+      if (!answer.base.pieces.length && items.length && !items.some((i) => i.at) && !(answer.small && answer.pictures.length > 1)) { session.current = items.reduce((a, b) => (spread(b) > spread(a) ? b : a)); session.current.at = EYE; session.dirty = true; session.current = items.find((i) => !i.at) ?? session.current; }
       await Promise.all(items.map((i) => view.setUnit(i.id, i.text, i.at, i === session.current)));
       if (!answer.base.pieces.length) view.resetView();
       say('');
@@ -312,6 +313,7 @@ export function createByHand(source, view) {
       if (session !== s) return;
       if (!s.small) return close(done);
       s.dirty = false;
+      if (!done.next && done.waits) return close();
       told = done.next ? `${s.pictures[s.small - 1].name} is saved. Now ${s.pictures[done.next - 1].name}, or press Cancel and let the app build on from here.` : `${s.pictures[s.small - 1].name} is saved. Now the finished part goes on the model, or press Cancel and let the app place it.`;
       await start(done.next ? { small: done.next } : {});
     } catch (e) { if (session !== s) return; s.saving = false; say(`Not saved: ${e.message}.`.replace(/\.\.$/, '.')); render(); dots(); }

@@ -41,6 +41,8 @@ export function createBuildBar(source) {
     source.open(last.step, last.booklet);
   }
   const stopped = () => status.stopped;
+  // The small parts beside the steps that are left, after the one that is open.
+  const smallNext = () => { const { open = [] } = status.small ?? {}; return open[(open.findIndex((s) => key(s) === key(source)) + 1) % open.length] ?? null; };
   const named = (s) => `${stepName(s.step)}${status.booklets > 1 ? ` of ${source.nameOf(s.booklet)}` : ''}`;
   function render() {
     const { running, stopping, busy, now, stopped, stops, built, total, next } = status, many = stops.length > 1, done = total > 0 && built === total;
@@ -64,6 +66,9 @@ export function createBuildBar(source) {
     $('build-text').textContent = problem || (stopping ? 'Stopping…'
       : running ? `${now.step ? `Building ${named(now)}` : now.doing ?? 'Starting'}, ${time(now.seconds)} so far. ${total ? `${built} of ${total} steps have a model.` : ''}${stops.length ? ` ${many ? `${stops.length} builds` : 'One build'} stopped at a step that needs you; I go on with the rest first.` : ''}${why ? ` I tried ${stepName(why.step)}, and it stopped: ${why.reason}` : ''}`
         : stopped ? `${many ? `${stops.length} builds stopped. This is number ${stops.indexOf(stopped) + 1}. ` : ''}${stopped.step ? `${['guess', 'ghost'].includes(stopped.kind) ? 'Look at' : 'Stopped at'} ${named(stopped)}. ` : ''}${stopped.reason}${stopped.advice ? ` ${stopped.advice}` : ''}${total ? ` ${built} of ${total} steps have a model.` : ''}` : '');
+    const small = !running && !done && status.small, left = small ? smallNext() : null;
+    $('build-small').hidden = !left || source.busy;
+    if (left) { $('build-bar').hidden = false; $('build-text').textContent += `${$('build-text').textContent ? ' ' : ''}${small.ready} of ${small.total} small parts are ready to go on.`; }
     $('build-next').hidden = running || !many;
     $('build-look').hidden = running || !stopped?.step;
     $('build-start').hidden = running || !(['missing', 'failed'].includes(stopped?.kind) && /Point out step 1/.test(stopped.advice));
@@ -95,6 +100,7 @@ export function createBuildBar(source) {
     render();
     if (status.stopped.step && !source.busy) source.open(status.stopped.step, status.stopped.booklet);
   };
+  $('build-small').onclick = () => { const s = smallNext(); if (s) source.hand(s.step, s.booklet, { small: s.small }); };
   $('build-look').onclick = () => source.open(status.stopped.step, status.stopped.booklet);
   // The last step of a booklet can show the finished model and add nothing: then it is the step before that has the model.
   const modelStep = (booklet, step) => (status?.set === source.set && status.finished && key(status.finished) === key({ booklet, step }) ? step - 1 : step);

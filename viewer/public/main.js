@@ -43,7 +43,7 @@ const buildBar = createBuildBar({
   get step() { return state.step; },
   save: (body) => post('/api/build', body),
   open: (step, booklet) => (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)),
-  hand: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step) placeByHand(); },
+  hand: async (step, booklet, options) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step) placeByHand(options); },
   paint: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await (booklet === fileName() ? openStep(step) : openBooklet(`${setName()}/${booklet}`, 1, step)); if (state.step === step && !byHand.open) painter.begin(); },
   get busy() { return byHand.open || painter.open; },
   nameOf: (booklet) => bookletName(`${setName()}/${booklet}`).toLowerCase(),

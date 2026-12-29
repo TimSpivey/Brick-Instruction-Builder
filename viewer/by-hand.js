@@ -53,7 +53,7 @@ const HEAD = /^0 (FILE |Step \d+ of |Name: |\/\/ (Placed |!PRINTED |!APART |Left
 
 // What is there before this step's pieces, and which pieces those are. "alone": the step starts a model of its own, beside the one before.
 // "join": the part that was built apart goes on the rest of the model in this step, besides the pieces that the step adds.
-async function look(set, booklet, step, alone, split, join) {
+async function look(set, booklet, step, alone, split, join, small) {
   if (!/^\w+$/.test(set ?? '') || !/^[\w-]+\.pdf$/i.test(booklet ?? '') || !Number.isInteger(step) || step < 1) throw bad('Unknown step');
   const data = path.join(ROOT, 'data', set), scan = json(path.join(data, 'scan.json')).booklets?.find((b) => b.booklet === booklet), own = scan?.steps.find((s) => s.step === step);
   if (!own) throw bad('Unknown step');
@@ -61,6 +61,7 @@ async function look(set, booklet, step, alone, split, join) {
   const read = async (n) => (files.has(n) ? { file: files.get(n), text: await fsp.readFile(files.get(n), 'utf8') } : null);
   const now = await read(step), prior = !isFirst(step) ? await read(step - 1) : null;
   if (!isFirst(step) && !prior && submodelsOf(set, booklet).includes(step)) alone = true; // a part that is built apart needs nothing of what is before it
+  else if (!isFirst(step) && !prior && small) alone = true; // so does a small part
   else if (!isFirst(step) && !prior) throw bad(`S${stepName(step - 1).slice(1)} has no model yet, and this step stands on it`);
   if ([now, prior].some((m) => m && /^0 !ONTO /m.test(m.text))) throw bad('In this step a whole booklet is joined to the others. That cannot be changed by hand yet');
   const regions = json(path.join(data, 'step-rectangles.json'))[`${booklet}/${step}`]?.regions ?? own.regions;
@@ -128,7 +129,7 @@ async function look(set, booklet, step, alone, split, join) {
 async function lookSmall(set, booklet, step, small) {
   const all = readSubsteps(ROOT, set, booklet, step), own = all?.pictures[small - 1];
   if (!own) throw bad('This step has no such small picture');
-  const mine = await look(set, booklet, step), before = all.pictures.slice(0, small - 1).filter((p) => p.box === own.box).at(-1);
+  const mine = await look(set, booklet, step, undefined, undefined, undefined, true), before = all.pictures.slice(0, small - 1).filter((p) => p.box === own.box).at(-1);
   if (before && !before.pieces) throw bad(`Picture ${small - 1} comes first, as this one goes on from there`);
   const wanted = mine.wanted.map((w) => ({ ...w })), take = (list, p) => { const k = list.findIndex((w) => w.element === p.element); return k < 0 ? null : list.splice(k, 1)[0]; };
   // What another box uses is not for this one.
@@ -231,7 +232,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
 
 // What one small picture leads to. The pictures after it in the same box have to be done again, as they go on from here.
 async function saveSmall({ set, booklet, step, small, stamp, places }) {
-  const { all, own, base, items, now, stamp: is } = await lookSmall(set, booklet, step, small);
+  const { all, own, base, items, now, prior, files, stamp: is } = await lookSmall(set, booklet, step, small);
   if (stamp !== is) throw bad('This picture has just changed. Close this and start again');
   if (now) throw bad('This step has its model already. Change that one with Whole step');
   if (!Array.isArray(places) || places.length !== items.length || !places.every((p) => p === null || isAt(p))) throw bad('Bad places');
@@ -242,7 +243,7 @@ async function saveSmall({ set, booklet, step, small, stamp, places }) {
   const after = all.pictures.slice(small).filter((p) => p.box === own.box);
   for (const p of after) { p.pieces = null; delete p.by; delete p.nothing; }
   writeSubsteps(ROOT, set, booklet, step, all);
-  return { step, small, next: after.length ? small + 1 : null };
+  return { step, small, next: after.length ? small + 1 : null, waits: !prior && !submodelsOf(set, booklet).includes(step) }; // waits: there is no model yet for it to go on
 }
 
 // The steps after this one show its pieces too: there they go to their new place. "stale" are the steps where that did not work.

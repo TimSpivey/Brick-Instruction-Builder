@@ -55,7 +55,7 @@ import { findView, evidence, placeOnPage, solid, pictured, facing, boxModel, exp
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [set, booklet, stepText, ...flags] = process.argv.slice(2);
-const step = Number(stepText), opening = isFirst(step), dry = flags.includes('--dry') || flags.includes('--trial') || flags.includes('--answer'), check = flags.includes('--check'), viewing = flags.includes('--view'); // viewing: only how the model stands on the page
+const step = Number(stepText), opening = isFirst(step), dry = flags.includes('--dry') || flags.includes('--trial') || flags.includes('--answer'), check = flags.includes('--check'), viewing = flags.includes('--view'), partsOnly = flags.includes('--parts'); // viewing: only how the model stands on the page
 const pictures = flags.includes('--pictures') ? flags[flags.indexOf('--pictures') + 1] : null;
 if (!/^\w+$/.test(set ?? '') || !/^[\w-]+\.pdf$/.test(booklet ?? '') || !step) { console.error('Usage: node place-step.js <set> <booklet.pdf> <step>'); process.exit(1); }
 const json = (f, fallback) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : fallback);
@@ -84,6 +84,7 @@ let pieces = callouts.flatMap((c) => {
   if (!parts[element]) throw new Error(`No LDraw part for ${element}`);
   return Array(c.quantity).fill({ element, picture: c.picture, part: parts[element].part, colour: parts[element].colour });
 });
+if (partsOnly && (opening || !pieces.length || pieces.some((p) => !p.part))) { console.log('No small parts in this step'); process.exit(0); }
 if (opening && !given && (pieces.length < 1 || pieces.length > 2)) throw new Error(`Step ${step} has ${pieces.length} new pieces, which this cannot handle yet`);
 
 // A booklet's first step starts from its larger piece, whatever the order of the parts list (booklet 2 lists a round plate before its plate).
@@ -129,10 +130,17 @@ const load = (file) => {
 const option = (name) => (flags.includes(name) ? flags[flags.indexOf(name) + 1] : null), viewFile = option('--view');
 // Where a model of its own starts, nothing of the step before is needed but the direction it is seen from. So when that step has no model yet, the last one that has will do.
 const anyModel = () => { const all = path.join(ROOT, 'models', set); return fs.readdirSync(all, { recursive: true }).filter((f) => /step-\d+\.ldr$/.test(f)).sort().map((f) => path.join(all, f))[0]; };
-const standIn = !opening && !given && !check && !option('--base') && !fs.existsSync(stepFile(step - 1)) && submodelsOf(set, booklet).includes(step)
+// The small parts of a step need nothing of the model. Boxes are drawn from the angle of the parts list or about that of the model, a quarter turn
+// more or less, and booklets draw everything as large.
+function nearView() {
+  const near = option('--blind') !== null || flags.includes('--blind') ? null : scan.steps.map((s) => s.step).filter((n) => Number.isInteger(n) && n < step && fs.existsSync(stepFile(n))).map(stepFile).at(-1);
+  const seen = near && fs.readFileSync(near, 'utf8').match(/^0 !PRINTED \S+ (\S+) (\S+) (\S+)/m)?.slice(1).map(Number);
+  return [...(seen ?? [PARTS_VIEW[0] + 70, PARTS_VIEW[1], 0.805]), 0];
+}
+const standIn = partsOnly ? null : !opening && !given && !check && !option('--base') && !fs.existsSync(stepFile(step - 1)) && submodelsOf(set, booklet).includes(step)
   ? scan.steps.map((s) => s.step).filter((n) => Number.isInteger(n) && n < step && fs.existsSync(stepFile(n))).map(stepFile).at(-1) ?? anyModel() : undefined;
 if (standIn) console.log(`Step ${step - 1} has no model yet; the view is that of ${path.relative(path.join(ROOT, 'models', set), standIn)}`);
-if (!opening || given) load(standIn ?? stepFile(check ? step : Number(option('--base') ?? step - 1)));
+if (partsOnly) { built = []; before = nearView(); } else if (!opening || given) load(standIn ?? stepFile(check ? step : Number(option('--base') ?? step - 1)));
 if (standIn) apart0 = [];
 if (without.length && !pieces.length && !opening) {
   const rows = fs.readFileSync(stepFile(step - 1), 'utf8').replaceAll(`Step ${step - 1} of`, `Step ${step} of`).replaceAll(path.basename(stepFile(step - 1)), path.basename(stepFile(step)));
@@ -274,25 +282,40 @@ if (joins) {
 }
 // A step can take a page of its own for numbered pictures of an assembly, and show on the next page where it goes (step 86).
 // The small pictures of this step, one box after another. What each leads to is kept, also when a later one does not work out.
-const smallOnes = [], keptOnes = flags.includes('--answer') ? null : readSubsteps(ROOT, set, booklet, step);
+const smallOnes = [], keptOnes = flags.includes('--answer') || flags.includes('--blind') ? null : readSubsteps(ROOT, set, booklet, step);
 function keepingEach(photos, pieces, build) {
   const box = new Set(smallOnes.map((p) => p.box)).size, first = smallOnes.length, stages = [], start = handStart(keptOnes, box, pieces);
   if (start) console.log(`Picture ${start.from} was placed by hand, so that stays`);
   photos.forEach((image, i) => smallOnes.push({ image: imageName(booklet, step, first + i), box, pieces: null }));
   let made;
   const plain = ({ part, colour, element, at }) => ({ part, colour, element, at });
-  try { return made = build(start, stages); } finally {
+  try { return made = build(start, stages); }
+  catch (error) {
+    // It was put together before, from another angle or by itself (see --parts).
+    const kept = keptOnes?.pictures.filter((p) => p.box === box) ?? [], last = kept.at(-1), whole = !start && kept.length === photos.length && last.pieces?.length > 1 && !last.nothing && handStart({ pictures: [{ ...last, by: 'hand' }] }, box, pieces);
+    if (!whole) throw error;
+    console.log(`  ${error.message}. It was put together before, so that is used`);
+    kept.forEach((p, i) => Object.assign(smallOnes[first + i], p, { image: smallOnes[first + i].image }));
+    const left = [...pieces];
+    for (const p of whole.built) left.splice(left.findIndex((o) => o.element === p.element), 1);
+    return { built: whole.built, left };
+  } finally {
     const own = smallOnes.slice(first), had = start ? keptOnes.pictures.filter((p) => p.box === box) : [];
     for (let i = 0; i < (start?.from ?? 0); i++) Object.assign(own[i], had[i], { image: own[i].image });
     for (const s of stages) Object.assign(own[s.n], { pieces: s.pieces, by: 'app', ...(s.nothing && { nothing: true }) });
     if (made && own.at(-1).by !== 'hand') Object.assign(own.at(-1), { pieces: made.built.map(plain), by: 'app' }); // with what goes there without a picture of its own
     const missed = own.findIndex((p) => p.nothing);
     if (made?.left.length && missed >= 0) console.log(`Picture ${first + missed + 1} adds a piece, and none was found`);
-    if (!dry && photos.length > 1) {
-      writeSubsteps(ROOT, set, booklet, step, { pictures: smallOnes });
+    if (!dry && (photos.length > 1 || partsOnly || keptOnes)) {
+      writeSubsteps(ROOT, set, booklet, step, { pictures: [...smallOnes, ...(keptOnes?.pictures.filter((p) => p.box > box) ?? [])] }); // those of the boxes after it stay as they were
       photos.forEach((image, i) => { const c = createCanvas(image.width, image.height); c.getContext('2d').putImageData(image, 0, 0); fs.writeFileSync(imageFile(ROOT, set, own[i].image), c.toBuffer('image/png')); });
     }
   }
+}
+// For --parts: what was built, for build-set.js.
+function report(done, n) {
+  console.log(`PARTS ${JSON.stringify({ boxes: n, pictures: smallOnes.length, built: done.map((u) => u.map(({ part, colour, element, at }) => ({ part, colour, element, at }))) })}`);
+  process.exit(0);
 }
 let windowed = false; // a window was put together with its glass
 let doorway = null; // how the door of an assembly hangs, when it has one
@@ -524,6 +547,7 @@ if (!opening) {
         return window;
       }
     }); } catch (error) {
+      if (partsOnly) { console.log(`  ${error.message}`); continue; } // the other boxes may work out
       if (!paint) throw error;
       console.log(`  ${error.message}. The paint tells where its pieces go, so they are placed one by one`);
       units = [...assemblies, ...loose.map((p) => [{ ...p, at: turned(0) }])];
@@ -556,6 +580,7 @@ if (!opening) {
     loose = left;
     units = [...assemblies, ...left.map((p) => [{ ...p, at: turned(0) }])];
   }
+  if (partsOnly) { report(boxes.length ? units.filter((u) => u.length > 1) : assemblies, benched ? 1 : boxes.length); }
   if (box && (check || viewing)) { boxes.push(box); others.splice(0, others.length, ...others.filter((r) => r !== box && !holds(box, r))); }
   // The model stands below the parts box. What is above that only shows what is about to be built.
   const floor = Math.max(...callouts.map((c) => c.rect[3]));

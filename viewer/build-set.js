@@ -7,11 +7,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { logOf, stampOf, version } from './report.js';
 import { bookletsOf } from './booklets.js';
 import { paintFile } from './paint.js';
+import { readSubsteps } from './substeps.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
@@ -98,8 +100,17 @@ export async function buildStatus(set, open = null) {
     now: mine || elsewhere ? { ...note.now, seconds: seconds(note.now?.since ?? Date.now()) } : null,
     last: note.steps?.at(-1) ?? null, stops: stops.map((s) => ({ ...s, output: undefined, advice: adviceFor(s) })), next,
     built: steps.filter((s) => s.built).length, total: steps.length, booklets: new Set(steps.map((s) => s.booklet)).size, scanned: steps.length > 0,
-    finished: steps.find((s) => s.finished) ?? null, from: open && startOf(set, steps, open),
+    finished: steps.find((s) => s.finished) ?? null, small: smallParts(set, steps), from: open && startOf(set, steps, open),
   };
+}
+
+// The small parts of the steps that have no model yet: how many are ready, and the picture of each other one that needs the user first.
+function smallParts(set, steps) {
+  const list = steps.filter((s) => !s.built).flatMap(({ booklet, step }) => {
+    const pictures = readSubsteps(ROOT, set, booklet, step)?.pictures ?? [], missing = pictures.findIndex((p, k) => !p.pieces || p.nothing || p.pieces.length < 2 && pictures[k + 1]?.box !== p.box);
+    return pictures.length ? [{ booklet, step, small: missing < 0 ? null : missing + 1 }] : [];
+  });
+  return { ready: list.filter((s) => !s.small).length, total: list.length, open: list.filter((s) => s.small) };
 }
 
 // The first step without a model in the build that a step belongs to. Every step stands on the one before, so that is where it can go on.
@@ -132,7 +143,7 @@ export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = null
   if (job) throw new Error(job.set === set ? 'This set is being built already' : `Set ${job.set} is being built. Stop that first`);
   const old = json(noteOf(set), {});
   if (old.now && Date.now() - fs.statSync(noteOf(set)).mtimeMs < ALIVE) throw new Error('This set was being built a moment ago by another program. Try again in half a minute');
-  const mine = job = { set, minutes, tell, guess, from, child: null, stopping: false, note: { started: new Date().toISOString(), now: { since: Date.now() }, steps: [], stops: stopsOf(old).filter((s) => s.step && !['stopped', 'cut off'].includes(s.kind) && (guess || s.kind !== 'guess') && s.kind !== 'ghost').map(({ asked, ...s }) => s) } }; // carrying on says that the guesses are right
+  const mine = job = { set, minutes, tell, guess, from, children: new Set(), stopping: false, note: { started: new Date().toISOString(), now: { since: Date.now() }, steps: [], stops: stopsOf(old).filter((s) => s.step && !['stopped', 'cut off'].includes(s.kind) && (guess || s.kind !== 'guess') && s.kind !== 'ghost').map(({ asked, ...s }) => s) } }; // carrying on says that the guesses are right
   const beat = setInterval(() => fs.utimes(noteOf(set), new Date(), new Date(), () => {}), 5000);
   mine.done = run(mine).catch((e) => { console.error(e); return { kind: 'error', reason: `The builder itself went wrong: ${e.message}` }; }).then((end) => {
     clearInterval(beat);
@@ -199,7 +210,7 @@ export async function buildPainted(set, at, save) {
 export function stopBuild(set) {
   if (job?.set !== set) throw new Error('This set is not being built by this viewer');
   job.stopping = true;
-  end(job.child);
+  job.children.forEach(end);
 }
 
 function save({ set, note }) {
@@ -215,14 +226,15 @@ function end(child) {
 // Runs one of the programs of this folder, behind whatever else the PC is doing.
 function program(mine, args, minutes) {
   return new Promise((done) => {
-    const child = mine.child = spawn(process.execPath, args, { cwd: HERE, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, args, { cwd: HERE, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '', errors = '', late = false;
+    mine.children.add(child);
     try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it is over already */ }
     const timer = setTimeout(() => { late = true; end(child); }, minutes * 60_000);
     child.stdout.on('data', (d) => { output += d; });
     child.stderr.on('data', (d) => { errors += d; });
     child.on('error', (e) => { errors += `Error: ${e.message}`; });
-    child.on('close', (code) => { clearTimeout(timer); mine.child = null; done({ code, output, errors, late }); });
+    child.on('close', (code) => { clearTimeout(timer); mine.children.delete(child); done({ code, output, errors, late }); });
     if (mine.stopping) end(child);
   });
 }
@@ -283,6 +295,30 @@ async function run(mine) {
   if (!lookedFor(set)) {
     at({ doing: 'Looking for steps that start a model of their own' });
     await program(mine, ['submodels.js', set], 15); // without them it stops earlier, and that is all
+    if (mine.stopping) return user();
+  }
+
+  // ---- The small parts ----
+  // What the boxes beside the steps show is put together first, as it needs nothing of the model. Where that does not work out, it can be placed by hand
+  // before the building gets there. It is not done again for the same step, unless the program that does it has changed. What was placed by hand stays.
+  if (!mine.guess && !mine.from) {
+    const file = path.join(data, 'small-parts.json'), stamp = createHash('sha1').update(['place-step.js', 'assembly.js'].map((f) => fs.readFileSync(path.join(HERE, f), 'utf8')).join('')).digest('hex').slice(0, 12), old = json(file, {}), tried = new Set(old.stamp === stamp ? old.tried : []);
+    const list = (await plan(set)).filter((s) => !s.built && !isFirst(s.step) && !tried.has(`${s.booklet}/${s.step}`) && !unknownPiece(set, found, s.booklet, s.step)), count = list.length;
+    let done = 0;
+    if (count) mine.tell(`Building the small parts of ${count} steps first`);
+    const next = async () => {
+      for (let s; !mine.stopping && (s = list.shift());) {
+        mine.note.now = { ...mine.note.now, doing: `Building the small parts first, step ${done + 1} of ${count}` };
+        const result = await program(mine, ['place-step.js', set, s.booklet, String(s.step), '--parts'], 5);
+        if (mine.stopping) return;
+        done++;
+        tried.add(`${s.booklet}/${s.step}`);
+        fs.writeFileSync(file, JSON.stringify({ stamp, tried: [...tried] }));
+        if (result.late) mine.tell(`The small parts of ${stepName(s.step)} of ${s.booklet} took too long`);
+      }
+    };
+    at({ doing: 'Building the small parts first' });
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(4, os.cpus().length - 2)) }, next));
     if (mine.stopping) return user();
   }
 
