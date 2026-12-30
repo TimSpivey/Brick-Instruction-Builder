@@ -78,7 +78,7 @@ const result = {
     steps: found.get(booklet),
     pieces: callouts.flatMap((c, i) => (c.booklet !== booklet ? [] : [{
       page: c.page, quantity: c.quantity, rect: round(union(c.rect, c.label)), picture: c.crop,
-      element: matches[i]?.element ?? null, sure: !!matches[i] && matches[i].score < UNSURE && !matches[i].over, // over: used more often than the parts list has
+      element: matches[i]?.element ?? null, sure: !!matches[i] && matches[i].score < UNSURE && !matches[i].over && !matches[i].color, // over: used more often than the parts list has; color: another piece has the color of the picture
     }])),
   })),
   inventory: inventory.map((p) => ({ element: p.element, quantity: p.quantity, picture: p.crop })),
