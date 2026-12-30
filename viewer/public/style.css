@@ -149,6 +149,7 @@ h1, h2 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; min-height: 32px
 #hand-piece.wide { flex-basis: min(520px, 50%); min-height: 380px; }
 #hand-stage { position: absolute; inset: 0; }
 #hand-stage canvas { position: absolute; inset: 0; touch-action: none; }
+#hand-stage-reset { position: absolute; left: 6px; bottom: 6px; z-index: 1; }
 #hand-stage-below { position: absolute; right: 6px; bottom: 6px; z-index: 1; }
 
 /* ---- The step screen: the tree at the left, the booklet and the model side by side, and what to do with the step below them ---- */

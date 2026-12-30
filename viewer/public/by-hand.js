@@ -279,6 +279,8 @@ export function createByHand(source, view) {
   $('hand-corners').onclick = () => { session.current.byCorner = !session.current.byCorner; session.chosen = null; redo(); };
   let below = false, belowSmall = false;
   $('hand-below').onclick = () => { below = !below; view.lookFrom(below); render(); };
+  $('view-reset').addEventListener('click', () => { below = false; if (session) render(); }); // which main.js turns back to the booklet's view
+  $('hand-stage-reset').onclick = () => { belowSmall = false; small.resetView(); render(); };
   $('hand-stage-below').onclick = () => { belowSmall = !belowSmall; small.lookFrom(belowSmall); render(); };
   $('hand-alone').onchange = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) { $('hand-alone').checked = session.alone; return; } start({ alone: $('hand-alone').checked ? 'yes' : 'no' }); };
   $('hand-join').onclick = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) return; start(session.joining ? {} : { join: 'yes' }); };

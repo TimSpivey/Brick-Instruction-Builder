@@ -24,6 +24,32 @@ export function createModelView(stage, onView) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.addEventListener('change', render);
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+  // Dragging turns the view freely, over the top and underneath too, so it is not left to the controls: those keep up as up. They still move and zoom.
+  controls.enableRotate = false;
+  const held = new Map(), UP = new THREE.Vector3(0, 1, 0); // held: the fingers or the mouse on the canvas
+  let dragged = null;
+  function turnView(x, y) {
+    camera.updateMatrixWorld();
+    const across = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const by = new THREE.Quaternion().setFromAxisAngle(up, -x).multiply(new THREE.Quaternion().setFromAxisAngle(across, -y));
+    camera.position.sub(controls.target).applyQuaternion(by).add(controls.target);
+    camera.up.copy(up).applyQuaternion(by).normalize();
+    camera.lookAt(controls.target);
+    controls.update();
+    render();
+  }
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    held.set(e.pointerId, true);
+    dragged = held.size === 1 && e.button === 0 && !(e.ctrlKey || e.metaKey || e.shiftKey) ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null; // two fingers move and zoom, and so does Shift or Ctrl
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (dragged?.id !== e.pointerId) return;
+    const full = 2 * Math.PI / Math.max(stage.clientHeight, 1), x = e.clientX - dragged.x, y = e.clientY - dragged.y;
+    if (!x && !y) return;
+    Object.assign(dragged, { x: e.clientX, y: e.clientY });
+    turnView(x * full, y * full);
+  });
+  for (const over of ['pointerup', 'pointercancel', 'lostpointercapture']) renderer.domElement.addEventListener(over, (e) => { held.delete(e.pointerId); if (dragged?.id === e.pointerId) dragged = null; });
   // Stop Windows' middle-button scrolling from taking over the drag.
   renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
@@ -54,7 +80,7 @@ export function createModelView(stage, onView) {
     perspective();
     renderer.render(scene, camera);
     if (!onView) return;
-    const facing = model && printed && camera.position.clone().sub(controls.target).normalize().angleTo(direction(printed.around, printed.up)) < 0.002;
+    const facing = model && printed && camera.up.y > 0 && Math.abs(camera.matrixWorld.elements[1]) < 0.002 && camera.position.clone().sub(controls.target).normalize().angleTo(direction(printed.around, printed.up)) < 0.002;
     if (!facing) return onView(null);
     origin.set(0, 0, 0).project(camera); // LDraw's origin is also the scene's
     const pixels = stage.clientHeight * camera.zoom / (camera.top - camera.bottom) / printed.scale; // stage pixels per page point
@@ -76,6 +102,7 @@ export function createModelView(stage, onView) {
     controls.target.copy(centre);
     // The angle the step is printed from, if known. Otherwise that of the parts list: 35 degrees round and 35 degrees up.
     camera.position.copy(printed ? direction(printed.around, printed.up) : direction(-35, 35)).multiplyScalar(radius * 8).add(centre);
+    camera.up.copy(UP);
     camera.zoom = 1;
     layout();
     controls.update();
@@ -323,7 +350,11 @@ export function createModelView(stage, onView) {
     },
     // Looks at the model from above or from below, from the side it is seen from now.
     lookFrom(below) {
-      const v = camera.position.clone().sub(controls.target), round = Math.atan2(v.x, v.z) * 180 / Math.PI;
+      camera.updateMatrixWorld();
+      // From nearly straight above or below, or with the view leaning, what runs to the right on the screen tells the side better.
+      const v = camera.position.clone().sub(controls.target).normalize(), right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const round = (Math.hypot(v.x, v.z) > 0.3 || Math.hypot(right.x, right.z) < 0.3 ? Math.atan2(v.x, v.z) : Math.atan2(-right.z, right.x)) * 180 / Math.PI;
+      camera.up.copy(UP);
       camera.position.copy(direction(round, below ? -35 : 35)).multiplyScalar(radius * 8).add(controls.target);
       controls.update();
       render();

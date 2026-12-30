@@ -117,7 +117,7 @@
   </section>
   <div id="divider" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabindex="0"></div>
   <section class="pane" id="model-pane" aria-label="LDraw model">
-    <div class="bar"><h2>Model</h2><span id="model-about"></span><button id="view-reset">Reset view</button></div>
+    <div class="bar"><h2>Model</h2><span id="model-about"></span><button id="view-reset" title="Turn the model back to how the booklet shows it">Reset view</button></div>
     <div class="tools" id="compare-tools" hidden>
       <label id="placed-label">Pieces placed <input id="placed" type="range" min="1" step="1"> <output id="placed-count" for="placed"></output></label>
       <label>Printed picture on top <input id="print-mix" type="range" min="0" max="100" value="0"></label>
@@ -139,7 +139,7 @@
       <button id="move-save" class="main">Save this angle</button><button id="move-cancel">Cancel</button>
     </div>
     <div id="hand-tools" hidden>
-      <div id="hand-piece" hidden><div id="hand-stage"></div><button id="hand-stage-below" title="Look at the piece from the other side">From below</button></div>
+      <div id="hand-piece" hidden><div id="hand-stage"></div><button id="hand-stage-reset" title="Turn the piece back to how it is shown in the parts list">Reset view</button><button id="hand-stage-below" title="Look at the piece from the other side">From below</button></div>
       <div class="tools" id="hand-body">
       <div id="hand-small" hidden></div>
       <div id="hand-items"></div>
