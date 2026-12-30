@@ -1,0 +1,10794 @@
+{
+ "106-1": {
+  "booklets": []
+ },
+ "347-3": {
+  "booklets": []
+ },
+ "600-1": {
+  "booklets": []
+ },
+ "852-1": {
+  "booklets": []
+ },
+ "1477-1": {
+  "booklets": []
+ },
+ "1704-1": {
+  "booklets": []
+ },
+ "2130-1": {
+  "booklets": []
+ },
+ "3678-1": {
+  "booklets": []
+ },
+ "4015-1": {
+  "booklets": []
+ },
+ "5590-1": {
+  "booklets": []
+ },
+ "6074-1": {
+  "booklets": []
+ },
+ "6357-1": {
+  "booklets": []
+ },
+ "6388-1": {
+  "booklets": []
+ },
+ "6507-1": {
+  "booklets": []
+ },
+ "6536-1": {
+  "booklets": []
+ },
+ "6609-1": {
+  "booklets": []
+ },
+ "6647-1": {
+  "booklets": []
+ },
+ "6676-1": {
+  "booklets": []
+ },
+ "6698-1": {
+  "booklets": []
+ },
+ "6835-1": {
+  "booklets": []
+ },
+ "6889-1": {
+  "booklets": []
+ },
+ "6953-1": {
+  "booklets": []
+ },
+ "7735-1": {
+  "booklets": []
+ },
+ "8024-1": {
+  "booklets": []
+ },
+ "8844-1": {
+  "booklets": []
+ },
+ "1029-1": {
+  "booklets": []
+ },
+ "1069-1": {
+  "name": "Building Instructions - Download: #1069",
+  "age": "6-10",
+  "pieces": 21,
+  "booklets": [
+   {
+    "file": "4128301.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "1096-1": {
+  "name": "Building Instructions - Download: #1096",
+  "age": "6-10",
+  "pieces": 22,
+  "booklets": [
+   {
+    "file": "4128306.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "1097-1": {
+  "name": "Building Instructions - Download: #1097",
+  "age": "6-10",
+  "pieces": 17,
+  "booklets": [
+   {
+    "file": "4128297.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "1180-1": {
+  "name": "Building Instructions - Download: #1180",
+  "age": "6-10",
+  "pieces": 24,
+  "booklets": [
+   {
+    "file": "4128346.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "1808-1": {
+  "booklets": []
+ },
+ "1854-1": {
+  "booklets": []
+ },
+ "1869-1": {
+  "booklets": []
+ },
+ "2140-1": {
+  "booklets": []
+ },
+ "2148-1": {
+  "name": "Building Instructions - Download: #2148",
+  "age": "7+",
+  "pieces": 104,
+  "booklets": [
+   {
+    "file": "4109180.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "2149-1": {
+  "booklets": []
+ },
+ "2150-1": {
+  "booklets": []
+ },
+ "2531-1": {
+  "booklets": []
+ },
+ "2541-1": {
+  "booklets": []
+ },
+ "2542-1": {
+  "booklets": []
+ },
+ "2556-1": {
+  "booklets": []
+ },
+ "2584-1": {
+  "booklets": []
+ },
+ "2845-1": {
+  "booklets": []
+ },
+ "2846-1": {
+  "booklets": []
+ },
+ "2882-1": {
+  "booklets": []
+ },
+ "2962-1": {
+  "name": "Building Instructions - Download: #2962",
+  "age": "6+",
+  "pieces": 68,
+  "booklets": [
+   {
+    "file": "4120627.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "3015-1": {
+  "booklets": []
+ },
+ "3056-1": {
+  "booklets": []
+ },
+ "3061-1": {
+  "name": "City Park Café",
+  "age": "6-12",
+  "pieces": 222,
+  "booklets": [
+   {
+    "file": "6001958.pdf",
+    "title": "City Park Café (1/1)"
+   }
+  ]
+ },
+ "3063-1": {
+  "name": "Heartlake Flying Club",
+  "age": "6-12",
+  "pieces": 195,
+  "booklets": [
+   {
+    "file": "6014459.pdf",
+    "title": "Heartlake Flying Club (1/1)"
+   }
+  ]
+ },
+ "3178-1": {
+  "name": "Seaplane",
+  "age": "5-12",
+  "pieces": 102,
+  "booklets": [
+   {
+    "file": "6012190.pdf",
+    "title": "Seaplane (1/2)"
+   },
+   {
+    "file": "4584658.pdf",
+    "title": "Seaplane (2/2)"
+   }
+  ]
+ },
+ "3179-1": {
+  "name": "Repair Truck",
+  "age": "5-12",
+  "pieces": 118,
+  "booklets": [
+   {
+    "file": "4584645.pdf",
+    "title": "Repair Truck (1/1)"
+   }
+  ]
+ },
+ "3180-1": {
+  "name": "Tank Truck",
+  "age": "5-12",
+  "pieces": 222,
+  "booklets": [
+   {
+    "file": "4584650.pdf",
+    "title": "Tank Truck (1/1)"
+   }
+  ]
+ },
+ "3181-1": {
+  "name": "Passenger Plane",
+  "age": "5-12",
+  "pieces": 309,
+  "booklets": [
+   {
+    "file": "4587233.pdf",
+    "title": "Passenger Plane (1/2)"
+   },
+   {
+    "file": "4584663.pdf",
+    "title": "Passenger Plane (2/2)"
+   }
+  ]
+ },
+ "3183-1": {
+  "name": "Stephanie's Cool Convertible",
+  "age": "6-12",
+  "pieces": 130,
+  "booklets": [
+   {
+    "file": "6006118.pdf",
+    "title": "Stephanie's Cool Convertible (1/1)"
+   }
+  ]
+ },
+ "3184-1": {
+  "name": "Adventure Camper",
+  "age": "6-12",
+  "pieces": 309,
+  "booklets": [
+   {
+    "file": "6014699.pdf",
+    "title": "Adventure Camper (1/2)"
+   },
+   {
+    "file": "6014702.pdf",
+    "title": "Adventure Camper (2/2)"
+   }
+  ]
+ },
+ "3185-1": {
+  "name": "Summer Riding Camp",
+  "age": "7-12",
+  "pieces": 1112,
+  "booklets": [
+   {
+    "file": "6029679.pdf",
+    "title": "Summer Riding Camp (1/3)"
+   },
+   {
+    "file": "6014706.pdf",
+    "title": "Summer Riding Camp (2/3)"
+   },
+   {
+    "file": "6014708.pdf",
+    "title": "Summer Riding Camp (3/3)"
+   }
+  ]
+ },
+ "3186-1": {
+  "name": "Emma's Horse Trailer",
+  "age": "6-12",
+  "pieces": 218,
+  "booklets": [
+   {
+    "file": "6014462.pdf",
+    "title": "Emma's Horse Trailer (1/1)"
+   }
+  ]
+ },
+ "3187-1": {
+  "name": "Butterfly Beauty Shop",
+  "age": "6-12",
+  "pieces": 221,
+  "booklets": [
+   {
+    "file": "6006125.pdf",
+    "title": "Butterfly Beauty Shop (1/1)"
+   }
+  ]
+ },
+ "3188-1": {
+  "name": "Heartlake Vet",
+  "age": "6-12",
+  "pieces": 343,
+  "booklets": [
+   {
+    "file": "6006128.pdf",
+    "title": "Heartlake Vet (1/1)"
+   }
+  ]
+ },
+ "3189-1": {
+  "name": "Heartlake Stables",
+  "age": "6-12",
+  "pieces": 401,
+  "booklets": [
+   {
+    "file": "6029681.pdf",
+    "title": "Heartlake Stables (1/2)"
+   },
+   {
+    "file": "6045331.pdf",
+    "title": "Heartlake Stables (2/2)"
+   }
+  ]
+ },
+ "3219-1": {
+  "booklets": []
+ },
+ "3221-1": {
+  "name": "LEGO® Truck",
+  "age": "5-12",
+  "pieces": 278,
+  "booklets": [
+   {
+    "file": "4597394.pdf",
+    "title": "LEGO® Truck (1/1)"
+   }
+  ]
+ },
+ "3223-1": {
+  "booklets": []
+ },
+ "3314-1": {
+  "booklets": []
+ },
+ "3315-1": {
+  "name": "Olivia's House",
+  "age": "6-12",
+  "pieces": 695,
+  "booklets": [
+   {
+    "file": "6001960.pdf",
+    "title": "Olivia's House (1/2)"
+   },
+   {
+    "file": "6015516.pdf",
+    "title": "Olivia's House (2/2)"
+   }
+  ]
+ },
+ "3316-1": {
+  "name": "LEGO® Friends Advent Calendar",
+  "age": "5-12",
+  "pieces": 193,
+  "booklets": [
+   {
+    "file": "6004037.pdf",
+    "title": "LEGO® Friends Advent Calendar (1/2)"
+   },
+   {
+    "file": "3316_A_Friends-Advent-Calendar.pdf",
+    "title": "LEGO® Friends Advent Calendar (2/2)"
+   }
+  ]
+ },
+ "3404-1": {
+  "name": "Football Team Coaches",
+  "age": "6-16",
+  "pieces": 126,
+  "booklets": [
+   {
+    "file": "4132654.pdf",
+    "title": "Football Team Coaches (1/1)"
+   }
+  ]
+ },
+ "3405-1": {
+  "name": "Football Team Coaches",
+  "age": "6-16",
+  "pieces": 125,
+  "booklets": [
+   {
+    "file": "4132655.pdf",
+    "title": "Football Team Coaches (1/1)"
+   }
+  ]
+ },
+ "3442-1": {
+  "booklets": []
+ },
+ "3501-1": {
+  "name": "ZNAP Jet-Car",
+  "age": "6+",
+  "pieces": 27,
+  "booklets": [
+   {
+    "file": "4123869.pdf",
+    "title": "ZNAP Jet-Car (1/1)"
+   }
+  ]
+ },
+ "3740-1": {
+  "name": "Building Instructions - Download: #3740",
+  "age": "10+",
+  "pieces": 67,
+  "booklets": [
+   {
+    "file": "4162295.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "3741-1": {
+  "name": "Building Instructions - Download: #3741",
+  "age": "10+",
+  "pieces": 92,
+  "booklets": [
+   {
+    "file": "4162296.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "3742-1": {
+  "name": "Building Instructions - Download: #3742",
+  "age": "10+",
+  "pieces": 39,
+  "booklets": [
+   {
+    "file": "4162297.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "3930-1": {
+  "name": "Stephanie's Outdoor Bakery",
+  "age": "5-12",
+  "pieces": 45,
+  "booklets": [
+   {
+    "file": "6001983.pdf",
+    "title": "Stephanie's Outdoor Bakery (1/1)"
+   }
+  ]
+ },
+ "3931-1": {
+  "name": "Emma's Splash Pool",
+  "age": "5-12",
+  "pieces": 43,
+  "booklets": [
+   {
+    "file": "6001989.pdf",
+    "title": "Emma's Splash Pool (1/1)"
+   }
+  ]
+ },
+ "3932-1": {
+  "name": "Andrea's Stage",
+  "age": "5-12",
+  "pieces": 87,
+  "booklets": [
+   {
+    "file": "6001991.pdf",
+    "title": "Andrea's Stage (1/1)"
+   }
+  ]
+ },
+ "3933-1": {
+  "name": "Olivia's Invention Workshop",
+  "age": "5-12",
+  "pieces": 81,
+  "booklets": [
+   {
+    "file": "6006130.pdf",
+    "title": "Olivia's Invention Workshop (1/1)"
+   }
+  ]
+ },
+ "3934-1": {
+  "name": "Mia's Puppy House",
+  "age": "5-12",
+  "pieces": 64,
+  "booklets": [
+   {
+    "file": "6006132.pdf",
+    "title": "Mia's Puppy House (1/1)"
+   }
+  ]
+ },
+ "3935-1": {
+  "name": "Stephanie's Pet Patrol",
+  "age": "5-12",
+  "pieces": 73,
+  "booklets": [
+   {
+    "file": "6002002.pdf",
+    "title": "Stephanie's Pet Patrol (1/1)"
+   }
+  ]
+ },
+ "3936-1": {
+  "name": "Emma's Fashion Design Studio",
+  "age": "5-12",
+  "pieces": 79,
+  "booklets": [
+   {
+    "file": "6006136.pdf",
+    "title": "Emma's Fashion Design Studio (1/1)"
+   }
+  ]
+ },
+ "3937-1": {
+  "name": "Olivia's Speedboat",
+  "age": "5-12",
+  "pieces": 65,
+  "booklets": [
+   {
+    "file": "6014442.pdf",
+    "title": "Olivia's Speedboat (1/1)"
+   }
+  ]
+ },
+ "3938-1": {
+  "name": "Andrea's Bunny House",
+  "age": "5-12",
+  "pieces": 62,
+  "booklets": [
+   {
+    "file": "6014444.pdf",
+    "title": "Andrea's Bunny House (1/1)"
+   }
+  ]
+ },
+ "3939-1": {
+  "name": "Mia's Bedroom",
+  "age": "5-12",
+  "pieces": 85,
+  "booklets": [
+   {
+    "file": "6014450.pdf",
+    "title": "Mia's Bedroom (1/1)"
+   }
+  ]
+ },
+ "3942-1": {
+  "name": "Heartlake Dog Show",
+  "age": "5-12",
+  "pieces": 183,
+  "booklets": [
+   {
+    "file": "6002013.pdf",
+    "title": "Heartlake Dog Show (1/1)"
+   }
+  ]
+ },
+ "4002-1": {
+  "booklets": []
+ },
+ "4016-1": {
+  "booklets": []
+ },
+ "4017-1": {
+  "booklets": []
+ },
+ "4018-1": {
+  "booklets": []
+ },
+ "4019-1": {
+  "booklets": []
+ },
+ "4037-1": {
+  "booklets": []
+ },
+ "4096-1": {
+  "name": "Micro Wheels",
+  "age": "6-99",
+  "pieces": 215,
+  "booklets": [
+   {
+    "file": "4208961.pdf",
+    "title": "Micro Wheels (1/1)"
+   }
+  ]
+ },
+ "4200-1": {
+  "name": "Mining 4x4",
+  "age": "5-12",
+  "pieces": 102,
+  "booklets": [
+   {
+    "file": "6012605.pdf",
+    "title": "Mining 4x4 (1/1)"
+   }
+  ]
+ },
+ "4205-1": {
+  "name": "Off-road Command Center",
+  "age": "5-12",
+  "pieces": 403,
+  "booklets": [
+   {
+    "file": "6002436.pdf",
+    "title": "Off-road Command Center (1/3)"
+   },
+   {
+    "file": "6005905.pdf",
+    "title": "Off-road Command Center (2/3)"
+   },
+   {
+    "file": "6002443.pdf",
+    "title": "Off-road Command Center (3/3)"
+   }
+  ]
+ },
+ "4206-2": {
+  "name": "Recycling Truck",
+  "age": "5-12",
+  "pieces": 297,
+  "booklets": [
+   {
+    "file": "6005513.pdf",
+    "title": "Recycling Truck (1/2)"
+   },
+   {
+    "file": "6005517.pdf",
+    "title": "Recycling Truck (2/2)"
+   }
+  ]
+ },
+ "4208-1": {
+  "name": "4X4 Fire Truck",
+  "age": "5-12",
+  "pieces": 243,
+  "booklets": [
+   {
+    "file": "6002471.pdf",
+    "title": "4X4 Fire Truck (1/1)"
+   }
+  ]
+ },
+ "4308-1": {
+  "booklets": []
+ },
+ "4309-1": {
+  "booklets": []
+ },
+ "4310-1": {
+  "booklets": []
+ },
+ "4347-1": {
+  "booklets": []
+ },
+ "4348-1": {
+  "booklets": []
+ },
+ "4349-1": {
+  "booklets": []
+ },
+ "4404-1": {
+  "name": "Land Busters",
+  "age": "8-99",
+  "pieces": 772,
+  "booklets": [
+   {
+    "file": "4220165.pdf",
+    "title": "Land Busters (1/1)"
+   }
+  ]
+ },
+ "4431-1": {
+  "name": "Ambulance",
+  "age": "5-12",
+  "pieces": 199,
+  "booklets": [
+   {
+    "file": "4667201.pdf",
+    "title": "Ambulance (1/1)"
+   }
+  ]
+ },
+ "4432-1": {
+  "name": "Garbage Truck",
+  "age": "5-12",
+  "pieces": 212,
+  "booklets": [
+   {
+    "file": "6054999.pdf",
+    "title": "Garbage Truck (1/1)"
+   }
+  ]
+ },
+ "4433-1": {
+  "name": "Dirt Bike Transporter",
+  "age": "5-12",
+  "pieces": 201,
+  "booklets": [
+   {
+    "file": "4667213.pdf",
+    "title": "Dirt Bike Transporter (1/2)"
+   },
+   {
+    "file": "4667216.pdf",
+    "title": "Dirt Bike Transporter (2/2)"
+   }
+  ]
+ },
+ "4434-1": {
+  "name": "Tipper Truck",
+  "age": "5-12",
+  "pieces": 222,
+  "booklets": [
+   {
+    "file": "4667230.pdf",
+    "title": "Tipper Truck (1/1)"
+   }
+  ]
+ },
+ "4436-1": {
+  "name": "Patrol Car",
+  "age": "5-12",
+  "pieces": 97,
+  "booklets": [
+   {
+    "file": "6020957.pdf",
+    "title": "Patrol Car (1/1)"
+   }
+  ]
+ },
+ "4439-1": {
+  "name": "Heavy-Duty Helicopter",
+  "age": "6-12",
+  "pieces": 393,
+  "booklets": [
+   {
+    "file": "6002453.pdf",
+    "title": "Heavy-Duty Helicopter (1/2)"
+   },
+   {
+    "file": "6002458.pdf",
+    "title": "Heavy-Duty Helicopter (2/2)"
+   }
+  ]
+ },
+ "4484-1": {
+  "name": "MINI X-wing Fighter™ & TIE Advanced™",
+  "age": "7+",
+  "pieces": 76,
+  "booklets": [
+   {
+    "file": "4193294.pdf",
+    "title": "MINI X-wing Fighter™ & TIE Advanced™ (1/1)"
+   }
+  ]
+ },
+ "4485-1": {
+  "name": "MINI Sebulba's Podracer™ & Anakin's Podracer™",
+  "age": "7+",
+  "pieces": 72,
+  "booklets": [
+   {
+    "file": "4193295.pdf",
+    "title": "MINI Sebulba's Podracer™ & Anakin's Podracer™ (1/1)"
+   }
+  ]
+ },
+ "4486-1": {
+  "name": "MINI AT-ST™ & Snowspeeder™",
+  "age": "7+",
+  "pieces": 76,
+  "booklets": [
+   {
+    "file": "4193296.pdf",
+    "title": "MINI AT-ST™ & Snowspeeder™ (1/1)"
+   }
+  ]
+ },
+ "4487-1": {
+  "name": "MINI Jedi Starfighter™ & Slave I™",
+  "age": "7+",
+  "pieces": 53,
+  "booklets": [
+   {
+    "file": "4193297.pdf",
+    "title": "MINI Jedi Starfighter™ & Slave I™ (1/1)"
+   }
+  ]
+ },
+ "4488-1": {
+  "name": "MINI Millennium Falcon™",
+  "age": "7+",
+  "pieces": 87,
+  "booklets": [
+   {
+    "file": "4206862.pdf",
+    "title": "MINI Millennium Falcon™ (1/1)"
+   }
+  ]
+ },
+ "4489-1": {
+  "name": "MINI AT-AT™",
+  "age": "7+",
+  "pieces": 98,
+  "booklets": [
+   {
+    "file": "4206863.pdf",
+    "title": "MINI AT-AT™ (1/1)"
+   }
+  ]
+ },
+ "4490-1": {
+  "name": "MINI Republic Gunship™",
+  "age": "7+",
+  "pieces": 102,
+  "booklets": [
+   {
+    "file": "4206864.pdf",
+    "title": "MINI Republic Gunship™ (1/1)"
+   }
+  ]
+ },
+ "4491-1": {
+  "name": "MINI MTT™",
+  "age": "7+",
+  "pieces": 99,
+  "booklets": [
+   {
+    "file": "4206866.pdf",
+    "title": "MINI MTT™ (1/1)"
+   }
+  ]
+ },
+ "4492-1": {
+  "name": "MINI Star Destroyer™",
+  "age": "7+",
+  "pieces": 87,
+  "booklets": [
+   {
+    "file": "4226997.pdf",
+    "title": "MINI Star Destroyer™ (1/1)"
+   }
+  ]
+ },
+ "4493-1": {
+  "name": "MINI Sith Infiltrator™",
+  "age": "7+",
+  "pieces": 55,
+  "booklets": [
+   {
+    "file": "4226999.pdf",
+    "title": "MINI Sith Infiltrator™ (1/1)"
+   }
+  ]
+ },
+ "4494-1": {
+  "name": "MINI Imperial Shuttle™",
+  "age": "7+",
+  "pieces": 82,
+  "booklets": [
+   {
+    "file": "4227000.pdf",
+    "title": "MINI Imperial Shuttle™ (1/1)"
+   }
+  ]
+ },
+ "4495-1": {
+  "name": "MINI AT-TE™",
+  "age": "7+",
+  "pieces": 63,
+  "booklets": [
+   {
+    "file": "4227001.pdf",
+    "title": "MINI AT-TE™ (1/1)"
+   }
+  ]
+ },
+ "4532-1": {
+  "booklets": []
+ },
+ "4533-1": {
+  "name": "Snow Plough",
+  "age": "7-12",
+  "pieces": 57,
+  "booklets": [
+   {
+    "file": "4124913.pdf",
+    "title": "Snow Plough (1/1)"
+   }
+  ]
+ },
+ "4541-1": {
+  "name": "Maintenance Vehicle",
+  "age": "7-12",
+  "pieces": 115,
+  "booklets": [
+   {
+    "file": "4128090.pdf",
+    "title": "Maintenance Vehicle (1/1)"
+   }
+  ]
+ },
+ "4557-1": {
+  "name": "Freight Loading Station",
+  "age": "7-12",
+  "pieces": 213,
+  "booklets": [
+   {
+    "file": "4129156.pdf",
+    "title": "Freight Loading Station (1/1)"
+   }
+  ]
+ },
+ "4565-1": {
+  "name": "Goods Train Set",
+  "age": "8-12",
+  "pieces": 908,
+  "booklets": [
+   {
+    "file": "4101165.pdf",
+    "title": "Goods Train Set (1/1)"
+   }
+  ]
+ },
+ "4641-1": {
+  "name": "Speed Boat",
+  "age": "5-12",
+  "pieces": 34,
+  "booklets": [
+   {
+    "file": "4618985.pdf",
+    "title": "Speed Boat (1/1)"
+   }
+  ]
+ },
+ "4643-1": {
+  "name": "Power Boat Transporter",
+  "age": "5-12",
+  "pieces": 254,
+  "booklets": [
+   {
+    "file": "4631454.pdf",
+    "title": "Power Boat Transporter (1/2)"
+   },
+   {
+    "file": "4631455.pdf",
+    "title": "Power Boat Transporter (2/2)"
+   }
+  ]
+ },
+ "4778-1": {
+  "name": "LEGO® Vintage Aircraft",
+  "age": "7+",
+  "pieces": 109,
+  "booklets": [
+   {
+    "file": "4273739.pdf",
+    "title": "LEGO® Vintage Aircraft (1/1)"
+   }
+  ]
+ },
+ "4837-1": {
+  "name": "Mini Trains",
+  "age": "6-12",
+  "pieces": 73,
+  "booklets": [
+   {
+    "file": "4527044.pdf",
+    "title": "Mini Trains (1/1)"
+   }
+  ]
+ },
+ "4838-1": {
+  "name": "Mini Vehicles",
+  "age": "6-12",
+  "pieces": 79,
+  "booklets": [
+   {
+    "file": "4527046.pdf",
+    "title": "Mini Vehicles (1/1)"
+   }
+  ]
+ },
+ "4883-1": {
+  "name": "Gear Grinders",
+  "age": "6-12",
+  "pieces": 273,
+  "booklets": [
+   {
+    "file": "4266109.pdf",
+    "title": "Gear Grinders (1/1)"
+   }
+  ]
+ },
+ "4886-1": {
+  "name": "Buildings",
+  "age": "6-12",
+  "pieces": 667,
+  "booklets": [
+   {
+    "file": "4264305.pdf",
+    "title": "Buildings (1/1)"
+   }
+  ]
+ },
+ "4888-1": {
+  "name": "Ocean Odyssey",
+  "age": "7-12",
+  "pieces": 623,
+  "booklets": [
+   {
+    "file": "4281223.pdf",
+    "title": "Ocean Odyssey (1/1)"
+   }
+  ]
+ },
+ "4896-1": {
+  "name": "Roaring Roadsters",
+  "age": "8-12",
+  "pieces": 932,
+  "booklets": [
+   {
+    "file": "4500413.pdf",
+    "title": "Roaring Roadsters (1/3)"
+   },
+   {
+    "file": "4500415.pdf",
+    "title": "Roaring Roadsters (2/3)"
+   },
+   {
+    "file": "4500416.pdf",
+    "title": "Roaring Roadsters (3/3)"
+   }
+  ]
+ },
+ "4903-1": {
+  "booklets": []
+ },
+ "4904-1": {
+  "booklets": []
+ },
+ "4905-1": {
+  "booklets": []
+ },
+ "4906-1": {
+  "booklets": []
+ },
+ "4911-1": {
+  "booklets": []
+ },
+ "4912-1": {
+  "booklets": []
+ },
+ "4914-1": {
+  "booklets": []
+ },
+ "4915-1": {
+  "name": "Mini Construction",
+  "age": "6-12",
+  "pieces": 68,
+  "booklets": [
+   {
+    "file": "4503820.pdf",
+    "title": "Mini Construction (1/1)"
+   }
+  ]
+ },
+ "4917-1": {
+  "name": "Mini Robots",
+  "age": "6-12",
+  "pieces": 77,
+  "booklets": [
+   {
+    "file": "4503825.pdf",
+    "title": "Mini Robots (1/1)"
+   }
+  ]
+ },
+ "4918-1": {
+  "name": "Mini Flyers",
+  "age": "6-12",
+  "pieces": 76,
+  "booklets": [
+   {
+    "file": "4503829.pdf",
+    "title": "Mini Flyers (1/1)"
+   }
+  ]
+ },
+ "4937-1": {
+  "booklets": []
+ },
+ "4939-1": {
+  "name": "Cool Cars",
+  "age": "6-12",
+  "pieces": 206,
+  "booklets": [
+   {
+    "file": "4509873.pdf",
+    "title": "Cool Cars (1/2)"
+   },
+   {
+    "file": "4509877.pdf",
+    "title": "Cool Cars (2/2)"
+   }
+  ]
+ },
+ "4947-1": {
+  "booklets": []
+ },
+ "4948-1": {
+  "booklets": []
+ },
+ "4949-1": {
+  "booklets": []
+ },
+ "4953-1": {
+  "name": "Fast flyers",
+  "age": "7-12",
+  "pieces": 312,
+  "booklets": [
+   {
+    "file": "4506905.pdf",
+    "title": "Fast flyers (1/2)"
+   },
+   {
+    "file": "4506907.pdf",
+    "title": "Fast flyers (2/2)"
+   }
+  ]
+ },
+ "4954-1": {
+  "name": "Model Townhouse",
+  "age": "8-12",
+  "pieces": 1174,
+  "booklets": [
+   {
+    "file": "4517872.pdf",
+    "title": "Model Townhouse (1/3)"
+   },
+   {
+    "file": "4517871.pdf",
+    "title": "Model Townhouse (2/3)"
+   },
+   {
+    "file": "4517869.pdf",
+    "title": "Model Townhouse (3/3)"
+   }
+  ]
+ },
+ "4955-1": {
+  "name": "Big Rig",
+  "age": "7-12",
+  "pieces": 550,
+  "booklets": [
+   {
+    "file": "4532546.pdf",
+    "title": "Big Rig (1/2)"
+   },
+   {
+    "file": "4511924.pdf",
+    "title": "Big Rig (2/2)"
+   }
+  ]
+ },
+ "4956-1": {
+  "name": "House",
+  "age": "7-12",
+  "pieces": 731,
+  "booklets": [
+   {
+    "file": "4532547.pdf",
+    "title": "House (1/3)"
+   },
+   {
+    "file": "4532548.pdf",
+    "title": "House (2/3)"
+   },
+   {
+    "file": "4532549.pdf",
+    "title": "House (3/3)"
+   }
+  ]
+ },
+ "4991-1": {
+  "booklets": []
+ },
+ "4993-1": {
+  "name": "Cool Convertible",
+  "age": "8-12",
+  "pieces": 648,
+  "booklets": [
+   {
+    "file": "4537036.pdf",
+    "title": "Cool Convertible (1/4)"
+   },
+   {
+    "file": "4537037.pdf",
+    "title": "Cool Convertible (2/4)"
+   },
+   {
+    "file": "4537040.pdf",
+    "title": "Cool Convertible (3/4)"
+   },
+   {
+    "file": "4537039.pdf",
+    "title": "Cool Convertible (4/4)"
+   }
+  ]
+ },
+ "4996-1": {
+  "name": "Beach House",
+  "age": "8-12",
+  "pieces": 522,
+  "booklets": [
+   {
+    "file": "4528484.pdf",
+    "title": "Beach House (1/3)"
+   },
+   {
+    "file": "4528485.pdf",
+    "title": "Beach House (2/3)"
+   },
+   {
+    "file": "4528486.pdf",
+    "title": "Beach House (3/3)"
+   }
+  ]
+ },
+ "5533-1": {
+  "name": "Team Dragster",
+  "age": "9-16",
+  "pieces": 390,
+  "booklets": [
+   {
+    "file": "4129136.pdf",
+    "title": "Team Dragster (1/1)"
+   }
+  ]
+ },
+ "5542-1": {
+  "booklets": []
+ },
+ "5561-1": {
+  "booklets": []
+ },
+ "5563-1": {
+  "name": "Truck",
+  "age": "10-16",
+  "pieces": 787,
+  "booklets": [
+   {
+    "file": "4129137.pdf",
+    "title": "Truck (1/1)"
+   }
+  ]
+ },
+ "5571-1": {
+  "booklets": []
+ },
+ "5610-1": {
+  "name": "Builder",
+  "age": "5-12",
+  "pieces": 23,
+  "booklets": [
+   {
+    "file": "4522912.pdf",
+    "title": "Builder (1/1)"
+   }
+  ]
+ },
+ "5761-1": {
+  "booklets": []
+ },
+ "5762-1": {
+  "name": "Mini Plane",
+  "age": "6-12",
+  "pieces": 52,
+  "booklets": [
+   {
+    "file": "4623046.pdf",
+    "title": "Mini Plane (1/1)"
+   }
+  ]
+ },
+ "5763-1": {
+  "name": "Dune Hopper",
+  "age": "6-12",
+  "pieces": 137,
+  "booklets": [
+   {
+    "file": "4625516.pdf",
+    "title": "Dune Hopper (1/2)"
+   },
+   {
+    "file": "4625518.pdf",
+    "title": "Dune Hopper (2/2)"
+   }
+  ]
+ },
+ "5764-1": {
+  "name": "Rescue Robot",
+  "age": "7-12",
+  "pieces": 149,
+  "booklets": [
+   {
+    "file": "4640815.pdf",
+    "title": "Rescue Robot (1/2)"
+   },
+   {
+    "file": "4625520.pdf",
+    "title": "Rescue Robot (2/2)"
+   }
+  ]
+ },
+ "5765-1": {
+  "name": "Transport Truck",
+  "age": "7-12",
+  "pieces": 276,
+  "booklets": [
+   {
+    "file": "4625488.pdf",
+    "title": "Transport Truck (1/2)"
+   },
+   {
+    "file": "4625489.pdf",
+    "title": "Transport Truck (2/2)"
+   }
+  ]
+ },
+ "5766-1": {
+  "name": "Log Cabin",
+  "age": "7-12",
+  "pieces": 355,
+  "booklets": [
+   {
+    "file": "4625521.pdf",
+    "title": "Log Cabin (1/2)"
+   },
+   {
+    "file": "4625522.pdf",
+    "title": "Log Cabin (2/2)"
+   }
+  ]
+ },
+ "5767-1": {
+  "name": "Cool Cruiser",
+  "age": "8-12",
+  "pieces": 621,
+  "booklets": [
+   {
+    "file": "6000183.pdf",
+    "title": "Cool Cruiser (1/3)"
+   },
+   {
+    "file": "6000185.pdf",
+    "title": "Cool Cruiser (2/3)"
+   },
+   {
+    "file": "6000184.pdf",
+    "title": "Cool Cruiser (3/3)"
+   }
+  ]
+ },
+ "5770-1": {
+  "booklets": []
+ },
+ "5771-1": {
+  "booklets": []
+ },
+ "5864-1": {
+  "name": "Mini Helicopter",
+  "age": "6-12",
+  "pieces": 52,
+  "booklets": [
+   {
+    "file": "4582770.pdf",
+    "title": "Mini Helicopter (1/1)"
+   }
+  ]
+ },
+ "5865-1": {
+  "name": "Mini Dump Truck",
+  "age": "6-12",
+  "pieces": 60,
+  "booklets": [
+   {
+    "file": "4582774.pdf",
+    "title": "Mini Dump Truck (1/1)"
+   }
+  ]
+ },
+ "5866-1": {
+  "name": "Rotor Rescue",
+  "age": "6-12",
+  "pieces": 149,
+  "booklets": [
+   {
+    "file": "4585112.pdf",
+    "title": "Rotor Rescue (1/3)"
+   },
+   {
+    "file": "4584840.pdf",
+    "title": "Rotor Rescue (2/3)"
+   },
+   {
+    "file": "5866_X_5866-4th-Model.pdf",
+    "title": "Rotor Rescue (3/3)"
+   }
+  ]
+ },
+ "5867-1": {
+  "name": "Super Speedster",
+  "age": "7-12",
+  "pieces": 278,
+  "booklets": [
+   {
+    "file": "4596216.pdf",
+    "title": "Super Speedster (1/2)"
+   },
+   {
+    "file": "4584849.pdf",
+    "title": "Super Speedster (2/2)"
+   }
+  ]
+ },
+ "5891-1": {
+  "name": "Apple Tree House",
+  "age": "7-12",
+  "pieces": 539,
+  "booklets": [
+   {
+    "file": "4584853.pdf",
+    "title": "Apple Tree House (1/3)"
+   },
+   {
+    "file": "4584856.pdf",
+    "title": "Apple Tree House (2/3)"
+   },
+   {
+    "file": "4584860.pdf",
+    "title": "Apple Tree House (3/3)"
+   }
+  ]
+ },
+ "5892-1": {
+  "name": "Sonic Boom",
+  "age": "8-12",
+  "pieces": 539,
+  "booklets": [
+   {
+    "file": "4597438.pdf",
+    "title": "Sonic Boom (1/3)"
+   },
+   {
+    "file": "4629898.pdf",
+    "title": "Sonic Boom (2/3)"
+   },
+   {
+    "file": "4597448.pdf",
+    "title": "Sonic Boom (3/3)"
+   }
+  ]
+ },
+ "5893-1": {
+  "name": "Offroad Power",
+  "age": "9-12",
+  "pieces": 1061,
+  "booklets": [
+   {
+    "file": "4597557.pdf",
+    "title": "Offroad Power (1/4)"
+   },
+   {
+    "file": "4597842.pdf",
+    "title": "Offroad Power (2/4)"
+   },
+   {
+    "file": "4597559.pdf",
+    "title": "Offroad Power (3/4)"
+   },
+   {
+    "file": "4621096.pdf",
+    "title": "Offroad Power (4/4)"
+   }
+  ]
+ },
+ "5920-1": {
+  "name": "Island Racer",
+  "age": "6-12",
+  "pieces": 49,
+  "booklets": [
+   {
+    "file": "4128717.pdf",
+    "title": "Island Racer (1/1)"
+   }
+  ]
+ },
+ "5934-1": {
+  "name": "Track Master",
+  "age": "6-12",
+  "pieces": 88,
+  "booklets": [
+   {
+    "file": "4128719.pdf",
+    "title": "Track Master (1/1)"
+   }
+  ]
+ },
+ "5935-1": {
+  "name": "Island Hopper",
+  "age": "7-12",
+  "pieces": 202,
+  "booklets": [
+   {
+    "file": "4128759.pdf",
+    "title": "Island Hopper (1/1)"
+   }
+  ]
+ },
+ "5969-1": {
+  "name": "Squidman Escape",
+  "age": "6-12",
+  "pieces": 42,
+  "booklets": [
+   {
+    "file": "4561926.pdf",
+    "title": "Squidman Escape (1/1)"
+   }
+  ]
+ },
+ "5970-1": {
+  "name": "Freeze Ray Frenzy",
+  "age": "6-12",
+  "pieces": 80,
+  "booklets": [
+   {
+    "file": "4561932.pdf",
+    "title": "Freeze Ray Frenzy (1/1)"
+   }
+  ]
+ },
+ "5971-1": {
+  "name": "Gold Heist",
+  "age": "7-14",
+  "pieces": 205,
+  "booklets": [
+   {
+    "file": "4562912.pdf",
+    "title": "Gold Heist (1/1)"
+   }
+  ]
+ },
+ "5972-1": {
+  "name": "Space Truck Getaway",
+  "age": "7-14",
+  "pieces": 282,
+  "booklets": [
+   {
+    "file": "4582837.pdf",
+    "title": "Space Truck Getaway (1/1)"
+   }
+  ]
+ },
+ "5973-1": {
+  "name": "Hyperspeed Pursuit",
+  "age": "7-14",
+  "pieces": 456,
+  "booklets": [
+   {
+    "file": "4582276.pdf",
+    "title": "Hyperspeed Pursuit (1/2)"
+   },
+   {
+    "file": "4562918.pdf",
+    "title": "Hyperspeed Pursuit (2/2)"
+   }
+  ]
+ },
+ "5974-1": {
+  "name": "Galactic Enforcer",
+  "age": "8-14",
+  "pieces": 825,
+  "booklets": [
+   {
+    "file": "4582841.pdf",
+    "title": "Galactic Enforcer (1/2)"
+   },
+   {
+    "file": "4561965.pdf",
+    "title": "Galactic Enforcer (2/2)"
+   }
+  ]
+ },
+ "5979-1": {
+  "name": "Max Security Transport",
+  "age": "7-14",
+  "pieces": 330,
+  "booklets": [
+   {
+    "file": "4562431.pdf",
+    "title": "Max Security Transport (1/1)"
+   }
+  ]
+ },
+ "5980-1": {
+  "name": "Squidman's Pitstop",
+  "age": "7-14",
+  "pieces": 389,
+  "booklets": [
+   {
+    "file": "4562534.pdf",
+    "title": "Squidman's Pitstop (1/2)"
+   },
+   {
+    "file": "4562535.pdf",
+    "title": "Squidman's Pitstop (2/2)"
+   }
+  ]
+ },
+ "5981-1": {
+  "name": "Raid VPR",
+  "age": "6-12",
+  "pieces": 69,
+  "booklets": [
+   {
+    "file": "4584905.pdf",
+    "title": "Raid VPR (1/1)"
+   }
+  ]
+ },
+ "5982-1": {
+  "name": "Smash'n Grab",
+  "age": "7-14",
+  "pieces": 188,
+  "booklets": [
+   {
+    "file": "4585016.pdf",
+    "title": "Smash'n Grab (1/1)"
+   }
+  ]
+ },
+ "5983-1": {
+  "name": "SP Undercover Cruiser",
+  "age": "7-14",
+  "pieces": 317,
+  "booklets": [
+   {
+    "file": "4594850.pdf",
+    "title": "SP Undercover Cruiser (1/1)"
+   }
+  ]
+ },
+ "5984-1": {
+  "name": "Lunar Limo",
+  "age": "8-14",
+  "pieces": 391,
+  "booklets": [
+   {
+    "file": "4626094.pdf",
+    "title": "Lunar Limo (1/1)"
+   }
+  ]
+ },
+ "5985-1": {
+  "name": "Space Police Central",
+  "age": "8-14",
+  "pieces": 631,
+  "booklets": [
+   {
+    "file": "4600510.pdf",
+    "title": "Space Police Central (1/2)"
+   },
+   {
+    "file": "4600512.pdf",
+    "title": "Space Police Central (2/2)"
+   }
+  ]
+ },
+ "6208-1": {
+  "name": "B-wing fighter™",
+  "age": "7-12",
+  "pieces": 435,
+  "booklets": [
+   {
+    "file": "4294755.pdf",
+    "title": "B-wing fighter™ (1/1)"
+   }
+  ]
+ },
+ "6232-1": {
+  "booklets": []
+ },
+ "6325-1": {
+  "name": "Cargo Express",
+  "age": "5-10",
+  "pieces": 28,
+  "booklets": [
+   {
+    "file": "4115442.pdf",
+    "title": "Cargo Express (1/1)"
+   }
+  ]
+ },
+ "6331-1": {
+  "booklets": []
+ },
+ "6334-1": {
+  "name": "Building Instructions - Download: #6334",
+  "age": "6-10",
+  "pieces": 175,
+  "booklets": [
+   {
+    "file": "4101131.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6400-1": {
+  "booklets": []
+ },
+ "6406-1": {
+  "booklets": []
+ },
+ "6415-1": {
+  "name": "Res-Q Water racing",
+  "age": "5-10",
+  "pieces": 17,
+  "booklets": [
+   {
+    "file": "4115480.pdf",
+    "title": "Res-Q Water racing (1/1)"
+   }
+  ]
+ },
+ "6426-1": {
+  "name": "The Pit Stop",
+  "age": "5-10",
+  "pieces": 152,
+  "booklets": [
+   {
+    "file": "4115473.pdf",
+    "title": "The Pit Stop (1/4)"
+   },
+   {
+    "file": "4115475.pdf",
+    "title": "The Pit Stop (2/4)"
+   },
+   {
+    "file": "4115476.pdf",
+    "title": "The Pit Stop (3/4)"
+   },
+   {
+    "file": "4115477.pdf",
+    "title": "The Pit Stop (4/4)"
+   }
+  ]
+ },
+ "6428-1": {
+  "booklets": []
+ },
+ "6431-1": {
+  "name": "Res-Q Response 1",
+  "age": "6-10",
+  "pieces": 47,
+  "booklets": [
+   {
+    "file": "4115499.pdf",
+    "title": "Res-Q Response 1 (1/1)"
+   }
+  ]
+ },
+ "6442-1": {
+  "name": "Building Instructions - Download: #6442",
+  "age": "7-12",
+  "pieces": 147,
+  "booklets": [
+   {
+    "file": "4105757.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6445-1": {
+  "name": "Res-Q Response 2",
+  "age": "7-12",
+  "pieces": 97,
+  "booklets": [
+   {
+    "file": "4115744.pdf",
+    "title": "Res-Q Response 2 (1/1)"
+   }
+  ]
+ },
+ "6451-1": {
+  "name": "Res-Q Boat 1",
+  "age": "7-12",
+  "pieces": 145,
+  "booklets": [
+   {
+    "file": "4115745.pdf",
+    "title": "Res-Q Boat 1 (1/1)"
+   }
+  ]
+ },
+ "6462-1": {
+  "name": "Res-Q Helicopter",
+  "age": "7-12",
+  "pieces": 201,
+  "booklets": [
+   {
+    "file": "4115746.pdf",
+    "title": "Res-Q Helicopter (1/1)"
+   }
+  ]
+ },
+ "6470-1": {
+  "name": "Mini-dumper",
+  "age": "5-8",
+  "pieces": 24,
+  "booklets": [
+   {
+    "file": "4127862.pdf",
+    "title": "Mini-dumper (1/1)"
+   }
+  ]
+ },
+ "6472-1": {
+  "name": "Building Instructions - Download: #6472",
+  "age": "8-12",
+  "pieces": 461,
+  "booklets": [
+   {
+    "file": "4162048.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6473-1": {
+  "name": "Res-Q Hovercraft",
+  "age": "8-12",
+  "pieces": 283,
+  "booklets": [
+   {
+    "file": "4115747.pdf",
+    "title": "Res-Q Hovercraft (1/1)"
+   }
+  ]
+ },
+ "6479-1": {
+  "name": "Res-Q Control Centre",
+  "age": "8-12",
+  "pieces": 420,
+  "booklets": [
+   {
+    "file": "4111454.pdf",
+    "title": "Res-Q Control Centre (1/1)"
+   }
+  ]
+ },
+ "6490-1": {
+  "booklets": []
+ },
+ "6517-1": {
+  "booklets": []
+ },
+ "6545-1": {
+  "booklets": []
+ },
+ "6550-1": {
+  "name": "Building Instructions - Download: #6550",
+  "age": "6-10",
+  "pieces": 48,
+  "booklets": [
+   {
+    "file": "4105767.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6553-1": {
+  "booklets": []
+ },
+ "6556-1": {
+  "name": "Building Instructions - Download: #6556",
+  "age": "6-10",
+  "pieces": 72,
+  "booklets": [
+   {
+    "file": "4105752.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6581-1": {
+  "name": "Building Instructions - Download: #6581",
+  "age": "7-12",
+  "pieces": 125,
+  "booklets": [
+   {
+    "file": "4101141.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6598-1": {
+  "name": "Building Instructions - Download: #6598",
+  "age": "8-12",
+  "pieces": 515,
+  "booklets": [
+   {
+    "file": "4103739.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6599-1": {
+  "booklets": []
+ },
+ "6615-1": {
+  "name": "Building Instructions - Download: #6615",
+  "age": "7-12",
+  "pieces": 71,
+  "booklets": [
+   {
+    "file": "4101142.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6625-1": {
+  "booklets": []
+ },
+ "6706-1": {
+  "booklets": []
+ },
+ "6709-1": {
+  "booklets": []
+ },
+ "6712-1": {
+  "name": "Building Instructions - Download: #6712",
+  "age": "5-10",
+  "pieces": 26,
+  "booklets": [
+   {
+    "file": "4105468.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6716-1": {
+  "name": "Building Instructions - Download: #6716",
+  "age": "6-10",
+  "pieces": 62,
+  "booklets": [
+   {
+    "file": "4105469.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6718-1": {
+  "name": "Building Instructions - Download: #6718",
+  "age": "6-10",
+  "pieces": 71,
+  "booklets": [
+   {
+    "file": "4108408.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6741-1": {
+  "name": "Mini Jet",
+  "age": "6-12",
+  "pieces": 63,
+  "booklets": [
+   {
+    "file": "4550053.pdf",
+    "title": "Mini Jet (1/1)"
+   }
+  ]
+ },
+ "6742-1": {
+  "name": "Mini Off-Roader",
+  "age": "6-12",
+  "pieces": 64,
+  "booklets": [
+   {
+    "file": "4550055.pdf",
+    "title": "Mini Off-Roader (1/1)"
+   }
+  ]
+ },
+ "6743-1": {
+  "name": "Street Speeder",
+  "age": "6-12",
+  "pieces": 165,
+  "booklets": [
+   {
+    "file": "4586436.pdf",
+    "title": "Street Speeder (1/2)"
+   },
+   {
+    "file": "4550058.pdf",
+    "title": "Street Speeder (2/2)"
+   }
+  ]
+ },
+ "6745-1": {
+  "name": "Propeller Power",
+  "age": "7-12",
+  "pieces": 247,
+  "booklets": [
+   {
+    "file": "4647124.pdf",
+    "title": "Propeller Power (1/2)"
+   },
+   {
+    "file": "4550076.pdf",
+    "title": "Propeller Power (2/2)"
+   }
+  ]
+ },
+ "6747-1": {
+  "name": "Race Rider",
+  "age": "7-12",
+  "pieces": 266,
+  "booklets": [
+   {
+    "file": "4550081.pdf",
+    "title": "Race Rider (1/3)"
+   },
+   {
+    "file": "4550084.pdf",
+    "title": "Race Rider (2/3)"
+   },
+   {
+    "file": "4550088.pdf",
+    "title": "Race Rider (3/3)"
+   }
+  ]
+ },
+ "6753-1": {
+  "name": "Highway Transport",
+  "age": "9-12",
+  "pieces": 1393,
+  "booklets": [
+   {
+    "file": "4561297.pdf",
+    "title": "Highway Transport (1/5)"
+   },
+   {
+    "file": "4561298.pdf",
+    "title": "Highway Transport (2/5)"
+   },
+   {
+    "file": "4561299.pdf",
+    "title": "Highway Transport (3/5)"
+   },
+   {
+    "file": "4568262.pdf",
+    "title": "Highway Transport (4/5)"
+   },
+   {
+    "file": "4568263.pdf",
+    "title": "Highway Transport (5/5)"
+   }
+  ]
+ },
+ "6755-1": {
+  "name": "Building Instructions - Download: #6755",
+  "age": "7-12",
+  "pieces": 171,
+  "booklets": [
+   {
+    "file": "4103758.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6761-1": {
+  "booklets": []
+ },
+ "6765-1": {
+  "booklets": []
+ },
+ "6769-1": {
+  "name": "Building Instructions - Download: #6769",
+  "age": "8-12",
+  "pieces": 645,
+  "booklets": [
+   {
+    "file": "4104016.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "6790-1": {
+  "booklets": []
+ },
+ "6799-1": {
+  "name": "Building Instructions - Download: #6799",
+  "age": "6-10",
+  "pieces": 69,
+  "booklets": [
+   {
+    "file": "4108968.pdf",
+    "title": "(1/2)"
+   },
+   {
+    "file": "4109099.pdf",
+    "title": "(2/2)"
+   }
+  ]
+ },
+ "6911-1": {
+  "booklets": []
+ },
+ "6912-1": {
+  "name": "Super Soarer",
+  "age": "6-12",
+  "pieces": 130,
+  "booklets": [
+   {
+    "file": "6002158.pdf",
+    "title": "Super Soarer (1/2)"
+   },
+   {
+    "file": "6002189.pdf",
+    "title": "Super Soarer (2/2)"
+   }
+  ]
+ },
+ "6919-1": {
+  "name": "Odonata",
+  "age": "7-12",
+  "pieces": 248,
+  "booklets": [
+   {
+    "file": "4109341.pdf",
+    "title": "Odonata (1/1)"
+   }
+  ]
+ },
+ "6964-1": {
+  "booklets": []
+ },
+ "6965-1": {
+  "booklets": []
+ },
+ "6966-1": {
+  "booklets": []
+ },
+ "6967-1": {
+  "booklets": []
+ },
+ "7101-1": {
+  "name": "Lightsaber™ Duel",
+  "age": "6-10",
+  "pieces": 50,
+  "booklets": [
+   {
+    "file": "4128244.pdf",
+    "title": "Lightsaber™ Duel (1/1)"
+   }
+  ]
+ },
+ "7106-1": {
+  "name": "Droid™ Escape",
+  "age": "6-12",
+  "pieces": 44,
+  "booklets": [
+   {
+    "file": "4131319.pdf",
+    "title": "Droid™ Escape (1/1)"
+   }
+  ]
+ },
+ "7110-1": {
+  "name": "Landspeeder™",
+  "age": "6-10",
+  "pieces": 47,
+  "booklets": [
+   {
+    "file": "4124911.pdf",
+    "title": "Landspeeder™ (1/1)"
+   }
+  ]
+ },
+ "7111-1": {
+  "name": "Droid Fighter™",
+  "age": "6-10",
+  "pieces": 62,
+  "booklets": [
+   {
+    "file": "4128245.pdf",
+    "title": "Droid Fighter™ (1/1)"
+   }
+  ]
+ },
+ "7121-1": {
+  "name": "Naboo™ Swamp",
+  "age": "7-12",
+  "pieces": 81,
+  "booklets": [
+   {
+    "file": "4128246.pdf",
+    "title": "Naboo™ Swamp (1/1)"
+   }
+  ]
+ },
+ "7128-1": {
+  "name": "SW Speeder Bikes™",
+  "age": "7-12",
+  "pieces": 90,
+  "booklets": [
+   {
+    "file": "4124923.pdf",
+    "title": "SW Speeder Bikes™ (1/1)"
+   }
+  ]
+ },
+ "7130-1": {
+  "name": "Snowspeeder™",
+  "age": "7-12",
+  "pieces": 212,
+  "booklets": [
+   {
+    "file": "4124909.pdf",
+    "title": "Snowspeeder™ (1/1)"
+   }
+  ]
+ },
+ "7131-1": {
+  "name": "Anakin's Podracer™",
+  "age": "7-12",
+  "pieces": 134,
+  "booklets": [
+   {
+    "file": "4128247.pdf",
+    "title": "Anakin's Podracer™ (1/1)"
+   }
+  ]
+ },
+ "7140-1": {
+  "name": "X-wing fighter™",
+  "age": "7-12",
+  "pieces": 263,
+  "booklets": [
+   {
+    "file": "4125023.pdf",
+    "title": "X-wing fighter™ (1/1)"
+   }
+  ]
+ },
+ "7141-1": {
+  "name": "Naboo Fighter™",
+  "age": "7-12",
+  "pieces": 174,
+  "booklets": [
+   {
+    "file": "4129019.pdf",
+    "title": "Naboo Fighter™ (1/1)"
+   }
+  ]
+ },
+ "7150-1": {
+  "name": "TIE Fighter™ & Y-wing™",
+  "age": "8-12",
+  "pieces": 407,
+  "booklets": [
+   {
+    "file": "4124912.pdf",
+    "title": "TIE Fighter™ & Y-wing™ (1/1)"
+   }
+  ]
+ },
+ "7161-1": {
+  "name": "Gungan' Sub",
+  "age": "8-12",
+  "pieces": 377,
+  "booklets": [
+   {
+    "file": "4129021.pdf",
+    "title": "Gungan' Sub (1/1)"
+   }
+  ]
+ },
+ "7180-1": {
+  "name": "B-wing™ at Rebel Control Center",
+  "age": "8-12",
+  "pieces": 338,
+  "booklets": [
+   {
+    "file": "4129366.pdf",
+    "title": "B-wing™ at Rebel Control Center (1/1)"
+   }
+  ]
+ },
+ "7181-1": {
+  "name": "TIE Interceptor™",
+  "age": "14+",
+  "pieces": 703,
+  "booklets": [
+   {
+    "file": "4133271.pdf",
+    "title": "TIE Interceptor™ (1/1)"
+   }
+  ]
+ },
+ "7191-1": {
+  "name": "X-wing Fighter™",
+  "age": "14+",
+  "pieces": 1304,
+  "booklets": [
+   {
+    "file": "4133272.pdf",
+    "title": "X-wing Fighter™ (1/1)"
+   }
+  ]
+ },
+ "7209-1": {
+  "booklets": []
+ },
+ "7210-1": {
+  "booklets": []
+ },
+ "7218-1": {
+  "booklets": []
+ },
+ "7219-1": {
+  "booklets": []
+ },
+ "7221-1": {
+  "booklets": []
+ },
+ "7222-1": {
+  "booklets": []
+ },
+ "7223-1": {
+  "booklets": []
+ },
+ "7235-1": {
+  "name": "Police Motorcycle",
+  "age": "5-12",
+  "pieces": 29,
+  "booklets": [
+   {
+    "file": "4639192.pdf",
+    "title": "Police Motorcycle (1/1)"
+   }
+  ]
+ },
+ "7236-1": {
+  "name": "Police Car",
+  "age": "5-12",
+  "pieces": 59,
+  "booklets": [
+   {
+    "file": "4265053.pdf",
+    "title": "Police Car (1/1)"
+   }
+  ]
+ },
+ "7242-1": {
+  "name": "Street Sweeper",
+  "age": "5-12",
+  "pieces": 64,
+  "booklets": [
+   {
+    "file": "4265056.pdf",
+    "title": "Street Sweeper (1/1)"
+   }
+  ]
+ },
+ "7245-1": {
+  "name": "Prisoner Transport",
+  "age": "5-12",
+  "pieces": 98,
+  "booklets": [
+   {
+    "file": "4266175.pdf",
+    "title": "Prisoner Transport (1/1)"
+   }
+  ]
+ },
+ "7246-1": {
+  "name": "Mini-Digger",
+  "age": "5-12",
+  "pieces": 37,
+  "booklets": [
+   {
+    "file": "4265055.pdf",
+    "title": "Mini-Digger (1/1)"
+   }
+  ]
+ },
+ "7248-1": {
+  "name": "Digger",
+  "age": "5-12",
+  "pieces": 130,
+  "booklets": [
+   {
+    "file": "4271983.pdf",
+    "title": "Digger (1/3)"
+   },
+   {
+    "file": "4271984.pdf",
+    "title": "Digger (2/3)"
+   },
+   {
+    "file": "4271985.pdf",
+    "title": "Digger (3/3)"
+   }
+  ]
+ },
+ "7268-1": {
+  "booklets": []
+ },
+ "7269-1": {
+  "booklets": []
+ },
+ "7270-1": {
+  "booklets": []
+ },
+ "7271-1": {
+  "booklets": []
+ },
+ "7272-1": {
+  "booklets": []
+ },
+ "7274-1": {
+  "booklets": []
+ },
+ "7275-1": {
+  "booklets": []
+ },
+ "7276-1": {
+  "booklets": []
+ },
+ "7278-1": {
+  "booklets": []
+ },
+ "7306-1": {
+  "name": "Golden Staff Guardians",
+  "age": "6-14",
+  "pieces": 70,
+  "booklets": [
+   {
+    "file": "4624506.pdf",
+    "title": "Golden Staff Guardians (1/1)"
+   }
+  ]
+ },
+ "7325-1": {
+  "name": "Cursed Cobra Statue",
+  "age": "7-14",
+  "pieces": 213,
+  "booklets": [
+   {
+    "file": "4637212.pdf",
+    "title": "Cursed Cobra Statue (1/1)"
+   }
+  ]
+ },
+ "7326-1": {
+  "name": "Rise of the Sphinx",
+  "age": "8-14",
+  "pieces": 527,
+  "booklets": [
+   {
+    "file": "4624631.pdf",
+    "title": "Rise of the Sphinx (1/2)"
+   },
+   {
+    "file": "4626462.pdf",
+    "title": "Rise of the Sphinx (2/2)"
+   }
+  ]
+ },
+ "7327-1": {
+  "name": "Scorpion Pyramid",
+  "age": "8-14",
+  "pieces": 792,
+  "booklets": [
+   {
+    "file": "4624531.pdf",
+    "title": "Scorpion Pyramid (1/2)"
+   },
+   {
+    "file": "4624540.pdf",
+    "title": "Scorpion Pyramid (2/2)"
+   }
+  ]
+ },
+ "7347-1": {
+  "name": "Highway Pickup",
+  "age": "9-12",
+  "pieces": 854,
+  "booklets": [
+   {
+    "file": "6029687.pdf",
+    "title": "Highway Pickup (1/4)"
+   },
+   {
+    "file": "6015042.pdf",
+    "title": "Highway Pickup (2/4)"
+   },
+   {
+    "file": "6015044.pdf",
+    "title": "Highway Pickup (3/4)"
+   },
+   {
+    "file": "6015047.pdf",
+    "title": "Highway Pickup (4/4)"
+   }
+  ]
+ },
+ "7410-1": {
+  "name": "Jungle River",
+  "age": "6+",
+  "pieces": 65,
+  "booklets": [
+   {
+    "file": "4198695.pdf",
+    "title": "Jungle River (1/1)"
+   }
+  ]
+ },
+ "7452-1": {
+  "booklets": []
+ },
+ "7453-1": {
+  "booklets": []
+ },
+ "7601-1": {
+  "booklets": []
+ },
+ "7602-1": {
+  "booklets": []
+ },
+ "7603-1": {
+  "booklets": []
+ },
+ "7607-1": {
+  "booklets": []
+ },
+ "7608-1": {
+  "booklets": []
+ },
+ "7609-1": {
+  "booklets": []
+ },
+ "7610-1": {
+  "booklets": []
+ },
+ "7611-1": {
+  "booklets": []
+ },
+ "7612-1": {
+  "booklets": []
+ },
+ "7613-1": {
+  "booklets": []
+ },
+ "7630-1": {
+  "name": "Front-end Loader",
+  "age": "5-12",
+  "pieces": 108,
+  "booklets": [
+   {
+    "file": "4549426.pdf",
+    "title": "Front-end Loader (1/1)"
+   }
+  ]
+ },
+ "7631-1": {
+  "name": "Dump Truck",
+  "age": "5-12",
+  "pieces": 189,
+  "booklets": [
+   {
+    "file": "4546913.pdf",
+    "title": "Dump Truck (1/1)"
+   }
+  ]
+ },
+ "7632-1": {
+  "name": "Crawler Crane",
+  "age": "5-12",
+  "pieces": 679,
+  "booklets": [
+   {
+    "file": "4552332.pdf",
+    "title": "Crawler Crane (1/1)"
+   }
+  ]
+ },
+ "7634-1": {
+  "name": "Tractor",
+  "age": "5-12",
+  "pieces": 78,
+  "booklets": [
+   {
+    "file": "4549489.pdf",
+    "title": "Tractor (1/1)"
+   }
+  ]
+ },
+ "7635-1": {
+  "name": "4WD with Horse Trailer",
+  "age": "5-12",
+  "pieces": 176,
+  "booklets": [
+   {
+    "file": "4639196.pdf",
+    "title": "4WD with Horse Trailer (1/1)"
+   }
+  ]
+ },
+ "7636-1": {
+  "name": "Combine Harvester",
+  "age": "5-12",
+  "pieces": 367,
+  "booklets": [
+   {
+    "file": "4551094.pdf",
+    "title": "Combine Harvester (1/1)"
+   }
+  ]
+ },
+ "7637-1": {
+  "name": "Farm",
+  "age": "5-12",
+  "pieces": 707,
+  "booklets": [
+   {
+    "file": "4549707.pdf",
+    "title": "Farm (1/3)"
+   },
+   {
+    "file": "4549708.pdf",
+    "title": "Farm (2/3)"
+   },
+   {
+    "file": "4639200.pdf",
+    "title": "Farm (3/3)"
+   }
+  ]
+ },
+ "7638-1": {
+  "name": "Tow Truck",
+  "age": "5-12",
+  "pieces": 177,
+  "booklets": [
+   {
+    "file": "4556846.pdf",
+    "title": "Tow Truck (1/1)"
+   }
+  ]
+ },
+ "7639-1": {
+  "name": "Camper",
+  "age": "5-12",
+  "pieces": 165,
+  "booklets": [
+   {
+    "file": "4560078.pdf",
+    "title": "Camper (1/1)"
+   }
+  ]
+ },
+ "7641-1": {
+  "name": "City Corner",
+  "age": "5-12",
+  "pieces": 483,
+  "booklets": [
+   {
+    "file": "4560080.pdf",
+    "title": "City Corner (1/2)"
+   },
+   {
+    "file": "4560081.pdf",
+    "title": "City Corner (2/2)"
+   }
+  ]
+ },
+ "7657-1": {
+  "name": "AT-ST™",
+  "age": "7-12",
+  "pieces": 244,
+  "booklets": [
+   {
+    "file": "4506882.pdf",
+    "title": "AT-ST™ (1/1)"
+   }
+  ]
+ },
+ "7667-1": {
+  "name": "Imperial Dropship™",
+  "age": "6-12",
+  "pieces": 81,
+  "booklets": [
+   {
+    "file": "4535026.pdf",
+    "title": "Imperial Dropship™ (1/1)"
+   }
+  ]
+ },
+ "7685-1": {
+  "name": "Dozer",
+  "age": "5-12",
+  "pieces": 354,
+  "booklets": [
+   {
+    "file": "4549559.pdf",
+    "title": "Dozer (1/1)"
+   }
+  ]
+ },
+ "7731-1": {
+  "name": "Mail Van",
+  "age": "5-12",
+  "pieces": 66,
+  "booklets": [
+   {
+    "file": "4525922.pdf",
+    "title": "Mail Van (1/1)"
+   }
+  ]
+ },
+ "7732-1": {
+  "name": "Air Mail",
+  "age": "5-12",
+  "pieces": 88,
+  "booklets": [
+   {
+    "file": "4525924.pdf",
+    "title": "Air Mail (1/1)"
+   }
+  ]
+ },
+ "7733-1": {
+  "name": "Cargo Truck & Forklift",
+  "age": "5-12",
+  "pieces": 343,
+  "booklets": [
+   {
+    "file": "4527782.pdf",
+    "title": "Cargo Truck & Forklift (1/2)"
+   },
+   {
+    "file": "4544562.pdf",
+    "title": "Cargo Truck & Forklift (2/2)"
+   }
+  ]
+ },
+ "7736-1": {
+  "name": "Coast Guard Quad Bike",
+  "age": "5-12",
+  "pieces": 33,
+  "booklets": [
+   {
+    "file": "4536815.pdf",
+    "title": "Coast Guard Quad Bike (1/1)"
+   }
+  ]
+ },
+ "7737-1": {
+  "name": "Coast Guard 4WD & Jet Scooter",
+  "age": "5-12",
+  "pieces": 130,
+  "booklets": [
+   {
+    "file": "4536328.pdf",
+    "title": "Coast Guard 4WD & Jet Scooter (1/2)"
+   },
+   {
+    "file": "4536330.pdf",
+    "title": "Coast Guard 4WD & Jet Scooter (2/2)"
+   }
+  ]
+ },
+ "7741-1": {
+  "name": "Police Helicopter",
+  "age": "5-12",
+  "pieces": 94,
+  "booklets": [
+   {
+    "file": "4639191.pdf",
+    "title": "Police Helicopter (1/1)"
+   }
+  ]
+ },
+ "7743-1": {
+  "name": "Police Command Center",
+  "age": "5-12",
+  "pieces": 524,
+  "booklets": [
+   {
+    "file": "4524051.pdf",
+    "title": "Police Command Center (1/2)"
+   },
+   {
+    "file": "4524049.pdf",
+    "title": "Police Command Center (2/2)"
+   }
+  ]
+ },
+ "7746-1": {
+  "name": "Single-Drum Roller",
+  "age": "5-12",
+  "pieces": 208,
+  "booklets": [
+   {
+    "file": "4556797.pdf",
+    "title": "Single-Drum Roller (1/1)"
+   }
+  ]
+ },
+ "7747-1": {
+  "name": "Wind Turbine Transport",
+  "age": "5-12",
+  "pieces": 444,
+  "booklets": [
+   {
+    "file": "4561935.pdf",
+    "title": "Wind Turbine Transport (1/3)"
+   },
+   {
+    "file": "4561937.pdf",
+    "title": "Wind Turbine Transport (2/3)"
+   },
+   {
+    "file": "4561938.pdf",
+    "title": "Wind Turbine Transport (3/3)"
+   }
+  ]
+ },
+ "7784-1": {
+  "name": "The Batmobile™: Ultimate Collectors' Edition",
+  "age": "10-14",
+  "pieces": 1045,
+  "booklets": [
+   {
+    "file": "4496455.pdf",
+    "title": "The Batmobile™: Ultimate Collectors' Edition (1/2)"
+   },
+   {
+    "file": "4496457.pdf",
+    "title": "The Batmobile™: Ultimate Collectors' Edition (2/2)"
+   }
+  ]
+ },
+ "7796-1": {
+  "booklets": []
+ },
+ "7800-1": {
+  "booklets": []
+ },
+ "7801-1": {
+  "booklets": []
+ },
+ "7802-1": {
+  "booklets": []
+ },
+ "7803-1": {
+  "booklets": []
+ },
+ "7808-1": {
+  "booklets": []
+ },
+ "7875-1": {
+  "booklets": []
+ },
+ "7893-1": {
+  "name": "Passenger Plane",
+  "age": "5-12",
+  "pieces": 401,
+  "booklets": [
+   {
+    "file": "4493624.pdf",
+    "title": "Passenger Plane (1/1)"
+   }
+  ]
+ },
+ "7902-1": {
+  "name": "Doctor's Car",
+  "age": "5-12",
+  "pieces": 66,
+  "booklets": [
+   {
+    "file": "4294925.pdf",
+    "title": "Doctor's Car (1/1)"
+   }
+  ]
+ },
+ "7903-1": {
+  "name": "Rescue Helicopter",
+  "age": "5-12",
+  "pieces": 347,
+  "booklets": [
+   {
+    "file": "4294208.pdf",
+    "title": "Rescue Helicopter (1/1)"
+   }
+  ]
+ },
+ "7910-1": {
+  "booklets": []
+ },
+ "7911-1": {
+  "booklets": []
+ },
+ "7912-1": {
+  "booklets": []
+ },
+ "7936-1": {
+  "name": "Level Crossing",
+  "age": "5-12",
+  "pieces": 142,
+  "booklets": [
+   {
+    "file": "4594814.pdf",
+    "title": "Level Crossing (1/1)"
+   }
+  ]
+ },
+ "7942-1": {
+  "name": "Off Road Fire Rescue",
+  "age": "5-12",
+  "pieces": 130,
+  "booklets": [
+   {
+    "file": "4586972.pdf",
+    "title": "Off Road Fire Rescue (1/1)"
+   }
+  ]
+ },
+ "7990-1": {
+  "name": "Cement Mixer",
+  "age": "5-12",
+  "pieces": 213,
+  "booklets": [
+   {
+    "file": "4511982.pdf",
+    "title": "Cement Mixer (1/1)"
+   }
+  ]
+ },
+ "7991-1": {
+  "name": "Garbage Truck",
+  "age": "5-12",
+  "pieces": 206,
+  "booklets": [
+   {
+    "file": "4515453.pdf",
+    "title": "Garbage Truck (1/1)"
+   }
+  ]
+ },
+ "7992-1": {
+  "name": "Container Stacker",
+  "age": "5-12",
+  "pieces": 218,
+  "booklets": [
+   {
+    "file": "4513343.pdf",
+    "title": "Container Stacker (1/1)"
+   }
+  ]
+ },
+ "7997-1": {
+  "name": "Train Station",
+  "age": "5-12",
+  "pieces": 387,
+  "booklets": [
+   {
+    "file": "4515462.pdf",
+    "title": "Train Station (1/1)"
+   }
+  ]
+ },
+ "8001-1": {
+  "name": "Battle Droid™",
+  "age": "9+",
+  "pieces": 347,
+  "booklets": [
+   {
+    "file": "4132555.pdf",
+    "title": "Battle Droid™ (1/1)"
+   }
+  ]
+ },
+ "8002-1": {
+  "name": "Destroyer Droid™",
+  "age": "11+",
+  "pieces": 592,
+  "booklets": [
+   {
+    "file": "4133412.pdf",
+    "title": "Destroyer Droid™ (1/1)"
+   }
+  ]
+ },
+ "8012-1": {
+  "name": "Super Battle Droid™",
+  "age": "9+",
+  "pieces": 381,
+  "booklets": [
+   {
+    "file": "4177117.pdf",
+    "title": "Super Battle Droid™ (1/1)"
+   }
+  ]
+ },
+ "8028-1": {
+  "booklets": []
+ },
+ "8029-1": {
+  "booklets": []
+ },
+ "8031-1": {
+  "booklets": []
+ },
+ "8033-1": {
+  "booklets": []
+ },
+ "8049-1": {
+  "name": "Tractor with Log Loader",
+  "age": "9-16",
+  "pieces": 525,
+  "booklets": [
+   {
+    "file": "4585134.pdf",
+    "title": "Tractor with Log Loader (1/5)"
+   },
+   {
+    "file": "4587524.pdf",
+    "title": "Tractor with Log Loader (2/5)"
+   },
+   {
+    "file": "8049_X_8049-Log-Handler-1-of-3.pdf",
+    "title": "Tractor with Log Loader (3/5)"
+   },
+   {
+    "file": "8049_X_8049-Log-Handler-2-of-3.pdf",
+    "title": "Tractor with Log Loader (4/5)"
+   },
+   {
+    "file": "8049_X_8049-Log-Handler-3-of-3.pdf",
+    "title": "Tractor with Log Loader (5/5)"
+   }
+  ]
+ },
+ "8063-1": {
+  "name": "Tractor with Trailer",
+  "age": "10-16",
+  "pieces": 1100,
+  "booklets": [
+   {
+    "file": "4565345.pdf",
+    "title": "Tractor with Trailer (1/4)"
+   },
+   {
+    "file": "4565346.pdf",
+    "title": "Tractor with Trailer (2/4)"
+   },
+   {
+    "file": "8063_X_8063-Sowing-Machine-1-of-2.pdf",
+    "title": "Tractor with Trailer (3/4)"
+   },
+   {
+    "file": "8063_X_8063-Sowing-Machine-2-of-2.pdf",
+    "title": "Tractor with Trailer (4/4)"
+   }
+  ]
+ },
+ "8081-1": {
+  "name": "Extreme Cruiser",
+  "age": "9-16",
+  "pieces": 590,
+  "booklets": [
+   {
+    "file": "4646559.pdf",
+    "title": "Extreme Cruiser (1/6)"
+   },
+   {
+    "file": "4646560.pdf",
+    "title": "Extreme Cruiser (2/6)"
+   },
+   {
+    "file": "4648253.pdf",
+    "title": "Extreme Cruiser (3/6)"
+   },
+   {
+    "file": "8081_X_8081-Hot-Rod-1-of-3.pdf",
+    "title": "Extreme Cruiser (4/6)"
+   },
+   {
+    "file": "8081_X_8081-Hot-Rod-2-of-3.pdf",
+    "title": "Extreme Cruiser (5/6)"
+   },
+   {
+    "file": "8081_X_8081-Hot-Rod-3-of-3.pdf",
+    "title": "Extreme Cruiser (6/6)"
+   }
+  ]
+ },
+ "8099-1": {
+  "name": "Midi-scale Imperial Star Destroyer™",
+  "age": "9-14",
+  "pieces": 423,
+  "booklets": [
+   {
+    "file": "4597679.pdf",
+    "title": "Midi-scale Imperial Star Destroyer™ (1/1)"
+   }
+  ]
+ },
+ "8110-1": {
+  "name": "Unimog U400",
+  "age": "11-16",
+  "pieces": 2048,
+  "booklets": [
+   {
+    "file": "4646565.pdf",
+    "title": "Unimog U400 (1/6)"
+   },
+   {
+    "file": "6013912.pdf",
+    "title": "Unimog U400 (2/6)"
+   },
+   {
+    "file": "4646567.pdf",
+    "title": "Unimog U400 (3/6)"
+   },
+   {
+    "file": "4648793.pdf",
+    "title": "Unimog U400 (4/6)"
+   },
+   {
+    "file": "4660503.pdf",
+    "title": "Unimog U400 (5/6)"
+   },
+   {
+    "file": "8110_01_BI_Build_Alt.pdf",
+    "title": "Unimog U400 (6/6)"
+   }
+  ]
+ },
+ "8119-1": {
+  "name": "Thunder Racer",
+  "age": "6-10",
+  "pieces": 48,
+  "booklets": [
+   {
+    "file": "4544059.pdf",
+    "title": "Thunder Racer (1/1)"
+   }
+  ]
+ },
+ "8120-1": {
+  "name": "Rally Sprinter",
+  "age": "6-10",
+  "pieces": 47,
+  "booklets": [
+   {
+    "file": "4544060.pdf",
+    "title": "Rally Sprinter (1/1)"
+   }
+  ]
+ },
+ "8121-1": {
+  "name": "Track Marshal",
+  "age": "6-10",
+  "pieces": 48,
+  "booklets": [
+   {
+    "file": "4544061.pdf",
+    "title": "Track Marshal (1/1)"
+   }
+  ]
+ },
+ "8122-1": {
+  "name": "Desert Viper",
+  "age": "6-10",
+  "pieces": 41,
+  "booklets": [
+   {
+    "file": "4544062.pdf",
+    "title": "Desert Viper (1/1)"
+   }
+  ]
+ },
+ "8123-1": {
+  "name": "Ferrari F1 Racers",
+  "age": "6-10",
+  "pieces": 139,
+  "booklets": [
+   {
+    "file": "4541783.pdf",
+    "title": "Ferrari F1 Racers (1/1)"
+   }
+  ]
+ },
+ "8124-1": {
+  "name": "Ice Rally",
+  "age": "6-10",
+  "pieces": 170,
+  "booklets": [
+   {
+    "file": "4541784.pdf",
+    "title": "Ice Rally (1/1)"
+   }
+  ]
+ },
+ "8125-1": {
+  "name": "Thunder Raceway",
+  "age": "6-10",
+  "pieces": 160,
+  "booklets": [
+   {
+    "file": "4558963.pdf",
+    "title": "Thunder Raceway (1/1)"
+   }
+  ]
+ },
+ "8126-1": {
+  "name": "Desert Challenge",
+  "age": "6-10",
+  "pieces": 145,
+  "booklets": [
+   {
+    "file": "4541786.pdf",
+    "title": "Desert Challenge (1/1)"
+   }
+  ]
+ },
+ "8130-1": {
+  "name": "Terrain Crusher",
+  "age": "6-12",
+  "pieces": 44,
+  "booklets": [
+   {
+    "file": "4501364.pdf",
+    "title": "Terrain Crusher (1/1)"
+   }
+  ]
+ },
+ "8131-1": {
+  "name": "Raceway Rider",
+  "age": "6-12",
+  "pieces": 51,
+  "booklets": [
+   {
+    "file": "4501365.pdf",
+    "title": "Raceway Rider (1/1)"
+   }
+  ]
+ },
+ "8132-1": {
+  "name": "Night Driver",
+  "age": "6-12",
+  "pieces": 41,
+  "booklets": [
+   {
+    "file": "4501366.pdf",
+    "title": "Night Driver (1/1)"
+   }
+  ]
+ },
+ "8133-1": {
+  "name": "Rally Runner",
+  "age": "6-12",
+  "pieces": 51,
+  "booklets": [
+   {
+    "file": "4501367.pdf",
+    "title": "Rally Runner (1/1)"
+   }
+  ]
+ },
+ "8134-1": {
+  "name": "Night Crusher",
+  "age": "7-12",
+  "pieces": 265,
+  "booklets": [
+   {
+    "file": "4503350.pdf",
+    "title": "Night Crusher (1/1)"
+   }
+  ]
+ },
+ "8135-1": {
+  "name": "Bridge Chase",
+  "age": "7-12",
+  "pieces": 542,
+  "booklets": [
+   {
+    "file": "4513624.pdf",
+    "title": "Bridge Chase (1/1)"
+   }
+  ]
+ },
+ "8143-1": {
+  "name": "Ferrari F430 Challenge",
+  "age": "9-14",
+  "pieces": 690,
+  "booklets": [
+   {
+    "file": "4506589.pdf",
+    "title": "Ferrari F430 Challenge (1/2)"
+   },
+   {
+    "file": "4506591.pdf",
+    "title": "Ferrari F430 Challenge (2/2)"
+   }
+  ]
+ },
+ "8147-1": {
+  "name": "Bullet Run",
+  "age": "7-12",
+  "pieces": 844,
+  "booklets": [
+   {
+    "file": "4513626.pdf",
+    "title": "Bullet Run (1/1)"
+   }
+  ]
+ },
+ "8148-1": {
+  "name": "EZ-Roadster",
+  "age": "6-12",
+  "pieces": 45,
+  "booklets": [
+   {
+    "file": "4520506.pdf",
+    "title": "EZ-Roadster (1/1)"
+   }
+  ]
+ },
+ "8149-1": {
+  "name": "Midnight Streak",
+  "age": "6-12",
+  "pieces": 43,
+  "booklets": [
+   {
+    "file": "4520507.pdf",
+    "title": "Midnight Streak (1/1)"
+   }
+  ]
+ },
+ "8150-1": {
+  "name": "ZX Turbo",
+  "age": "6-12",
+  "pieces": 55,
+  "booklets": [
+   {
+    "file": "4520509.pdf",
+    "title": "ZX Turbo (1/1)"
+   }
+  ]
+ },
+ "8151-1": {
+  "name": "Adrift Sport",
+  "age": "6-12",
+  "pieces": 52,
+  "booklets": [
+   {
+    "file": "4520510.pdf",
+    "title": "Adrift Sport (1/1)"
+   }
+  ]
+ },
+ "8152-1": {
+  "name": "Speed Chasing",
+  "age": "6-12",
+  "pieces": 142,
+  "booklets": [
+   {
+    "file": "4521637.pdf",
+    "title": "Speed Chasing (1/1)"
+   }
+  ]
+ },
+ "8154-1": {
+  "name": "Brick Street Customs",
+  "age": "7-12",
+  "pieces": 1021,
+  "booklets": [
+   {
+    "file": "4537377.pdf",
+    "title": "Brick Street Customs (1/2)"
+   },
+   {
+    "file": "4547039.pdf",
+    "title": "Brick Street Customs (2/2)"
+   }
+  ]
+ },
+ "8156-1": {
+  "name": "Ferrari FXX 1:17",
+  "age": "9-14",
+  "pieces": 626,
+  "booklets": [
+   {
+    "file": "4528512.pdf",
+    "title": "Ferrari FXX 1:17 (1/2)"
+   },
+   {
+    "file": "4528514.pdf",
+    "title": "Ferrari FXX 1:17 (2/2)"
+   }
+  ]
+ },
+ "8158-1": {
+  "name": "Speed Racer & Snake Oiler",
+  "age": "7-12",
+  "pieces": 242,
+  "booklets": [
+   {
+    "file": "4531969.pdf",
+    "title": "Speed Racer & Snake Oiler (1/1)"
+   }
+  ]
+ },
+ "8159-1": {
+  "name": "Racer X & Taejo Togokhan",
+  "age": "7-12",
+  "pieces": 237,
+  "booklets": [
+   {
+    "file": "4531970.pdf",
+    "title": "Racer X & Taejo Togokhan (1/1)"
+   }
+  ]
+ },
+ "8160-1": {
+  "name": "Cruncher Block & Racer X",
+  "age": "7-12",
+  "pieces": 367,
+  "booklets": [
+   {
+    "file": "4533814.pdf",
+    "title": "Cruncher Block & Racer X (1/1)"
+   }
+  ]
+ },
+ "8161-1": {
+  "name": "Grand Prix Race",
+  "age": "9-14",
+  "pieces": 595,
+  "booklets": [
+   {
+    "file": "4535835.pdf",
+    "title": "Grand Prix Race (1/2)"
+   },
+   {
+    "file": "4535836.pdf",
+    "title": "Grand Prix Race (2/2)"
+   }
+  ]
+ },
+ "8169-1": {
+  "name": "Lamborghini Gallardo LP560-4",
+  "age": "9-14",
+  "pieces": 741,
+  "booklets": [
+   {
+    "file": "4561315.pdf",
+    "title": "Lamborghini Gallardo LP560-4 (1/2)"
+   },
+   {
+    "file": "4561316.pdf",
+    "title": "Lamborghini Gallardo LP560-4 (2/2)"
+   }
+  ]
+ },
+ "8182-1": {
+  "name": "Monster Crushers",
+  "age": "7-12",
+  "pieces": 389,
+  "booklets": [
+   {
+    "file": "4559491.pdf",
+    "title": "Monster Crushers (1/1)"
+   }
+  ]
+ },
+ "8186-1": {
+  "name": "Street Extreme",
+  "age": "7-12",
+  "pieces": 757,
+  "booklets": [
+   {
+    "file": "4561317.pdf",
+    "title": "Street Extreme (1/2)"
+   },
+   {
+    "file": "4561318.pdf",
+    "title": "Street Extreme (2/2)"
+   }
+  ]
+ },
+ "8192-1": {
+  "name": "Lime Racer",
+  "age": "6-10",
+  "pieces": 44,
+  "booklets": [
+   {
+    "file": "4580978.pdf",
+    "title": "Lime Racer (1/1)"
+   }
+  ]
+ },
+ "8193-1": {
+  "name": "Blue Bullet",
+  "age": "6-10",
+  "pieces": 50,
+  "booklets": [
+   {
+    "file": "4580984.pdf",
+    "title": "Blue Bullet (1/1)"
+   }
+  ]
+ },
+ "8194-1": {
+  "name": "Nitro Muscle",
+  "age": "6-10",
+  "pieces": 47,
+  "booklets": [
+   {
+    "file": "4580993.pdf",
+    "title": "Nitro Muscle (1/1)"
+   }
+  ]
+ },
+ "8195-1": {
+  "name": "Turbo Tow",
+  "age": "6-10",
+  "pieces": 43,
+  "booklets": [
+   {
+    "file": "4580994.pdf",
+    "title": "Turbo Tow (1/1)"
+   }
+  ]
+ },
+ "8196-1": {
+  "name": "Chopper Jump",
+  "age": "6-10",
+  "pieces": 141,
+  "booklets": [
+   {
+    "file": "4581022.pdf",
+    "title": "Chopper Jump (1/1)"
+   }
+  ]
+ },
+ "8197-1": {
+  "name": "Highway Chaos",
+  "age": "6-10",
+  "pieces": 142,
+  "booklets": [
+   {
+    "file": "4582059.pdf",
+    "title": "Highway Chaos (1/1)"
+   }
+  ]
+ },
+ "8198-1": {
+  "name": "Ramp Crash",
+  "age": "6-10",
+  "pieces": 145,
+  "booklets": [
+   {
+    "file": "4581024.pdf",
+    "title": "Ramp Crash (1/1)"
+   }
+  ]
+ },
+ "8199-1": {
+  "name": "Security Smash",
+  "age": "6-10",
+  "pieces": 135,
+  "booklets": [
+   {
+    "file": "4581025.pdf",
+    "title": "Security Smash (1/1)"
+   }
+  ]
+ },
+ "8202-1": {
+  "name": "Easy Rider",
+  "age": "7+",
+  "pieces": 71,
+  "booklets": [
+   {
+    "file": "4115767.pdf",
+    "title": "Easy Rider (1/2)"
+   },
+   {
+    "file": "4115768.pdf",
+    "title": "Easy Rider (2/2)"
+   }
+  ]
+ },
+ "8203-1": {
+  "name": "Building Instructions - Download: #8203",
+  "age": "7-12",
+  "pieces": 38,
+  "booklets": [
+   {
+    "file": "4118039.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "8204-1": {
+  "name": "Building Instructions - Download: #8204",
+  "age": "7-12",
+  "pieces": 41,
+  "booklets": [
+   {
+    "file": "4118040.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "8208-1": {
+  "name": "Building Instructions - Download: #8208",
+  "age": "7-12",
+  "pieces": 53,
+  "booklets": [
+   {
+    "file": "4117952.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "8209-1": {
+  "name": "Building Instructions - Download: #8209",
+  "age": "7+",
+  "pieces": 49,
+  "booklets": [
+   {
+    "file": "4117953.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "8211-1": {
+  "name": "Brick Street Getaway",
+  "age": "7-12",
+  "pieces": 599,
+  "booklets": [
+   {
+    "file": "4597706.pdf",
+    "title": "Brick Street Getaway (1/1)"
+   }
+  ]
+ },
+ "8217-1": {
+  "name": "Building Instructions - Download: #8217",
+  "age": "7-12",
+  "pieces": 64,
+  "booklets": [
+   {
+    "file": "4118047.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "8218-1": {
+  "booklets": []
+ },
+ "8245-1": {
+  "name": "Building Instructions - Download: #8245",
+  "age": "8+",
+  "pieces": 223,
+  "booklets": [
+   {
+    "file": "4115771.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "8256-1": {
+  "name": "Go-Kart",
+  "age": "8-14",
+  "pieces": 144,
+  "booklets": [
+   {
+    "file": "4548365.pdf",
+    "title": "Go-Kart (1/2)"
+   },
+   {
+    "file": "4548375.pdf",
+    "title": "Go-Kart (2/2)"
+   }
+  ]
+ },
+ "8257-1": {
+  "booklets": []
+ },
+ "8258-1": {
+  "name": "Crane Truck",
+  "age": "11-16",
+  "pieces": 2075,
+  "booklets": [
+   {
+    "file": "4561903.pdf",
+    "title": "Crane Truck (1/13)"
+   },
+   {
+    "file": "4561896.pdf",
+    "title": "Crane Truck (2/13)"
+   },
+   {
+    "file": "4582173.pdf",
+    "title": "Crane Truck (3/13)"
+   },
+   {
+    "file": "4561899.pdf",
+    "title": "Crane Truck (4/13)"
+   },
+   {
+    "file": "4565562.pdf",
+    "title": "Crane Truck (5/13)"
+   },
+   {
+    "file": "8258_X_8258-Duty-Wrecker-1-of-8.pdf",
+    "title": "Crane Truck (6/13)"
+   },
+   {
+    "file": "8258_X_8258-Duty-Wrecker-2-of-8.pdf",
+    "title": "Crane Truck (7/13)"
+   },
+   {
+    "file": "8258_X_8258-Duty-Wrecker-3-of-8.pdf",
+    "title": "Crane Truck (8/13)"
+   },
+   {
+    "file": "8258_X_8258-Duty-Wrecker-4-of-8.pdf",
+    "title": "Crane Truck (9/13)"
+   },
+   {
+    "file": "8258_X_8258-Duty-Wrecker-5-of-8.pdf",
+    "title": "Crane Truck (10/13)"
+   },
+   {
+    "file": "8258_X_8258-Duty-Wrecker-6-of-8.pdf",
+    "title": "Crane Truck (11/13)"
+   },
+   {
+    "file": "8258_X_8258-Duty-Wrecker-7-of-8.pdf",
+    "title": "Crane Truck (12/13)"
+   },
+   {
+    "file": "8258_X_8258-Duty-Wrecker-8-of-8.pdf",
+    "title": "Crane Truck (13/13)"
+   }
+  ]
+ },
+ "8259-1": {
+  "name": "Mini Bulldozer",
+  "age": "7-14",
+  "pieces": 165,
+  "booklets": [
+   {
+    "file": "4547073.pdf",
+    "title": "Mini Bulldozer (1/3)"
+   },
+   {
+    "file": "4547087.pdf",
+    "title": "Mini Bulldozer (2/3)"
+   },
+   {
+    "file": "4547089.pdf",
+    "title": "Mini Bulldozer (3/3)"
+   }
+  ]
+ },
+ "8260-1": {
+  "name": "Tractor",
+  "age": "7-14",
+  "pieces": 104,
+  "booklets": [
+   {
+    "file": "4549716.pdf",
+    "title": "Tractor (1/3)"
+   },
+   {
+    "file": "4549717.pdf",
+    "title": "Tractor (2/3)"
+   },
+   {
+    "file": "4549718.pdf",
+    "title": "Tractor (3/3)"
+   }
+  ]
+ },
+ "8261-1": {
+  "name": "Rally Truck",
+  "age": "8-14",
+  "pieces": 198,
+  "booklets": [
+   {
+    "file": "4548376.pdf",
+    "title": "Rally Truck (1/2)"
+   },
+   {
+    "file": "4548627.pdf",
+    "title": "Rally Truck (2/2)"
+   }
+  ]
+ },
+ "8270-1": {
+  "name": "Rough Terrain Crane",
+  "age": "7-14",
+  "pieces": 155,
+  "booklets": [
+   {
+    "file": "4533046.pdf",
+    "title": "Rough Terrain Crane (1/4)"
+   },
+   {
+    "file": "4533053.pdf",
+    "title": "Rough Terrain Crane (2/4)"
+   },
+   {
+    "file": "4533051.pdf",
+    "title": "Rough Terrain Crane (3/4)"
+   },
+   {
+    "file": "4533055.pdf",
+    "title": "Rough Terrain Crane (4/4)"
+   }
+  ]
+ },
+ "8272-1": {
+  "name": "Snow Mobile",
+  "age": "9-16",
+  "pieces": 331,
+  "booklets": [
+   {
+    "file": "4506660.pdf",
+    "title": "Snow Mobile (1/2)"
+   },
+   {
+    "file": "4506663.pdf",
+    "title": "Snow Mobile (2/2)"
+   }
+  ]
+ },
+ "8273-1": {
+  "name": "Off-Road Truck",
+  "age": "9-16",
+  "pieces": 1003,
+  "booklets": [
+   {
+    "file": "4515182.pdf",
+    "title": "Off-Road Truck (1/4)"
+   },
+   {
+    "file": "4520315.pdf",
+    "title": "Off-Road Truck (2/4)"
+   },
+   {
+    "file": "4515474.pdf",
+    "title": "Off-Road Truck (3/4)"
+   },
+   {
+    "file": "4518919.pdf",
+    "title": "Off-Road Truck (4/4)"
+   }
+  ]
+ },
+ "8274-1": {
+  "name": "Combine Harvester",
+  "age": "10-16",
+  "pieces": 1025,
+  "booklets": [
+   {
+    "file": "4515176.pdf",
+    "title": "Combine Harvester (1/4)"
+   },
+   {
+    "file": "4518937.pdf",
+    "title": "Combine Harvester (2/4)"
+   },
+   {
+    "file": "4520317.pdf",
+    "title": "Combine Harvester (3/4)"
+   },
+   {
+    "file": "4525524.pdf",
+    "title": "Combine Harvester (4/4)"
+   }
+  ]
+ },
+ "8275-1": {
+  "name": "Motorized Bulldozer",
+  "age": "11-16",
+  "pieces": 1384,
+  "booklets": [
+   {
+    "file": "4533636.pdf",
+    "title": "Motorized Bulldozer (1/4)"
+   },
+   {
+    "file": "4529125.pdf",
+    "title": "Motorized Bulldozer (2/4)"
+   },
+   {
+    "file": "4520319.pdf",
+    "title": "Motorized Bulldozer (3/4)"
+   },
+   {
+    "file": "8275_X_8275-Inspiration-Model.pdf",
+    "title": "Motorized Bulldozer (4/4)"
+   }
+  ]
+ },
+ "8281-1": {
+  "name": "Mini Tractor",
+  "age": "7-14",
+  "pieces": 121,
+  "booklets": [
+   {
+    "file": "4504609.pdf",
+    "title": "Mini Tractor (1/2)"
+   },
+   {
+    "file": "4504615.pdf",
+    "title": "Mini Tractor (2/2)"
+   }
+  ]
+ },
+ "8283-1": {
+  "booklets": []
+ },
+ "8285-1": {
+  "name": "Tow Truck",
+  "age": "11-16",
+  "pieces": 2075,
+  "booklets": [
+   {
+    "file": "4499315.pdf",
+    "title": "Tow Truck (1/6)"
+   },
+   {
+    "file": "4499336.pdf",
+    "title": "Tow Truck (2/6)"
+   },
+   {
+    "file": "4499318.pdf",
+    "title": "Tow Truck (3/6)"
+   },
+   {
+    "file": "4499337.pdf",
+    "title": "Tow Truck (4/6)"
+   },
+   {
+    "file": "4500153.pdf",
+    "title": "Tow Truck (5/6)"
+   },
+   {
+    "file": "4516176.pdf",
+    "title": "Tow Truck (6/6)"
+   }
+  ]
+ },
+ "8289-1": {
+  "name": "Fire Truck",
+  "age": "8-14",
+  "pieces": 1035,
+  "booklets": [
+   {
+    "file": "4503234.pdf",
+    "title": "Fire Truck (1/5)"
+   },
+   {
+    "file": "4503243.pdf",
+    "title": "Fire Truck (2/5)"
+   },
+   {
+    "file": "4503237.pdf",
+    "title": "Fire Truck (3/5)"
+   },
+   {
+    "file": "4503246.pdf",
+    "title": "Fire Truck (4/5)"
+   },
+   {
+    "file": "4503238.pdf",
+    "title": "Fire Truck (5/5)"
+   }
+  ]
+ },
+ "8301-1": {
+  "name": "Urban Enforcer",
+  "age": "6-10",
+  "pieces": 45,
+  "booklets": [
+   {
+    "file": "4624016.pdf",
+    "title": "Urban Enforcer (1/1)"
+   }
+  ]
+ },
+ "8302-1": {
+  "name": "Rod Rider",
+  "age": "6-10",
+  "pieces": 48,
+  "booklets": [
+   {
+    "file": "4624020.pdf",
+    "title": "Rod Rider (1/1)"
+   }
+  ]
+ },
+ "8303-1": {
+  "name": "Demon Destroyer",
+  "age": "6-10",
+  "pieces": 51,
+  "booklets": [
+   {
+    "file": "4624023.pdf",
+    "title": "Demon Destroyer (1/1)"
+   }
+  ]
+ },
+ "8304-1": {
+  "name": "Smokin' Slickster",
+  "age": "6-10",
+  "pieces": 44,
+  "booklets": [
+   {
+    "file": "4624024.pdf",
+    "title": "Smokin' Slickster (1/1)"
+   }
+  ]
+ },
+ "8399-1": {
+  "name": "K9-Bot",
+  "age": "5-12",
+  "pieces": 22,
+  "booklets": [
+   {
+    "file": "4561956.pdf",
+    "title": "K9-Bot (1/1)"
+   }
+  ]
+ },
+ "8400-1": {
+  "name": "Space Speeder",
+  "age": "5-12",
+  "pieces": 14,
+  "booklets": [
+   {
+    "file": "4561960.pdf",
+    "title": "Space Speeder (1/1)"
+   }
+  ]
+ },
+ "8416-1": {
+  "name": "Forklift",
+  "age": "10+",
+  "pieces": 729,
+  "booklets": [
+   {
+    "file": "4280297.pdf",
+    "title": "Forklift (1/2)"
+   },
+   {
+    "file": "4280298.pdf",
+    "title": "Forklift (2/2)"
+   }
+  ]
+ },
+ "8418-1": {
+  "name": "Mini Loader",
+  "age": "7-14",
+  "pieces": 66,
+  "booklets": [
+   {
+    "file": "4505204.pdf",
+    "title": "Mini Loader (1/2)"
+   },
+   {
+    "file": "4505206.pdf",
+    "title": "Mini Loader (2/2)"
+   }
+  ]
+ },
+ "8419-1": {
+  "name": "Excavator",
+  "age": "8-14",
+  "pieces": 286,
+  "booklets": [
+   {
+    "file": "4505208.pdf",
+    "title": "Excavator (1/2)"
+   },
+   {
+    "file": "4505209.pdf",
+    "title": "Excavator (2/2)"
+   }
+  ]
+ },
+ "8448-1": {
+  "name": "Super Car",
+  "age": "10+",
+  "pieces": 1408,
+  "booklets": [
+   {
+    "file": "4129312.pdf",
+    "title": "Super Car (1/2)"
+   },
+   {
+    "file": "4129313.pdf",
+    "title": "Super Car (2/2)"
+   }
+  ]
+ },
+ "8464-1": {
+  "name": "Building Instructions - Download: #8464",
+  "age": "11+",
+  "pieces": 582,
+  "booklets": [
+   {
+    "file": "4163343.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "8466-1": {
+  "name": "4x4 Off-roader",
+  "age": "10+",
+  "pieces": 1103,
+  "booklets": [
+   {
+    "file": "4164096.pdf",
+    "title": "4x4 Off-roader (1/1)"
+   }
+  ]
+ },
+ "8495-1": {
+  "name": "Crosstown Craze",
+  "age": "6-10",
+  "pieces": 503,
+  "booklets": [
+   {
+    "file": "4537373.pdf",
+    "title": "Crosstown Craze (1/2)"
+   },
+   {
+    "file": "4537375.pdf",
+    "title": "Crosstown Craze (2/2)"
+   }
+  ]
+ },
+ "8527-1": {
+  "booklets": []
+ },
+ "8641-1": {
+  "name": "Flame Glider",
+  "age": "6+",
+  "pieces": 54,
+  "booklets": [
+   {
+    "file": "4264978.pdf",
+    "title": "Flame Glider (1/1)"
+   }
+  ]
+ },
+ "8642-1": {
+  "name": "Monster Crusher",
+  "age": "6+",
+  "pieces": 43,
+  "booklets": [
+   {
+    "file": "4264980.pdf",
+    "title": "Monster Crusher (1/1)"
+   }
+  ]
+ },
+ "8643-1": {
+  "name": "Power Cruiser",
+  "age": "6+",
+  "pieces": 46,
+  "booklets": [
+   {
+    "file": "4264981.pdf",
+    "title": "Power Cruiser (1/1)"
+   }
+  ]
+ },
+ "8644-1": {
+  "name": "Street Maniac",
+  "age": "6+",
+  "pieces": 36,
+  "booklets": [
+   {
+    "file": "4264982.pdf",
+    "title": "Street Maniac (1/1)"
+   }
+  ]
+ },
+ "8655-1": {
+  "name": "RX – Sprinter",
+  "age": "6+",
+  "pieces": 58,
+  "booklets": [
+   {
+    "file": "4271805.pdf",
+    "title": "RX – Sprinter (1/1)"
+   }
+  ]
+ },
+ "8656-1": {
+  "name": "F6 Truck",
+  "age": "6+",
+  "pieces": 47,
+  "booklets": [
+   {
+    "file": "4271806.pdf",
+    "title": "F6 Truck (1/1)"
+   }
+  ]
+ },
+ "8657-1": {
+  "name": "ATR 4",
+  "age": "6+",
+  "pieces": 39,
+  "booklets": [
+   {
+    "file": "4271807.pdf",
+    "title": "ATR 4 (1/1)"
+   }
+  ]
+ },
+ "8658-1": {
+  "name": "Big Bling Wheelie",
+  "age": "6+",
+  "pieces": 32,
+  "booklets": [
+   {
+    "file": "4271808.pdf",
+    "title": "Big Bling Wheelie (1/1)"
+   }
+  ]
+ },
+ "8661-1": {
+  "name": "Carbon Star",
+  "age": "6-10",
+  "pieces": 44,
+  "booklets": [
+   {
+    "file": "4285873.pdf",
+    "title": "Carbon Star (1/1)"
+   }
+  ]
+ },
+ "8662-1": {
+  "name": "Blue Renegade",
+  "age": "6-10",
+  "pieces": 49,
+  "booklets": [
+   {
+    "file": "4285876.pdf",
+    "title": "Blue Renegade (1/1)"
+   }
+  ]
+ },
+ "8663-1": {
+  "name": "Fat Trax",
+  "age": "6-10",
+  "pieces": 42,
+  "booklets": [
+   {
+    "file": "4285878.pdf",
+    "title": "Fat Trax (1/1)"
+   }
+  ]
+ },
+ "8664-1": {
+  "name": "Road Hero",
+  "age": "6-10",
+  "pieces": 55,
+  "booklets": [
+   {
+    "file": "4285880.pdf",
+    "title": "Road Hero (1/1)"
+   }
+  ]
+ },
+ "8665-1": {
+  "name": "Highway Enforcer",
+  "age": "6-10",
+  "pieces": 53,
+  "booklets": [
+   {
+    "file": "4285881.pdf",
+    "title": "Highway Enforcer (1/1)"
+   }
+  ]
+ },
+ "8666-1": {
+  "name": "TunerX",
+  "age": "6-10",
+  "pieces": 61,
+  "booklets": [
+   {
+    "file": "4285882.pdf",
+    "title": "TunerX (1/1)"
+   }
+  ]
+ },
+ "8681-1": {
+  "name": "Tuner Shop",
+  "age": "7-12",
+  "pieces": 652,
+  "booklets": [
+   {
+    "file": "4503233.pdf",
+    "title": "Tuner Shop (1/1)"
+   }
+  ]
+ },
+ "9092-1": {
+  "name": "Crazy Demon",
+  "age": "7-12",
+  "pieces": 86,
+  "booklets": [
+   {
+    "file": "6000511.pdf",
+    "title": "Crazy Demon (1/1)"
+   }
+  ]
+ },
+ "9093-1": {
+  "name": "Bone Cruncher",
+  "age": "7-12",
+  "pieces": 87,
+  "booklets": [
+   {
+    "file": "6000515.pdf",
+    "title": "Bone Cruncher (1/1)"
+   }
+  ]
+ },
+ "9094-1": {
+  "name": "Star Striker",
+  "age": "7-12",
+  "pieces": 88,
+  "booklets": [
+   {
+    "file": "6000518.pdf",
+    "title": "Star Striker (1/1)"
+   }
+  ]
+ },
+ "9095-1": {
+  "name": "Nitro Predator",
+  "age": "7-12",
+  "pieces": 87,
+  "booklets": [
+   {
+    "file": "6000522.pdf",
+    "title": "Nitro Predator (1/1)"
+   }
+  ]
+ },
+ "9390-1": {
+  "name": "Mini Tow Truck",
+  "age": "7-14",
+  "pieces": 187,
+  "booklets": [
+   {
+    "file": "6002087.pdf",
+    "title": "Mini Tow Truck (1/4)"
+   },
+   {
+    "file": "6008153.pdf",
+    "title": "Mini Tow Truck (2/4)"
+   },
+   {
+    "file": "6004571.pdf",
+    "title": "Mini Tow Truck (3/4)"
+   },
+   {
+    "file": "9390_X_9390-Mini-Race-Car.pdf",
+    "title": "Mini Tow Truck (4/4)"
+   }
+  ]
+ },
+ "9391-1": {
+  "name": "Crawler Crane",
+  "age": "8-14",
+  "pieces": 218,
+  "booklets": [
+   {
+    "file": "6002091.pdf",
+    "title": "Crawler Crane (1/3)"
+   },
+   {
+    "file": "6004568.pdf",
+    "title": "Crawler Crane (2/3)"
+   },
+   {
+    "file": "9391_X_9391-Bulldozer.pdf",
+    "title": "Crawler Crane (3/3)"
+   }
+  ]
+ },
+ "9392-1": {
+  "name": "Quad Bike",
+  "age": "8-14",
+  "pieces": 199,
+  "booklets": [
+   {
+    "file": "6048795.pdf",
+    "title": "Quad Bike (1/3)"
+   },
+   {
+    "file": "6002926.pdf",
+    "title": "Quad Bike (2/3)"
+   },
+   {
+    "file": "9392_X_9392-Race-Buggy.pdf",
+    "title": "Quad Bike (3/3)"
+   }
+  ]
+ },
+ "9393-1": {
+  "name": "Tractor",
+  "age": "9-16",
+  "pieces": 353,
+  "booklets": [
+   {
+    "file": "6015593.pdf",
+    "title": "Tractor (1/2)"
+   },
+   {
+    "file": "6015594.pdf",
+    "title": "Tractor (2/2)"
+   }
+  ]
+ },
+ "9394-1": {
+  "name": "Jet Plane",
+  "age": "9-16",
+  "pieces": 499,
+  "booklets": [
+   {
+    "file": "6004006.pdf",
+    "title": "Jet Plane (1/4)"
+   },
+   {
+    "file": "6004005.pdf",
+    "title": "Jet Plane (2/4)"
+   },
+   {
+    "file": "6004008.pdf",
+    "title": "Jet Plane (3/4)"
+   },
+   {
+    "file": "9394_X_9394-Aerobatic-Plane.pdf",
+    "title": "Jet Plane (4/4)"
+   }
+  ]
+ },
+ "9395-1": {
+  "name": "Pick-up Tow Truck",
+  "age": "10-16",
+  "pieces": 958,
+  "booklets": [
+   {
+    "file": "6030670.pdf",
+    "title": "Pick-up Tow Truck (1/6)"
+   },
+   {
+    "file": "6030671.pdf",
+    "title": "Pick-up Tow Truck (2/6)"
+   },
+   {
+    "file": "6030672.pdf",
+    "title": "Pick-up Tow Truck (3/6)"
+   },
+   {
+    "file": "9395_X_9395-Truck-with-Fork-Lift-1.pdf",
+    "title": "Pick-up Tow Truck (4/6)"
+   },
+   {
+    "file": "9395_X_9395-Truck-with-Fork-Lift-2.pdf",
+    "title": "Pick-up Tow Truck (5/6)"
+   },
+   {
+    "file": "9395_X_9395-Truck-with-Fork-Lift-3.pdf",
+    "title": "Pick-up Tow Truck (6/6)"
+   }
+  ]
+ },
+ "9396-1": {
+  "booklets": []
+ },
+ "9397-1": {
+  "name": "Logging Truck",
+  "age": "10-16",
+  "pieces": 1308,
+  "booklets": [
+   {
+    "file": "6004029.pdf",
+    "title": "Logging Truck (1/5)"
+   },
+   {
+    "file": "6004032.pdf",
+    "title": "Logging Truck (2/5)"
+   },
+   {
+    "file": "6010324.pdf",
+    "title": "Logging Truck (3/5)"
+   },
+   {
+    "file": "9397_X_9397-Container-Truck-with-Snowplow-1.pdf",
+    "title": "Logging Truck (4/5)"
+   },
+   {
+    "file": "9397_X_9397-Container-Truck-with-Snowplow-2.pdf",
+    "title": "Logging Truck (5/5)"
+   }
+  ]
+ },
+ "9469-1": {
+  "name": "Gandalf™ Arrives",
+  "age": "8-14",
+  "pieces": 83,
+  "booklets": [
+   {
+    "file": "6021618.pdf",
+    "title": "Gandalf™ Arrives (1/1)"
+   }
+  ]
+ },
+ "9470-1": {
+  "name": "Shelob™ Attacks",
+  "age": "8-14",
+  "pieces": 227,
+  "booklets": [
+   {
+    "file": "6030741.pdf",
+    "title": "Shelob™ Attacks (1/1)"
+   }
+  ]
+ },
+ "9471-1": {
+  "name": "Uruk-hai™ Army",
+  "age": "8-14",
+  "pieces": 257,
+  "booklets": [
+   {
+    "file": "6021621.pdf",
+    "title": "Uruk-hai™ Army (1/1)"
+   }
+  ]
+ },
+ "9476-1": {
+  "name": "The Orc Forge",
+  "age": "8-14",
+  "pieces": 412,
+  "booklets": [
+   {
+    "file": "6021629.pdf",
+    "title": "The Orc Forge (1/1)"
+   }
+  ]
+ },
+ "10001-1": {
+  "name": "Building Instructions - Download: #10001",
+  "age": "",
+  "pieces": 772,
+  "booklets": [
+   {
+    "file": "4167345.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10002-1": {
+  "name": "Building Instructions - Download: #10002",
+  "age": "",
+  "pieces": 288,
+  "booklets": [
+   {
+    "file": "4167344.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10013-1": {
+  "name": "Building Instructions - Download: #10013",
+  "age": "8+",
+  "pieces": 121,
+  "booklets": [
+   {
+    "file": "4168265.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10014-1": {
+  "name": "Building Instructions - Download: #10014",
+  "age": "8+",
+  "pieces": 170,
+  "booklets": [
+   {
+    "file": "4168267.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10015-1": {
+  "name": "Building Instructions - Download: #10015",
+  "age": "8+",
+  "pieces": 194,
+  "booklets": [
+   {
+    "file": "4168270.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10016-1": {
+  "name": "Building Instructions - Download: #10016",
+  "age": "8+",
+  "pieces": 128,
+  "booklets": [
+   {
+    "file": "4168273.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10017-1": {
+  "name": "Building Instructions - Download: #10017",
+  "age": "8+",
+  "pieces": 228,
+  "booklets": [
+   {
+    "file": "4168277.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10018-1": {
+  "name": "Building Instructions - Download: #10018",
+  "age": "14+",
+  "pieces": 1868,
+  "booklets": [
+   {
+    "file": "4170702.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10019-1": {
+  "name": "Building Instructions - Download: #10019",
+  "age": "14+",
+  "pieces": 1748,
+  "booklets": [
+   {
+    "file": "4170703.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10020-1": {
+  "name": "Santa Fe Locomotive",
+  "age": "10+",
+  "pieces": 434,
+  "booklets": [
+   {
+    "file": "4179516.pdf",
+    "title": "Santa Fe Locomotive (1/1)"
+   }
+  ]
+ },
+ "10022-1": {
+  "name": "Santa Fe Cars II",
+  "age": "10+",
+  "pieces": 411,
+  "booklets": [
+   {
+    "file": "4194356.pdf",
+    "title": "Santa Fe Cars II (1/3)"
+   },
+   {
+    "file": "4194362.pdf",
+    "title": "Santa Fe Cars II (2/3)"
+   },
+   {
+    "file": "4194363.pdf",
+    "title": "Santa Fe Cars II (3/3)"
+   }
+  ]
+ },
+ "10025-1": {
+  "name": "Santa Fe Cars I",
+  "age": "10+",
+  "pieces": 326,
+  "booklets": [
+   {
+    "file": "4194358.pdf",
+    "title": "Santa Fe Cars I (1/2)"
+   },
+   {
+    "file": "4194367.pdf",
+    "title": "Santa Fe Cars I (2/2)"
+   }
+  ]
+ },
+ "10030-1": {
+  "name": "Star Destroyer™",
+  "age": "16+",
+  "pieces": 3104,
+  "booklets": [
+   {
+    "file": "4187320.pdf",
+    "title": "Star Destroyer™ (1/1)"
+   }
+  ]
+ },
+ "10036-1": {
+  "name": "Building Instructions - Download: #10036",
+  "age": "6+",
+  "pieces": 144,
+  "booklets": [
+   {
+    "file": "4179189.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10037-1": {
+  "name": "Building Instructions - Download: #10037",
+  "age": "7+",
+  "pieces": 178,
+  "booklets": [
+   {
+    "file": "4181697.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10124-1": {
+  "name": "Wright Flyer",
+  "age": "10+",
+  "pieces": 666,
+  "booklets": [
+   {
+    "file": "4222843.pdf",
+    "title": "Wright Flyer (1/1)"
+   }
+  ]
+ },
+ "10128-1": {
+  "name": "Train Level Crossing",
+  "age": "8+",
+  "pieces": 325,
+  "booklets": [
+   {
+    "file": "4227008.pdf",
+    "title": "Train Level Crossing (1/1)"
+   }
+  ]
+ },
+ "10129-1": {
+  "name": "Rebel Snowspeeder™",
+  "age": "14+",
+  "pieces": 1455,
+  "booklets": [
+   {
+    "file": "4227237.pdf",
+    "title": "Rebel Snowspeeder™ (1/1)"
+   }
+  ]
+ },
+ "10133-1": {
+  "name": "Burlington Northern Santa Fe Locomotive",
+  "age": "8+",
+  "pieces": 407,
+  "booklets": [
+   {
+    "file": "4268702.pdf",
+    "title": "Burlington Northern Santa Fe Locomotive (1/1)"
+   }
+  ]
+ },
+ "10134-1": {
+  "name": "Y-wing Attack Starfighter™",
+  "age": "14+",
+  "pieces": 1489,
+  "booklets": [
+   {
+    "file": "4261228.pdf",
+    "title": "Y-wing Attack Starfighter™ (1/1)"
+   }
+  ]
+ },
+ "10143-1": {
+  "name": "UCS Death Star II",
+  "age": "16+",
+  "pieces": 3449,
+  "booklets": [
+   {
+    "file": "4289405.pdf",
+    "title": "UCS Death Star II (1/1)"
+   }
+  ]
+ },
+ "10151-1": {
+  "name": "Hot Rod",
+  "age": "9+",
+  "pieces": 421,
+  "booklets": [
+   {
+    "file": "4252684.pdf",
+    "title": "Hot Rod (1/1)"
+   }
+  ]
+ },
+ "10156-1": {
+  "name": "LEGO® Truck",
+  "age": "7+",
+  "pieces": 104,
+  "booklets": [
+   {
+    "file": "4261308.pdf",
+    "title": "LEGO® Truck (1/1)"
+   }
+  ]
+ },
+ "10158-1": {
+  "name": "High Speed Train Car",
+  "age": "7+",
+  "pieces": 159,
+  "booklets": [
+   {
+    "file": "4259613.pdf",
+    "title": "High Speed Train Car (1/1)"
+   }
+  ]
+ },
+ "10159-1": {
+  "name": "LEGO® City Airport",
+  "age": "9+",
+  "pieces": 898,
+  "booklets": [
+   {
+    "file": "4260940.pdf",
+    "title": "LEGO® City Airport (1/1)"
+   }
+  ]
+ },
+ "10170-1": {
+  "name": "TTX Intermodal Double-Stack Car",
+  "age": "8+",
+  "pieces": 366,
+  "booklets": [
+   {
+    "file": "4283043.pdf",
+    "title": "TTX Intermodal Double-Stack Car (1/1)"
+   }
+  ]
+ },
+ "10174-1": {
+  "name": "Ultimate Collector's AT-ST™",
+  "age": "14+",
+  "pieces": 1068,
+  "booklets": [
+   {
+    "file": "4500963.pdf",
+    "title": "Ultimate Collector's AT-ST™ (1/2)"
+   },
+   {
+    "file": "4500964.pdf",
+    "title": "Ultimate Collector's AT-ST™ (2/2)"
+   }
+  ]
+ },
+ "10175-1": {
+  "name": "Vader's TIE Advanced™",
+  "age": "14+",
+  "pieces": 1212,
+  "booklets": [
+   {
+    "file": "4504838.pdf",
+    "title": "Vader's TIE Advanced™ (1/1)"
+   }
+  ]
+ },
+ "10176-1": {
+  "name": "King's Castle",
+  "age": "8-14",
+  "pieces": 871,
+  "booklets": [
+   {
+    "file": "4498995.pdf",
+    "title": "King's Castle (1/2)"
+   },
+   {
+    "file": "4498996.pdf",
+    "title": "King's Castle (2/2)"
+   }
+  ]
+ },
+ "10179-1": {
+  "name": "Ultimate Collector's Millennium Falcon™",
+  "age": "16+",
+  "pieces": 5197,
+  "booklets": [
+   {
+    "file": "4525430.pdf",
+    "title": "Ultimate Collector's Millennium Falcon™ (1/1)"
+   }
+  ]
+ },
+ "10181-1": {
+  "name": "The Eiffel Tower 1:300",
+  "age": "16+",
+  "pieces": 3428,
+  "booklets": [
+   {
+    "file": "4529089.pdf",
+    "title": "The Eiffel Tower 1:300 (1/3)"
+   },
+   {
+    "file": "4520837.pdf",
+    "title": "The Eiffel Tower 1:300 (2/3)"
+   },
+   {
+    "file": "4520838.pdf",
+    "title": "The Eiffel Tower 1:300 (3/3)"
+   }
+  ]
+ },
+ "10182-1": {
+  "name": "Café Corner",
+  "age": "16+",
+  "pieces": 2058,
+  "booklets": [
+   {
+    "file": "4513878.pdf",
+    "title": "Café Corner (1/2)"
+   },
+   {
+    "file": "4513879.pdf",
+    "title": "Café Corner (2/2)"
+   }
+  ]
+ },
+ "10183-1": {
+  "booklets": []
+ },
+ "10184-1": {
+  "name": "Town Plan",
+  "age": "12+",
+  "pieces": 1980,
+  "booklets": [
+   {
+    "file": "4528894.pdf",
+    "title": "Town Plan (1/2)"
+   },
+   {
+    "file": "4532209.pdf",
+    "title": "Town Plan (2/2)"
+   }
+  ]
+ },
+ "10185-1": {
+  "name": "Green Grocer",
+  "age": "16+",
+  "pieces": 2352,
+  "booklets": [
+   {
+    "file": "4534534.pdf",
+    "title": "Green Grocer (1/3)"
+   },
+   {
+    "file": "4534535.pdf",
+    "title": "Green Grocer (2/3)"
+   },
+   {
+    "file": "4534536.pdf",
+    "title": "Green Grocer (3/3)"
+   }
+  ]
+ },
+ "10190-1": {
+  "booklets": []
+ },
+ "10194-1": {
+  "name": "Emerald Night",
+  "age": "14+",
+  "pieces": 1087,
+  "booklets": [
+   {
+    "file": "4611661.pdf",
+    "title": "Emerald Night (1/2)"
+   },
+   {
+    "file": "4581168.pdf",
+    "title": "Emerald Night (2/2)"
+   }
+  ]
+ },
+ "10197-1": {
+  "name": "Fire Brigade",
+  "age": "16+",
+  "pieces": 2231,
+  "booklets": [
+   {
+    "file": "4565201.pdf",
+    "title": "Fire Brigade (1/2)"
+   },
+   {
+    "file": "4565202.pdf",
+    "title": "Fire Brigade (2/2)"
+   }
+  ]
+ },
+ "10205-1": {
+  "name": "Building Instructions - Download: #10205",
+  "age": "6+",
+  "pieces": 234,
+  "booklets": [
+   {
+    "file": "4187502.pdf",
+    "title": "(1/1)"
+   }
+  ]
+ },
+ "10212-1": {
+  "name": "Imperial Shuttle™",
+  "age": "16+",
+  "pieces": 2503,
+  "booklets": [
+   {
+    "file": "4597739.pdf",
+    "title": "Imperial Shuttle™ (1/4)"
+   },
+   {
+    "file": "4597744.pdf",
+    "title": "Imperial Shuttle™ (2/4)"
+   },
+   {
+    "file": "4597963.pdf",
+    "title": "Imperial Shuttle™ (3/4)"
+   },
+   {
+    "file": "4597745.pdf",
+    "title": "Imperial Shuttle™ (4/4)"
+   }
+  ]
+ },
+ "10213-1": {
+  "name": "Shuttle Adventure",
+  "age": "16+",
+  "pieces": 1204,
+  "booklets": [
+   {
+    "file": "4618483.pdf",
+    "title": "Shuttle Adventure (1/2)"
+   },
+   {
+    "file": "4620158.pdf",
+    "title": "Shuttle Adventure (2/2)"
+   }
+  ]
+ },
+ "10214-1": {
+  "name": "Tower Bridge",
+  "age": "16+",
+  "pieces": 4295,
+  "booklets": [
+   {
+    "file": "6146168.pdf",
+    "title": "Tower Bridge (1/3)"
+   },
+   {
+    "file": "6145769.pdf",
+    "title": "Tower Bridge (2/3)"
+   },
+   {
+    "file": "6145771.pdf",
+    "title": "Tower Bridge (3/3)"
+   }
+  ]
+ },
+ "10218-1": {
+  "name": "Pet Shop",
+  "age": "16+",
+  "pieces": 2032,
+  "booklets": [
+   {
+    "file": "4646616.pdf",
+    "title": "Pet Shop (1/2)"
+   },
+   {
+    "file": "6020884.pdf",
+    "title": "Pet Shop (2/2)"
+   }
+  ]
+ },
+ "10220-1": {
+  "name": "Volkswagen T1 Camper Van",
+  "age": "16+",
+  "pieces": 1332,
+  "booklets": [
+   {
+    "file": "4658262.pdf",
+    "title": "Volkswagen T1 Camper Van (1/2)"
+   },
+   {
+    "file": "6020916.pdf",
+    "title": "Volkswagen T1 Camper Van (2/2)"
+   }
+  ]
+ },
+ "10224-1": {
+  "name": "Town Hall",
+  "age": "14+",
+  "pieces": 2766,
+  "booklets": [
+   {
+    "file": "6010742.pdf",
+    "title": "Town Hall (1/3)"
+   },
+   {
+    "file": "6020962.pdf",
+    "title": "Town Hall (2/3)"
+   },
+   {
+    "file": "6010746.pdf",
+    "title": "Town Hall (3/3)"
+   }
+  ]
+ },
+ "10226-1": {
+  "name": "Sopwith Camel",
+  "age": "14+",
+  "pieces": 883,
+  "booklets": [
+   {
+    "file": "6029684.pdf",
+    "title": "Sopwith Camel (1/2)"
+   },
+   {
+    "file": "6016500.pdf",
+    "title": "Sopwith Camel (2/2)"
+   }
+  ]
+ },
+ "10227-1": {
+  "name": "B-Wing Starfighter™",
+  "age": "16+",
+  "pieces": 1487,
+  "booklets": [
+   {
+    "file": "6021310.pdf",
+    "title": "B-Wing Starfighter™ (1/3)"
+   },
+   {
+    "file": "6021312.pdf",
+    "title": "B-Wing Starfighter™ (2/3)"
+   },
+   {
+    "file": "6021313.pdf",
+    "title": "B-Wing Starfighter™ (3/3)"
+   }
+  ]
+ },
+ "10230-1": {
+  "name": "Mini Modulars",
+  "age": "12+",
+  "pieces": 1356,
+  "booklets": [
+   {
+    "file": "6020961.pdf",
+    "title": "Mini Modulars (1/2)"
+   },
+   {
+    "file": "6002299.pdf",
+    "title": "Mini Modulars (2/2)"
+   }
+  ]
+ },
+ "10232-1": {
+  "name": "Palace Cinema",
+  "age": "16+",
+  "pieces": 2194,
+  "booklets": [
+   {
+    "file": "6145734.pdf",
+    "title": "Palace Cinema (1/3)"
+   },
+   {
+    "file": "6145737.pdf",
+    "title": "Palace Cinema (2/3)"
+   },
+   {
+    "file": "6145739.pdf",
+    "title": "Palace Cinema (3/3)"
+   }
+  ]
+ },
+ "10233-1": {
+  "name": "Horizon Express",
+  "age": "14+",
+  "pieces": 1352,
+  "booklets": [
+   {
+    "file": "6039335.pdf",
+    "title": "Horizon Express (1/3)"
+   },
+   {
+    "file": "6039337.pdf",
+    "title": "Horizon Express (2/3)"
+   },
+   {
+    "file": "6039340.pdf",
+    "title": "Horizon Express (3/3)"
+   }
+  ]
+ },
+ "10240-1": {
+  "name": "Red Five X-wing Starfighter™",
+  "age": "16+",
+  "pieces": 1559,
+  "booklets": [
+   {
+    "file": "6052406.pdf",
+    "title": "Red Five X-wing Starfighter™ (1/3)"
+   },
+   {
+    "file": "6052407.pdf",
+    "title": "Red Five X-wing Starfighter™ (2/3)"
+   },
+   {
+    "file": "6052408.pdf",
+    "title": "Red Five X-wing Starfighter™ (3/3)"
+   }
+  ]
+ },
+ "10241-1": {
+  "name": "Maersk Line Triple-E",
+  "age": "12+",
+  "pieces": 1518,
+  "booklets": [
+   {
+    "file": "6104041.pdf",
+    "title": "Maersk Line Triple-E (1/2)"
+   },
+   {
+    "file": "6104042.pdf",
+    "title": "Maersk Line Triple-E (2/2)"
+   }
+  ]
+ },
+ "10242-1": {
+  "name": "MINI Cooper",
+  "age": "16+",
+  "pieces": 1077,
+  "booklets": [
+   {
+    "file": "6092145.pdf",
+    "title": "MINI Cooper (1/2)"
+   },
+   {
+    "file": "6131697.pdf",
+    "title": "MINI Cooper (2/2)"
+   }
+  ]
+ },
+ "10243-1": {
+  "name": "Parisian Restaurant",
+  "age": "16+",
+  "pieces": 2469,
+  "booklets": [
+   {
+    "file": "6145750.pdf",
+    "title": "Parisian Restaurant (1/3)"
+   },
+   {
+    "file": "6145753.pdf",
+    "title": "Parisian Restaurant (2/3)"
+   },
+   {
+    "file": "6145757.pdf",
+    "title": "Parisian Restaurant (3/3)"
+   }
+  ]
+ },
+ "10246-1": {
+  "name": "Detective's Office",
+  "age": "16+",
+  "pieces": 2262,
+  "booklets": [
+   {
+    "file": "6145426.pdf",
+    "title": "Detective's Office (1/1)"
+   }
+  ]
+ },
+ "10248-1": {
+  "name": "Ferrari F40",
+  "age": "14+",
+  "pieces": 1158,
+  "booklets": [
+   {
+    "file": "6170203.pdf",
+    "title": "Ferrari F40 (1/1)"
+   }
+  ]
+ },
+ "10251-1": {
+  "name": "Brick Bank",
+  "age": "16+",
+  "pieces": 2382,
+  "booklets": [
+   {
+    "file": "6150497.pdf",
+    "title": "Brick Bank (1/1)"
+   }
+  ]
+ },
+ "10252-1": {
+  "name": "Volkswagen Beetle",
+  "age": "16+",
+  "pieces": 1167,
+  "booklets": [
+   {
+    "file": "6208510.pdf",
+    "title": "Volkswagen Beetle (1/1)"
+   }
+  ]
+ },
+ "10253-1": {
+  "name": "Big Ben",
+  "age": "16+",
+  "pieces": 4163,
+  "booklets": [
+   {
+    "file": "6192475.pdf",
+    "title": "Big Ben (1/1)"
+   }
+  ]
+ },
+ "10256-1": {
+  "name": "Taj Mahal",
+  "age": "16+",
+  "pieces": 5923,
+  "booklets": [
+   {
+    "file": "6226649.pdf",
+    "title": "Taj Mahal (1/1)"
+   }
+  ]
+ },
+ "10258-1": {
+  "name": "London Bus",
+  "age": "16+",
+  "pieces": 1686,
+  "booklets": [
+   {
+    "file": "6211568.pdf",
+    "title": "London Bus (1/1)"
+   }
+  ]
+ },
+ "10261-1": {
+  "name": "Roller Coaster",
+  "age": "16+",
+  "pieces": 4124,
+  "booklets": [
+   {
+    "file": "6244856.pdf",
+    "title": "Roller Coaster (1/2)"
+   },
+   {
+    "file": "6244901.pdf",
+    "title": "Roller Coaster (2/2)"
+   }
+  ]
+ },
+ "10262-1": {
+  "name": "James Bond™ Aston Martin DB5",
+  "age": "16+",
+  "pieces": 1295,
+  "booklets": [
+   {
+    "file": "6340203.pdf",
+    "title": "James Bond™ Aston Martin DB5 (1/1)"
+   }
+  ]
+ },
+ "10264-1": {
+  "name": "Corner Garage",
+  "age": "16+",
+  "pieces": 2569,
+  "booklets": [
+   {
+    "file": "6283113.pdf",
+    "title": "Corner Garage (1/1)"
+   }
+  ]
+ },
+ "10265-1": {
+  "name": "Ford Mustang",
+  "age": "16+",
+  "pieces": 1471,
+  "booklets": [
+   {
+    "file": "6301994.pdf",
+    "title": "Ford Mustang (1/1)"
+   }
+  ]
+ },
+ "10267-1": {
+  "name": "Gingerbread House",
+  "age": "12+",
+  "pieces": 1477,
+  "booklets": [
+   {
+    "file": "6294051.pdf",
+    "title": "Gingerbread House (1/2)"
+   },
+   {
+    "file": "6294054.pdf",
+    "title": "Gingerbread House (2/2)"
+   }
+  ]
+ },
+ "10269-1": {
+  "name": "Harley-Davidson® Fat Boy®",
+  "age": "16+",
+  "pieces": 1023,
+  "booklets": [
+   {
+    "file": "6283150.pdf",
+    "title": "Harley-Davidson® Fat Boy® (1/1)"
+   }
+  ]
+ },
+ "10270-1": {
+  "name": "Bookshop",
+  "age": "16+",
+  "pieces": 2504,
+  "booklets": [
+   {
+    "file": "6313849.pdf",
+    "title": "Bookshop (1/2)"
+   },
+   {
+    "file": "6313850.pdf",
+    "title": "Bookshop (2/2)"
+   }
+  ]
+ },
+ "10271-1": {
+  "name": "Fiat 500",
+  "age": "16+",
+  "pieces": 960,
+  "booklets": [
+   {
+    "file": "6372428.pdf",
+    "title": "Fiat 500 (1/1)"
+   }
+  ]
+ },
+ "10272-1": {
+  "name": "Old Trafford - Manchester United",
+  "age": "16+",
+  "pieces": 3898,
+  "booklets": [
+   {
+    "file": "6345090.pdf",
+    "title": "Old Trafford - Manchester United (1/1)"
+   }
+  ]
+ },
+ "10276-1": {
+  "name": "Colosseum",
+  "age": "18+",
+  "pieces": 9036,
+  "booklets": [
+   {
+    "file": "6381439.pdf",
+    "title": "Colosseum (1/4)"
+   },
+   {
+    "file": "6381441.pdf",
+    "title": "Colosseum (2/4)"
+   },
+   {
+    "file": "6381443.pdf",
+    "title": "Colosseum (3/4)"
+   },
+   {
+    "file": "6381445.pdf",
+    "title": "Colosseum (4/4)"
+   }
+  ]
+ },
+ "10277-1": {
+  "name": "Crocodile Locomotive",
+  "age": "18+",
+  "pieces": 1271,
+  "booklets": [
+   {
+    "file": "6328112.pdf",
+    "title": "Crocodile Locomotive (1/2)"
+   },
+   {
+    "file": "10277_EN_Info_Booklet.pdf",
+    "title": "Crocodile Locomotive (2/2)"
+   }
+  ]
+ },
+ "10278-1": {
+  "name": "Police Station",
+  "age": "18+",
+  "pieces": 2923,
+  "booklets": [
+   {
+    "file": "6353628.pdf",
+    "title": "Police Station (1/2)"
+   },
+   {
+    "file": "10278_EN_Info_Booklet.pdf",
+    "title": "Police Station (2/2)"
+   }
+  ]
+ },
+ "10280-1": {
+  "name": "Flower Bouquet",
+  "age": "18+",
+  "pieces": 756,
+  "booklets": [
+   {
+    "file": "6532379.pdf",
+    "title": "Flower Bouquet (1/2)"
+   },
+   {
+    "file": "10280_EN_Info_Booklet.pdf",
+    "title": "Flower Bouquet (2/2)"
+   }
+  ]
+ },
+ "10281-1": {
+  "name": "Bonsai Tree",
+  "age": "18+",
+  "pieces": 878,
+  "booklets": [
+   {
+    "file": "6723172.pdf",
+    "title": "Bonsai Tree (1/2)"
+   },
+   {
+    "file": "10281_EN_Info_Booklet.pdf",
+    "title": "Bonsai Tree (2/2)"
+   }
+  ]
+ },
+ "10283-1": {
+  "name": "NASA Space Shuttle Discovery",
+  "age": "18+",
+  "pieces": 2354,
+  "booklets": [
+   {
+    "file": "6366438.pdf",
+    "title": "NASA Space Shuttle Discovery (1/1)"
+   }
+  ]
+ },
+ "10294-1": {
+  "name": "Titanic",
+  "age": "18+",
+  "pieces": 9090,
+  "booklets": [
+   {
+    "file": "6555208.pdf",
+    "title": "Titanic (1/3)"
+   },
+   {
+    "file": "6555209.pdf",
+    "title": "Titanic (2/3)"
+   },
+   {
+    "file": "6555210.pdf",
+    "title": "Titanic (3/3)"
+   }
+  ]
+ },
+ "10295-1": {
+  "name": "Porsche 911",
+  "age": "18+",
+  "pieces": 1458,
+  "booklets": [
+   {
+    "file": "6590143.pdf",
+    "title": "Porsche 911 (1/1)"
+   }
+  ]
+ },
+ "10297-1": {
+  "name": "Boutique Hotel",
+  "age": "18+",
+  "pieces": 3066,
+  "booklets": [
+   {
+    "file": "6442574.pdf",
+    "title": "Boutique Hotel (1/1)"
+   }
+  ]
+ },
+ "10298-1": {
+  "name": "Vespa 125",
+  "age": "18+",
+  "pieces": 1107,
+  "booklets": [
+   {
+    "file": "6519909.pdf",
+    "title": "Vespa 125 (1/1)"
+   }
+  ]
+ },
+ "10315-1": {
+  "name": "Tranquil Garden",
+  "age": "18+",
+  "pieces": 1363,
+  "booklets": [
+   {
+    "file": "6474319.pdf",
+    "title": "Tranquil Garden (1/1)"
+   }
+  ]
+ },
+ "10344-1": {
+  "name": "Lucky Bamboo",
+  "age": "18+",
+  "pieces": 325,
+  "booklets": [
+   {
+    "file": "6555770.pdf",
+    "title": "Lucky Bamboo (1/1)"
+   }
+  ]
+ },
+ "10349-1": {
+  "name": "Happy Plants",
+  "age": "9+",
+  "pieces": 217,
+  "booklets": [
+   {
+    "file": "6582595.pdf",
+    "title": "Happy Plants (1/4)"
+   },
+   {
+    "file": "6582596.pdf",
+    "title": "Happy Plants (2/4)"
+   },
+   {
+    "file": "10349_CZ_BI_BK1_Info_Booklet.pdf",
+    "title": "Happy Plants (3/4)"
+   },
+   {
+    "file": "10349_CZ_BI_BK2_Info_Booklet.pdf",
+    "title": "Happy Plants (4/4)"
+   }
+  ]
+ },
+ "10359-1": {
+  "name": "Fountain Garden",
+  "age": "18+",
+  "pieces": 1302,
+  "booklets": [
+   {
+    "file": "6553154.pdf",
+    "title": "Fountain Garden (1/1)"
+   }
+  ]
+ },
+ "10885-1": {
+  "name": "My First Fun Puzzle",
+  "age": "",
+  "pieces": 15,
+  "booklets": [
+   {
+    "file": "6269902.pdf",
+    "title": "My First Fun Puzzle (1/1)"
+   }
+  ]
+ },
+ "10918-1": {
+  "name": "Tow Truck",
+  "age": "",
+  "pieces": 7,
+  "booklets": [
+   {
+    "file": "6309318.pdf",
+    "title": "Tow Truck (1/1)"
+   }
+  ]
+ },
+ "11505-1": {
+  "name": "Woodland Mushrooms",
+  "age": "18+",
+  "pieces": 806,
+  "booklets": [
+   {
+    "file": "6650754.pdf",
+    "title": "Woodland Mushrooms (1/1)"
+   }
+  ]
+ },
+ "17101-1": {
+  "name": "Creative Toolbox",
+  "age": "7-12",
+  "pieces": 847,
+  "booklets": [
+   {
+    "file": "17101_A_AutoBuilder.pdf",
+    "title": "Creative Toolbox (1/5)"
+   },
+   {
+    "file": "17101_A_Frankie-the-Cat.pdf",
+    "title": "Creative Toolbox (2/5)"
+   },
+   {
+    "file": "17101_A_Guitar4000.pdf",
+    "title": "Creative Toolbox (3/5)"
+   },
+   {
+    "file": "17101_A_M-T-R-4.pdf",
+    "title": "Creative Toolbox (4/5)"
+   },
+   {
+    "file": "17101_A_Vernie-the-Robot.pdf",
+    "title": "Creative Toolbox (5/5)"
+   }
+  ]
+ },
+ "20004-1": {
+  "booklets": []
+ },
+ "20006-1": {
+  "booklets": []
+ },
+ "20009-1": {
+  "booklets": []
+ },
+ "20011-1": {
+  "booklets": []
+ },
+ "20014-1": {
+  "booklets": []
+ },
+ "20015-1": {
+  "booklets": []
+ },
+ "20019-1": {
+  "booklets": []
+ },
+ "20021-1": {
+  "booklets": []
+ },
+ "21000-1": {
+  "name": "Willis Tower",
+  "age": "10+",
+  "pieces": 69,
+  "booklets": [
+   {
+    "file": "4580893.pdf",
+    "title": "Willis Tower (1/1)"
+   }
+  ]
+ },
+ "21000-2": {
+  "name": "Willis Tower",
+  "age": "10+",
+  "pieces": 69,
+  "booklets": [
+   {
+    "file": "4580893.pdf",
+    "title": "Willis Tower (1/1)"
+   }
+  ]
+ },
+ "21001-1": {
+  "name": "John Hancock Center",
+  "age": "10+",
+  "pieces": 69,
+  "booklets": [
+   {
+    "file": "4580895.pdf",
+    "title": "John Hancock Center (1/1)"
+   }
+  ]
+ },
+ "21002-1": {
+  "name": "Empire State Building",
+  "age": "10+",
+  "pieces": 77,
+  "booklets": [
+   {
+    "file": "4580898.pdf",
+    "title": "Empire State Building (1/1)"
+   }
+  ]
+ },
+ "21003-1": {
+  "name": "Seattle Space Needle",
+  "age": "10+",
+  "pieces": 57,
+  "booklets": [
+   {
+    "file": "4580899.pdf",
+    "title": "Seattle Space Needle (1/1)"
+   }
+  ]
+ },
+ "21004-1": {
+  "name": "Solomon R. Guggenheim Museum®",
+  "age": "10+",
+  "pieces": 208,
+  "booklets": [
+   {
+    "file": "4566683.pdf",
+    "title": "Solomon R. Guggenheim Museum® (1/1)"
+   }
+  ]
+ },
+ "21005-1": {
+  "name": "Fallingwater®",
+  "age": "16+",
+  "pieces": 811,
+  "booklets": [
+   {
+    "file": "4591695.pdf",
+    "title": "Fallingwater® (1/1)"
+   }
+  ]
+ },
+ "21006-1": {
+  "name": "The White House",
+  "age": "12+",
+  "pieces": 561,
+  "booklets": [
+   {
+    "file": "4619142.pdf",
+    "title": "The White House (1/1)"
+   }
+  ]
+ },
+ "21007-1": {
+  "name": "Rockefeller Plaza®",
+  "age": "10+",
+  "pieces": 240,
+  "booklets": [
+   {
+    "file": "4632899.pdf",
+    "title": "Rockefeller Plaza® (1/1)"
+   }
+  ]
+ },
+ "21008-1": {
+  "name": "Burj Khalifa",
+  "age": "12+",
+  "pieces": 208,
+  "booklets": [
+   {
+    "file": "4647837.pdf",
+    "title": "Burj Khalifa (1/1)"
+   }
+  ]
+ },
+ "21009-1": {
+  "name": "Farnsworth House™",
+  "age": "12+",
+  "pieces": 546,
+  "booklets": [
+   {
+    "file": "4654776.pdf",
+    "title": "Farnsworth House™ (1/1)"
+   }
+  ]
+ },
+ "21010-1": {
+  "name": "Robie™ House",
+  "age": "16+",
+  "pieces": 2276,
+  "booklets": [
+   {
+    "file": "4666333.pdf",
+    "title": "Robie™ House (1/1)"
+   }
+  ]
+ },
+ "21011-1": {
+  "name": "Brandenburg Gate",
+  "age": "12+",
+  "pieces": 363,
+  "booklets": [
+   {
+    "file": "6005323.pdf",
+    "title": "Brandenburg Gate (1/1)"
+   }
+  ]
+ },
+ "21012-1": {
+  "name": "Sydney Opera House™",
+  "age": "12+",
+  "pieces": 270,
+  "booklets": [
+   {
+    "file": "6005713.pdf",
+    "title": "Sydney Opera House™ (1/1)"
+   }
+  ]
+ },
+ "21013-1": {
+  "name": "Big Ben",
+  "age": "12+",
+  "pieces": 346,
+  "booklets": [
+   {
+    "file": "6115609.pdf",
+    "title": "Big Ben (1/1)"
+   }
+  ]
+ },
+ "21014-1": {
+  "name": "Villa Savoye",
+  "age": "12+",
+  "pieces": 660,
+  "booklets": [
+   {
+    "file": "6039473.pdf",
+    "title": "Villa Savoye (1/1)"
+   }
+  ]
+ },
+ "21015-1": {
+  "name": "The Leaning Tower of Pisa",
+  "age": "12+",
+  "pieces": 345,
+  "booklets": [
+   {
+    "file": "6049008.pdf",
+    "title": "The Leaning Tower of Pisa (1/1)"
+   }
+  ]
+ },
+ "21016-1": {
+  "name": "Sungnyemun",
+  "age": "12+",
+  "pieces": 325,
+  "booklets": [
+   {
+    "file": "6024677.pdf",
+    "title": "Sungnyemun (1/1)"
+   }
+  ]
+ },
+ "21017-1": {
+  "name": "Imperial Hotel",
+  "age": "12+",
+  "pieces": 1188,
+  "booklets": [
+   {
+    "file": "6043473.pdf",
+    "title": "Imperial Hotel (1/1)"
+   }
+  ]
+ },
+ "21018-1": {
+  "name": "United Nations Headquarters",
+  "age": "12+",
+  "pieces": 597,
+  "booklets": [
+   {
+    "file": "6064718.pdf",
+    "title": "United Nations Headquarters (1/1)"
+   }
+  ]
+ },
+ "21019-1": {
+  "name": "The Eiffel Tower",
+  "age": "12+",
+  "pieces": 321,
+  "booklets": [
+   {
+    "file": "6089600.pdf",
+    "title": "The Eiffel Tower (1/1)"
+   }
+  ]
+ },
+ "21020-1": {
+  "name": "Trevi Fountain",
+  "age": "12+",
+  "pieces": 731,
+  "booklets": [
+   {
+    "file": "6106454.pdf",
+    "title": "Trevi Fountain (1/1)"
+   }
+  ]
+ },
+ "21021-1": {
+  "name": "Marina Bay Sands®",
+  "age": "12+",
+  "pieces": 602,
+  "booklets": [
+   {
+    "file": "6081978.pdf",
+    "title": "Marina Bay Sands® (1/1)"
+   }
+  ]
+ },
+ "21022-1": {
+  "name": "Lincoln Memorial",
+  "age": "12+",
+  "pieces": 274,
+  "booklets": [
+   {
+    "file": "6112562.pdf",
+    "title": "Lincoln Memorial (1/1)"
+   }
+  ]
+ },
+ "21023-1": {
+  "name": "Flatiron Building",
+  "age": "12+",
+  "pieces": 471,
+  "booklets": [
+   {
+    "file": "6138981.pdf",
+    "title": "Flatiron Building (1/1)"
+   }
+  ]
+ },
+ "21024-1": {
+  "name": "Louvre",
+  "age": "12+",
+  "pieces": 695,
+  "booklets": [
+   {
+    "file": "6129472.pdf",
+    "title": "Louvre (1/1)"
+   }
+  ]
+ },
+ "21026-1": {
+  "name": "Venice",
+  "age": "12+",
+  "pieces": 212,
+  "booklets": [
+   {
+    "file": "6160898.pdf",
+    "title": "Venice (1/1)"
+   }
+  ]
+ },
+ "21027-1": {
+  "name": "Berlin",
+  "age": "12+",
+  "pieces": 289,
+  "booklets": [
+   {
+    "file": "6160900.pdf",
+    "title": "Berlin (1/1)"
+   }
+  ]
+ },
+ "21028-1": {
+  "name": "New York City",
+  "age": "12+",
+  "pieces": 598,
+  "booklets": [
+   {
+    "file": "6532386.pdf",
+    "title": "New York City (1/1)"
+   }
+  ]
+ },
+ "21029-1": {
+  "name": "Buckingham Palace",
+  "age": "12+",
+  "pieces": 780,
+  "booklets": [
+   {
+    "file": "6163425.pdf",
+    "title": "Buckingham Palace (1/1)"
+   }
+  ]
+ },
+ "21030-1": {
+  "name": "United States Capitol Building",
+  "age": "12+",
+  "pieces": 1032,
+  "booklets": [
+   {
+    "file": "6163626.pdf",
+    "title": "United States Capitol Building (1/1)"
+   }
+  ]
+ },
+ "21031-1": {
+  "name": "Burj Khalifa",
+  "age": "12+",
+  "pieces": 333,
+  "booklets": [
+   {
+    "file": "6141907.pdf",
+    "title": "Burj Khalifa (1/1)"
+   }
+  ]
+ },
+ "21032-1": {
+  "name": "Sydney",
+  "age": "12+",
+  "pieces": 361,
+  "booklets": [
+   {
+    "file": "6199016.pdf",
+    "title": "Sydney (1/1)"
+   }
+  ]
+ },
+ "21033-1": {
+  "name": "Chicago",
+  "age": "12+",
+  "pieces": 444,
+  "booklets": [
+   {
+    "file": "6220462.pdf",
+    "title": "Chicago (1/1)"
+   }
+  ]
+ },
+ "21034-1": {
+  "name": "London",
+  "age": "12+",
+  "pieces": 468,
+  "booklets": [
+   {
+    "file": "6532388.pdf",
+    "title": "London (1/1)"
+   }
+  ]
+ },
+ "21035-1": {
+  "name": "Solomon R. Guggenheim Museum®",
+  "age": "12+",
+  "pieces": 744,
+  "booklets": [
+   {
+    "file": "6199022.pdf",
+    "title": "Solomon R. Guggenheim Museum® (1/1)"
+   }
+  ]
+ },
+ "21036-1": {
+  "name": "Arc de Triomphe",
+  "age": "12+",
+  "pieces": 386,
+  "booklets": [
+   {
+    "file": "6205215.pdf",
+    "title": "Arc de Triomphe (1/1)"
+   }
+  ]
+ },
+ "21037-1": {
+  "name": "LEGO® House",
+  "age": "12+",
+  "pieces": 774,
+  "booklets": [
+   {
+    "file": "6532389.pdf",
+    "title": "LEGO® House (1/3)"
+   },
+   {
+    "file": "21037_EN_BI_Info_Booklet.pdf",
+    "title": "LEGO® House (2/3)"
+   },
+   {
+    "file": "21037_ZHCN_BI_Info_Booklet.pdf",
+    "title": "LEGO® House (3/3)"
+   }
+  ]
+ },
+ "21039-1": {
+  "name": "Shanghai",
+  "age": "12+",
+  "pieces": 597,
+  "booklets": [
+   {
+    "file": "6249325.pdf",
+    "title": "Shanghai (1/1)"
+   }
+  ]
+ },
+ "21041-1": {
+  "name": "Great Wall of China",
+  "age": "12+",
+  "pieces": 551,
+  "booklets": [
+   {
+    "file": "6245510.pdf",
+    "title": "Great Wall of China (1/1)"
+   }
+  ]
+ },
+ "21042-1": {
+  "name": "Statue of Liberty",
+  "age": "16+",
+  "pieces": 1685,
+  "booklets": [
+   {
+    "file": "6532391.pdf",
+    "title": "Statue of Liberty (1/1)"
+   }
+  ]
+ },
+ "21043-1": {
+  "name": "San Francisco",
+  "age": "12+",
+  "pieces": 565,
+  "booklets": [
+   {
+    "file": "6268875.pdf",
+    "title": "San Francisco (1/1)"
+   }
+  ]
+ },
+ "21045-1": {
+  "name": "Trafalgar Square",
+  "age": "12+",
+  "pieces": 1197,
+  "booklets": [
+   {
+    "file": "6281906.pdf",
+    "title": "Trafalgar Square (1/1)"
+   }
+  ]
+ },
+ "21046-1": {
+  "name": "Empire State Building",
+  "age": "16+",
+  "pieces": 1767,
+  "booklets": [
+   {
+    "file": "6281925.pdf",
+    "title": "Empire State Building (1/1)"
+   }
+  ]
+ },
+ "21047-1": {
+  "name": "Las Vegas",
+  "age": "12+",
+  "pieces": 501,
+  "booklets": [
+   {
+    "file": "6254671.pdf",
+    "title": "Las Vegas (1/1)"
+   }
+  ]
+ },
+ "21051-1": {
+  "name": "Tokyo",
+  "age": "16+",
+  "pieces": 547,
+  "booklets": [
+   {
+    "file": "6326833.pdf",
+    "title": "Tokyo (1/1)"
+   }
+  ]
+ },
+ "21052-1": {
+  "name": "Dubai",
+  "age": "16+",
+  "pieces": 740,
+  "booklets": [
+   {
+    "file": "6313381.pdf",
+    "title": "Dubai (1/1)"
+   }
+  ]
+ },
+ "21060-1": {
+  "name": "Himeji Castle",
+  "age": "18+",
+  "pieces": 2125,
+  "booklets": [
+   {
+    "file": "6474321.pdf",
+    "title": "Himeji Castle (1/1)"
+   }
+  ]
+ },
+ "21100-1": {
+  "booklets": []
+ },
+ "21107-1": {
+  "name": "Micro World – The End",
+  "age": "10+",
+  "pieces": 440,
+  "booklets": [
+   {
+    "file": "6091705.pdf",
+    "title": "Micro World – The End (1/2)"
+   },
+   {
+    "file": "6091785.pdf",
+    "title": "Micro World – The End (2/2)"
+   }
+  ]
+ },
+ "21113-1": {
+  "name": "The Cave",
+  "age": "8+",
+  "pieces": 249,
+  "booklets": [
+   {
+    "file": "6116586.pdf",
+    "title": "The Cave (1/1)"
+   }
+  ]
+ },
+ "21302-1": {
+  "name": "The Big Bang Theory",
+  "age": "12+",
+  "pieces": 484,
+  "booklets": [
+   {
+    "file": "6146258.pdf",
+    "title": "The Big Bang Theory (1/1)"
+   }
+  ]
+ },
+ "21303-1": {
+  "name": "WALL•E",
+  "age": "12+",
+  "pieces": 676,
+  "booklets": [
+   {
+    "file": "6162871.pdf",
+    "title": "WALL•E (1/1)"
+   }
+  ]
+ },
+ "21307-1": {
+  "name": "Caterham Seven 620R",
+  "age": "12+",
+  "pieces": 773,
+  "booklets": [
+   {
+    "file": "6195534.pdf",
+    "title": "Caterham Seven 620R (1/1)"
+   }
+  ]
+ },
+ "21309-1": {
+  "name": "LEGO® NASA Apollo Saturn V",
+  "age": "14+",
+  "pieces": 1969,
+  "booklets": [
+   {
+    "file": "6207578.pdf",
+    "title": "LEGO® NASA Apollo Saturn V (1/1)"
+   }
+  ]
+ },
+ "21311-1": {
+  "name": "Voltron",
+  "age": "16+",
+  "pieces": 2321,
+  "booklets": [
+   {
+    "file": "6252240.pdf",
+    "title": "Voltron (1/6)"
+   },
+   {
+    "file": "6252242.pdf",
+    "title": "Voltron (2/6)"
+   },
+   {
+    "file": "6252247.pdf",
+    "title": "Voltron (3/6)"
+   },
+   {
+    "file": "6252249.pdf",
+    "title": "Voltron (4/6)"
+   },
+   {
+    "file": "6252255.pdf",
+    "title": "Voltron (5/6)"
+   },
+   {
+    "file": "6252311.pdf",
+    "title": "Voltron (6/6)"
+   }
+  ]
+ },
+ "21318-1": {
+  "name": "Tree House",
+  "age": "16+",
+  "pieces": 3036,
+  "booklets": [
+   {
+    "file": "6294836.pdf",
+    "title": "Tree House (1/1)"
+   }
+  ]
+ },
+ "21319-1": {
+  "name": "Central Perk",
+  "age": "16+",
+  "pieces": 1070,
+  "booklets": [
+   {
+    "file": "6315249.pdf",
+    "title": "Central Perk (1/1)"
+   }
+  ]
+ },
+ "21321-1": {
+  "name": "International Space Station",
+  "age": "16+",
+  "pieces": 864,
+  "booklets": [
+   {
+    "file": "6327401.pdf",
+    "title": "International Space Station (1/1)"
+   }
+  ]
+ },
+ "21323-1": {
+  "name": "Grand Piano",
+  "age": "18+",
+  "pieces": 3662,
+  "booklets": [
+   {
+    "file": "6590095.pdf",
+    "title": "Grand Piano (1/1)"
+   }
+  ]
+ },
+ "21325-1": {
+  "name": "Blacksmith",
+  "age": "18+",
+  "pieces": 2164,
+  "booklets": [
+   {
+    "file": "6360715.pdf",
+    "title": "Blacksmith (1/1)"
+   }
+  ]
+ },
+ "21340-1": {
+  "name": "Tales of the Space Age",
+  "age": "18+",
+  "pieces": 688,
+  "booklets": [
+   {
+    "file": "6463114.pdf",
+    "title": "Tales of the Space Age (1/5)"
+   },
+   {
+    "file": "6463117.pdf",
+    "title": "Tales of the Space Age (2/5)"
+   },
+   {
+    "file": "6463119.pdf",
+    "title": "Tales of the Space Age (3/5)"
+   },
+   {
+    "file": "6463121.pdf",
+    "title": "Tales of the Space Age (4/5)"
+   },
+   {
+    "file": "6463123.pdf",
+    "title": "Tales of the Space Age (5/5)"
+   }
+  ]
+ },
+ "30022-1": {
+  "booklets": []
+ },
+ "30023-1": {
+  "booklets": []
+ },
+ "30024-1": {
+  "booklets": []
+ },
+ "30025-1": {
+  "booklets": []
+ },
+ "30026-1": {
+  "booklets": []
+ },
+ "30027-1": {
+  "booklets": []
+ },
+ "30028-1": {
+  "booklets": []
+ },
+ "30029-1": {
+  "booklets": []
+ },
+ "30030-1": {
+  "booklets": []
+ },
+ "30033-1": {
+  "booklets": []
+ },
+ "30034-1": {
+  "booklets": []
+ },
+ "30035-1": {
+  "booklets": []
+ },
+ "30036-1": {
+  "booklets": []
+ },
+ "30050-1": {
+  "booklets": []
+ },
+ "30051-1": {
+  "booklets": []
+ },
+ "30052-1": {
+  "booklets": []
+ },
+ "30053-1": {
+  "booklets": []
+ },
+ "30054-1": {
+  "booklets": []
+ },
+ "30055-1": {
+  "booklets": []
+ },
+ "30056-1": {
+  "booklets": []
+ },
+ "30090-1": {
+  "booklets": []
+ },
+ "30091-1": {
+  "booklets": []
+ },
+ "30100-1": {
+  "booklets": []
+ },
+ "30101-1": {
+  "booklets": []
+ },
+ "30102-1": {
+  "booklets": []
+ },
+ "30103-1": {
+  "booklets": []
+ },
+ "30105-1": {
+  "booklets": []
+ },
+ "30161-1": {
+  "booklets": []
+ },
+ "30181-1": {
+  "booklets": []
+ },
+ "30190-1": {
+  "booklets": []
+ },
+ "30191-1": {
+  "booklets": []
+ },
+ "30192-1": {
+  "booklets": []
+ },
+ "30193-1": {
+  "booklets": []
+ },
+ "30194-1": {
+  "booklets": []
+ },
+ "30195-1": {
+  "booklets": []
+ },
+ "30201-1": {
+  "booklets": []
+ },
+ "30210-1": {
+  "booklets": []
+ },
+ "30259-1": {
+  "booklets": []
+ },
+ "30277-1": {
+  "booklets": []
+ },
+ "30283-1": {
+  "booklets": []
+ },
+ "30284-1": {
+  "booklets": []
+ },
+ "30285-1": {
+  "booklets": []
+ },
+ "30300-1": {
+  "booklets": []
+ },
+ "30311-1": {
+  "booklets": []
+ },
+ "30312-1": {
+  "booklets": []
+ },
+ "30313-1": {
+  "booklets": []
+ },
+ "30472-1": {
+  "booklets": []
+ },
+ "30542-1": {
+  "booklets": []
+ },
+ "30571-1": {
+  "booklets": []
+ },
+ "30572-1": {
+  "booklets": []
+ },
+ "30664-1": {
+  "booklets": []
+ },
+ "30729-1": {
+  "booklets": []
+ },
+ "31009-1": {
+  "name": "Small Cottage",
+  "age": "7-12",
+  "pieces": 271,
+  "booklets": [
+   {
+    "file": "6038245.pdf",
+    "title": "Small Cottage (1/3)"
+   },
+   {
+    "file": "6038253.pdf",
+    "title": "Small Cottage (2/3)"
+   },
+   {
+    "file": "6038255.pdf",
+    "title": "Small Cottage (3/3)"
+   }
+  ]
+ },
+ "31025-1": {
+  "name": "Mountain Hut",
+  "age": "8-12",
+  "pieces": 550,
+  "booklets": [
+   {
+    "file": "6073974.pdf",
+    "title": "Mountain Hut (1/3)"
+   },
+   {
+    "file": "6073976.pdf",
+    "title": "Mountain Hut (2/3)"
+   },
+   {
+    "file": "6091471.pdf",
+    "title": "Mountain Hut (3/3)"
+   }
+  ]
+ },
+ "31027-1": {
+  "name": "Blue Racer",
+  "age": "6-12",
+  "pieces": 67,
+  "booklets": [
+   {
+    "file": "6112292.pdf",
+    "title": "Blue Racer (1/1)"
+   }
+  ]
+ },
+ "31028-1": {
+  "name": "Sea Plane",
+  "age": "6-12",
+  "pieces": 53,
+  "booklets": [
+   {
+    "file": "6112317.pdf",
+    "title": "Sea Plane (1/1)"
+   }
+  ]
+ },
+ "31031-1": {
+  "name": "Rainforest Animals",
+  "age": "6-12",
+  "pieces": 215,
+  "booklets": [
+   {
+    "file": "6129372.pdf",
+    "title": "Rainforest Animals (1/3)"
+   },
+   {
+    "file": "6112367.pdf",
+    "title": "Rainforest Animals (2/3)"
+   },
+   {
+    "file": "6112369.pdf",
+    "title": "Rainforest Animals (3/3)"
+   }
+  ]
+ },
+ "31037-1": {
+  "name": "Adventure Vehicles",
+  "age": "7-12",
+  "pieces": 282,
+  "booklets": [
+   {
+    "file": "6129802.pdf",
+    "title": "Adventure Vehicles (1/3)"
+   },
+   {
+    "file": "6129804.pdf",
+    "title": "Adventure Vehicles (2/3)"
+   },
+   {
+    "file": "6129806.pdf",
+    "title": "Adventure Vehicles (3/3)"
+   }
+  ]
+ },
+ "31038-1": {
+  "name": "Changing Seasons",
+  "age": "8-12",
+  "pieces": 536,
+  "booklets": [
+   {
+    "file": "6127610.pdf",
+    "title": "Changing Seasons (1/3)"
+   },
+   {
+    "file": "6127613.pdf",
+    "title": "Changing Seasons (2/3)"
+   },
+   {
+    "file": "6127616.pdf",
+    "title": "Changing Seasons (3/3)"
+   }
+  ]
+ },
+ "31039-1": {
+  "name": "Blue Power Jet",
+  "age": "9-14",
+  "pieces": 608,
+  "booklets": [
+   {
+    "file": "6127619.pdf",
+    "title": "Blue Power Jet (1/1)"
+   }
+  ]
+ },
+ "31040-1": {
+  "name": "Desert Racers",
+  "age": "6-12",
+  "pieces": 65,
+  "booklets": [
+   {
+    "file": "6145904.pdf",
+    "title": "Desert Racers (1/1)"
+   }
+  ]
+ },
+ "31045-1": {
+  "name": "Ocean Explorer",
+  "age": "7-12",
+  "pieces": 213,
+  "booklets": [
+   {
+    "file": "6146023.pdf",
+    "title": "Ocean Explorer (1/4)"
+   },
+   {
+    "file": "6146025.pdf",
+    "title": "Ocean Explorer (2/4)"
+   },
+   {
+    "file": "6146028.pdf",
+    "title": "Ocean Explorer (3/4)"
+   },
+   {
+    "file": "31045_X_31045-4th-Model.pdf",
+    "title": "Ocean Explorer (4/4)"
+   }
+  ]
+ },
+ "31048-1": {
+  "name": "Lakeside Lodge",
+  "age": "7-12",
+  "pieces": 368,
+  "booklets": [
+   {
+    "file": "6150545.pdf",
+    "title": "Lakeside Lodge (1/3)"
+   },
+   {
+    "file": "6154168.pdf",
+    "title": "Lakeside Lodge (2/3)"
+   },
+   {
+    "file": "6150551.pdf",
+    "title": "Lakeside Lodge (3/3)"
+   }
+  ]
+ },
+ "31049-1": {
+  "name": "Twin Spin Helicopter",
+  "age": "8-12",
+  "pieces": 326,
+  "booklets": [
+   {
+    "file": "6163764.pdf",
+    "title": "Twin Spin Helicopter (1/3)"
+   },
+   {
+    "file": "6163765.pdf",
+    "title": "Twin Spin Helicopter (2/3)"
+   },
+   {
+    "file": "6163768.pdf",
+    "title": "Twin Spin Helicopter (3/3)"
+   }
+  ]
+ },
+ "31063-1": {
+  "name": "Beachside Vacation",
+  "age": "7-12",
+  "pieces": 275,
+  "booklets": [
+   {
+    "file": "6196127.pdf",
+    "title": "Beachside Vacation (1/3)"
+   },
+   {
+    "file": "6188493.pdf",
+    "title": "Beachside Vacation (2/3)"
+   },
+   {
+    "file": "6188494.pdf",
+    "title": "Beachside Vacation (3/3)"
+   }
+  ]
+ },
+ "31066-1": {
+  "name": "Space Shuttle Explorer",
+  "age": "7-12",
+  "pieces": 285,
+  "booklets": [
+   {
+    "file": "6203839.pdf",
+    "title": "Space Shuttle Explorer (1/3)"
+   },
+   {
+    "file": "6203841.pdf",
+    "title": "Space Shuttle Explorer (2/3)"
+   },
+   {
+    "file": "6203843.pdf",
+    "title": "Space Shuttle Explorer (3/3)"
+   }
+  ]
+ },
+ "31070-1": {
+  "name": "Turbo Track Racer",
+  "age": "9-12",
+  "pieces": 670,
+  "booklets": [
+   {
+    "file": "6227247.pdf",
+    "title": "Turbo Track Racer (1/1)"
+   }
+  ]
+ },
+ "31072-1": {
+  "name": "Extreme Engines",
+  "age": "6-12",
+  "pieces": 109,
+  "booklets": [
+   {
+    "file": "6219238.pdf",
+    "title": "Extreme Engines (1/3)"
+   },
+   {
+    "file": "6219239.pdf",
+    "title": "Extreme Engines (2/3)"
+   },
+   {
+    "file": "6219240.pdf",
+    "title": "Extreme Engines (3/3)"
+   }
+  ]
+ },
+ "31084-1": {
+  "name": "Pirate Roller Coaster",
+  "age": "9-14",
+  "pieces": 923,
+  "booklets": [
+   {
+    "file": "6242495.pdf",
+    "title": "Pirate Roller Coaster (1/1)"
+   }
+  ]
+ },
+ "31088-1": {
+  "name": "Deep Sea Creatures",
+  "age": "7+",
+  "pieces": 230,
+  "booklets": [
+   {
+    "file": "6263589.pdf",
+    "title": "Deep Sea Creatures (1/4)"
+   },
+   {
+    "file": "6263590.pdf",
+    "title": "Deep Sea Creatures (2/4)"
+   },
+   {
+    "file": "6263587.pdf",
+    "title": "Deep Sea Creatures (3/4)"
+   },
+   {
+    "file": "31088_X_Whale.pdf",
+    "title": "Deep Sea Creatures (4/4)"
+   }
+  ]
+ },
+ "31092-1": {
+  "name": "Helicopter Adventure",
+  "age": "6+",
+  "pieces": 114,
+  "booklets": [
+   {
+    "file": "6270168.pdf",
+    "title": "Helicopter Adventure (1/3)"
+   },
+   {
+    "file": "6270171.pdf",
+    "title": "Helicopter Adventure (2/3)"
+   },
+   {
+    "file": "6270173.pdf",
+    "title": "Helicopter Adventure (3/3)"
+   }
+  ]
+ },
+ "31153-1": {
+  "name": "Modern House",
+  "age": "9+",
+  "pieces": 939,
+  "booklets": [
+   {
+    "file": "6520927.pdf",
+    "title": "Modern House (1/3)"
+   },
+   {
+    "file": "6520928.pdf",
+    "title": "Modern House (2/3)"
+   },
+   {
+    "file": "6520929.pdf",
+    "title": "Modern House (3/3)"
+   }
+  ]
+ },
+ "31157-1": {
+  "name": "Exotic Peacock",
+  "age": "7+",
+  "pieces": 355,
+  "booklets": [
+   {
+    "file": "6499863.pdf",
+    "title": "Exotic Peacock (1/3)"
+   },
+   {
+    "file": "6499864.pdf",
+    "title": "Exotic Peacock (2/3)"
+   },
+   {
+    "file": "6499865.pdf",
+    "title": "Exotic Peacock (3/3)"
+   }
+  ]
+ },
+ "31161-1": {
+  "name": "Medieval Dragon",
+  "age": "9+",
+  "pieces": 715,
+  "booklets": [
+   {
+    "file": "6556259.pdf",
+    "title": "Medieval Dragon (1/3)"
+   },
+   {
+    "file": "6556260.pdf",
+    "title": "Medieval Dragon (2/3)"
+   },
+   {
+    "file": "6556261.pdf",
+    "title": "Medieval Dragon (3/3)"
+   }
+  ]
+ },
+ "31197-1": {
+  "name": "Andy Warhol's Marilyn Monroe",
+  "age": "18+",
+  "pieces": 3341,
+  "booklets": [
+   {
+    "file": "6332214.pdf",
+    "title": "Andy Warhol's Marilyn Monroe (1/1)"
+   }
+  ]
+ },
+ "31199-1": {
+  "name": "Marvel Studios Iron Man",
+  "age": "18+",
+  "pieces": 3167,
+  "booklets": [
+   {
+    "file": "6332227.pdf",
+    "title": "Marvel Studios Iron Man (1/2)"
+   },
+   {
+    "file": "31199_X_31199-Ultimate-Marvel-Studios-Iron-Man.pdf",
+    "title": "Marvel Studios Iron Man (2/2)"
+   }
+  ]
+ },
+ "31203-1": {
+  "name": "World Map",
+  "age": "18+",
+  "pieces": 11695,
+  "booklets": [
+   {
+    "file": "6372756.pdf",
+    "title": "World Map (1/1)"
+   }
+  ]
+ },
+ "31313-1": {
+  "name": "LEGO® MINDSTORMS® EV3",
+  "age": "10+",
+  "pieces": 601,
+  "booklets": [
+   {
+    "file": "6124045.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (1/18)"
+   },
+   {
+    "file": "31313_X_BANNER-PRINT3R.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (2/18)"
+   },
+   {
+    "file": "31313_X_BOBB3E.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (3/18)"
+   },
+   {
+    "file": "31313_X_DINOREX.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (4/18)"
+   },
+   {
+    "file": "31313_X_EL3CTRIC-GUITAR.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (5/18)"
+   },
+   {
+    "file": "31313_X_EV3-GAME.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (6/18)"
+   },
+   {
+    "file": "31313_X_EV3D4.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (7/18)"
+   },
+   {
+    "file": "31313_X_EV3MEG.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (8/18)"
+   },
+   {
+    "file": "31313_X_EV3RSTORM.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (9/18)"
+   },
+   {
+    "file": "31313_X_GRIPP3R.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (10/18)"
+   },
+   {
+    "file": "31313_X_KRAZ3.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (11/18)"
+   },
+   {
+    "file": "31313_X_MR-B3AM.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (12/18)"
+   },
+   {
+    "file": "31313_X_R3PTAR.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (13/18)"
+   },
+   {
+    "file": "31313_X_RAC3-TRUCK.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (14/18)"
+   },
+   {
+    "file": "31313_X_ROBODOZ3R.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (15/18)"
+   },
+   {
+    "file": "31313_X_SPIK3R.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (16/18)"
+   },
+   {
+    "file": "31313_X_TRACK3R.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (17/18)"
+   },
+   {
+    "file": "31313_X_WACK3M.pdf",
+    "title": "LEGO® MINDSTORMS® EV3 (18/18)"
+   }
+  ]
+ },
+ "40011-1": {
+  "booklets": []
+ },
+ "40012-1": {
+  "booklets": []
+ },
+ "40013-1": {
+  "booklets": []
+ },
+ "40014-1": {
+  "booklets": []
+ },
+ "40138-1": {
+  "name": "Christmas Train",
+  "age": "7+",
+  "pieces": 233,
+  "booklets": [
+   {
+    "file": "6125198.pdf",
+    "title": "Christmas Train (1/1)"
+   }
+  ]
+ },
+ "40141-1": {
+  "booklets": []
+ },
+ "40142-1": {
+  "booklets": []
+ },
+ "40143-1": {
+  "booklets": []
+ },
+ "40144-1": {
+  "booklets": []
+ },
+ "40148-1": {
+  "booklets": []
+ },
+ "40180-1": {
+  "booklets": []
+ },
+ "40181-1": {
+  "name": "Bricktober Pizza Place",
+  "age": "7+",
+  "pieces": 139,
+  "booklets": [
+   {
+    "file": "6093674.pdf",
+    "title": "Bricktober Pizza Place (1/1)"
+   }
+  ]
+ },
+ "40182-1": {
+  "booklets": []
+ },
+ "40183-1": {
+  "booklets": []
+ },
+ "40190-1": {
+  "booklets": []
+ },
+ "40191-1": {
+  "booklets": []
+ },
+ "40192-1": {
+  "booklets": []
+ },
+ "40193-1": {
+  "booklets": []
+ },
+ "40194-1": {
+  "booklets": []
+ },
+ "40195-1": {
+  "booklets": []
+ },
+ "40199-1": {
+  "name": "Billund Airport 18",
+  "age": "10+",
+  "pieces": 286,
+  "booklets": [
+   {
+    "file": "6241477.pdf",
+    "title": "Billund Airport 18 (1/1)"
+   }
+  ]
+ },
+ "40270-1": {
+  "name": "Valentine's Bee",
+  "age": "10+",
+  "pieces": 140,
+  "booklets": [
+   {
+    "file": "6225127.pdf",
+    "title": "Valentine's Bee (1/1)"
+   }
+  ]
+ },
+ "40271-1": {
+  "name": "Easter Bunny",
+  "age": "10+",
+  "pieces": 126,
+  "booklets": [
+   {
+    "file": "6225135.pdf",
+    "title": "Easter Bunny (1/1)"
+   }
+  ]
+ },
+ "40272-1": {
+  "name": "Halloween Witch",
+  "age": "10+",
+  "pieces": 151,
+  "booklets": [
+   {
+    "file": "6242501.pdf",
+    "title": "Halloween Witch (1/1)"
+   }
+  ]
+ },
+ "40273-1": {
+  "name": "Thanksgiving Turkey",
+  "age": "10+",
+  "pieces": 114,
+  "booklets": [
+   {
+    "file": "6242503.pdf",
+    "title": "Thanksgiving Turkey (1/1)"
+   }
+  ]
+ },
+ "40274-1": {
+  "name": "Mr. & Mrs. Claus",
+  "age": "10+",
+  "pieces": 341,
+  "booklets": [
+   {
+    "file": "6241490.pdf",
+    "title": "Mr. & Mrs. Claus (1/2)"
+   },
+   {
+    "file": "6241525.pdf",
+    "title": "Mr. & Mrs. Claus (2/2)"
+   }
+  ]
+ },
+ "40290-1": {
+  "name": "60 Years of the LEGO® Brick",
+  "age": "8+",
+  "pieces": 421,
+  "booklets": [
+   {
+    "file": "6225141.pdf",
+    "title": "60 Years of the LEGO® Brick (1/1)"
+   }
+  ]
+ },
+ "40335-1": {
+  "booklets": []
+ },
+ "40348-1": {
+  "name": "Birthday Clown",
+  "age": "10+",
+  "pieces": 150,
+  "booklets": [
+   {
+    "file": "6270794.pdf",
+    "title": "Birthday Clown (1/1)"
+   }
+  ]
+ },
+ "40349-1": {
+  "name": "Valentine's Puppy",
+  "age": "10+",
+  "pieces": 147,
+  "booklets": [
+   {
+    "file": "6270798.pdf",
+    "title": "Valentine's Puppy (1/1)"
+   }
+  ]
+ },
+ "40350-1": {
+  "name": "Easter Chick",
+  "age": "10+",
+  "pieces": 120,
+  "booklets": [
+   {
+    "file": "6270800.pdf",
+    "title": "Easter Chick (1/1)"
+   }
+  ]
+ },
+ "40351-1": {
+  "name": "Halloween Ghost",
+  "age": "10+",
+  "pieces": 136,
+  "booklets": [
+   {
+    "file": "6282728.pdf",
+    "title": "Halloween Ghost (1/1)"
+   }
+  ]
+ },
+ "40352-1": {
+  "name": "Thanksgiving Scarecrow",
+  "age": "10+",
+  "pieces": 177,
+  "booklets": [
+   {
+    "file": "6287351.pdf",
+    "title": "Thanksgiving Scarecrow (1/1)"
+   }
+  ]
+ },
+ "40353-1": {
+  "name": "Reindeer, Elf and Elfie",
+  "age": "10+",
+  "pieces": 281,
+  "booklets": [
+   {
+    "file": "6282733.pdf",
+    "title": "Reindeer, Elf and Elfie (1/2)"
+   },
+   {
+    "file": "6282735.pdf",
+    "title": "Reindeer, Elf and Elfie (2/2)"
+   }
+  ]
+ },
+ "40354-1": {
+  "name": "Dragon Dance Guy",
+  "age": "10+",
+  "pieces": 170,
+  "booklets": [
+   {
+    "file": "6270802.pdf",
+    "title": "Dragon Dance Guy (1/1)"
+   }
+  ]
+ },
+ "40367-1": {
+  "name": "Lady Liberty",
+  "age": "10+",
+  "pieces": 153,
+  "booklets": [
+   {
+    "file": "6287353.pdf",
+    "title": "Lady Liberty (1/1)"
+   }
+  ]
+ },
+ "40377-1": {
+  "name": "Donald Duck",
+  "age": "10+",
+  "pieces": 90,
+  "booklets": [
+   {
+    "file": "6314914.pdf",
+    "title": "Donald Duck (1/1)"
+   }
+  ]
+ },
+ "40378-1": {
+  "name": "Goofy & Pluto",
+  "age": "10+",
+  "pieces": 214,
+  "booklets": [
+   {
+    "file": "6314917.pdf",
+    "title": "Goofy & Pluto (1/2)"
+   },
+   {
+    "file": "6314919.pdf",
+    "title": "Goofy & Pluto (2/2)"
+   }
+  ]
+ },
+ "40379-1": {
+  "name": "Valentine's Bear",
+  "age": "10+",
+  "pieces": 150,
+  "booklets": [
+   {
+    "file": "6309015.pdf",
+    "title": "Valentine's Bear (1/1)"
+   }
+  ]
+ },
+ "40380-1": {
+  "name": "Easter Sheep",
+  "age": "10+",
+  "pieces": 192,
+  "booklets": [
+   {
+    "file": "6309018.pdf",
+    "title": "Easter Sheep (1/1)"
+   }
+  ]
+ },
+ "40386-1": {
+  "name": "Batman™",
+  "age": "8+",
+  "pieces": 115,
+  "booklets": [
+   {
+    "file": "6327708.pdf",
+    "title": "Batman™ (1/1)"
+   }
+  ]
+ },
+ "40391-1": {
+  "name": "First Order Stormtrooper™",
+  "age": "8+",
+  "pieces": 151,
+  "booklets": [
+   {
+    "file": "6327709.pdf",
+    "title": "First Order Stormtrooper™ (1/1)"
+   }
+  ]
+ },
+ "40396-1": {
+  "booklets": []
+ },
+ "40412-1": {
+  "name": "Hagrid™ & Buckbeak™",
+  "age": "10+",
+  "pieces": 270,
+  "booklets": [
+   {
+    "file": "6324681.pdf",
+    "title": "Hagrid™ & Buckbeak™ (1/2)"
+   },
+   {
+    "file": "6324682.pdf",
+    "title": "Hagrid™ & Buckbeak™ (2/2)"
+   }
+  ]
+ },
+ "40413-1": {
+  "booklets": []
+ },
+ "40425-1": {
+  "name": "Nutcracker",
+  "age": "10+",
+  "pieces": 180,
+  "booklets": [
+   {
+    "file": "6330114.pdf",
+    "title": "Nutcracker (1/1)"
+   }
+  ]
+ },
+ "40428-1": {
+  "name": "The Joker™",
+  "age": "8+",
+  "pieces": 170,
+  "booklets": [
+   {
+    "file": "6327715.pdf",
+    "title": "The Joker™ (1/1)"
+   }
+  ]
+ },
+ "40431-1": {
+  "name": "Brick Sketches™ BB-8™",
+  "age": "8+",
+  "pieces": 171,
+  "booklets": [
+   {
+    "file": "6327719.pdf",
+    "title": "Brick Sketches™ BB-8™ (1/1)"
+   }
+  ]
+ },
+ "40433-1": {
+  "name": "1989 Batmobile™ – Limited Edition",
+  "age": "7+",
+  "pieces": 366,
+  "booklets": [
+   {
+    "file": "6303502.pdf",
+    "title": "1989 Batmobile™ – Limited Edition (1/1)"
+   }
+  ]
+ },
+ "40436-1": {
+  "name": "Lucky Cat",
+  "age": "10+",
+  "pieces": 134,
+  "booklets": [
+   {
+    "file": "6309022.pdf",
+    "title": "Lucky Cat (1/1)"
+   }
+  ]
+ },
+ "40440-1": {
+  "name": "German Shepherd",
+  "age": "8+",
+  "pieces": 247,
+  "booklets": [
+   {
+    "file": "6351692.pdf",
+    "title": "German Shepherd (1/1)"
+   }
+  ]
+ },
+ "40441-1": {
+  "name": "Shorthair Cats",
+  "age": "8+",
+  "pieces": 250,
+  "booklets": [
+   {
+    "file": "6351694.pdf",
+    "title": "Shorthair Cats (1/1)"
+   }
+  ]
+ },
+ "40448-1": {
+  "name": "Vintage Car",
+  "age": "12+",
+  "pieces": 189,
+  "booklets": [
+   {
+    "file": "6355623.pdf",
+    "title": "Vintage Car (1/1)"
+   }
+  ]
+ },
+ "40456-1": {
+  "name": "Mickey Mouse",
+  "age": "8+",
+  "pieces": 118,
+  "booklets": [
+   {
+    "file": "6355621.pdf",
+    "title": "Mickey Mouse (1/1)"
+   }
+  ]
+ },
+ "40457-1": {
+  "name": "Minnie Mouse",
+  "age": "8+",
+  "pieces": 140,
+  "booklets": [
+   {
+    "file": "6355622.pdf",
+    "title": "Minnie Mouse (1/1)"
+   }
+  ]
+ },
+ "40466-1": {
+  "name": "Chinese New Year Pandas",
+  "age": "10+",
+  "pieces": 249,
+  "booklets": [
+   {
+    "file": "6351436.pdf",
+    "title": "Chinese New Year Pandas (1/2)"
+   },
+   {
+    "file": "6351447.pdf",
+    "title": "Chinese New Year Pandas (2/2)"
+   }
+  ]
+ },
+ "40615-1": {
+  "name": "Tusken Raider™",
+  "age": "10+",
+  "pieces": 152,
+  "booklets": [
+   {
+    "file": "6449307.pdf",
+    "title": "Tusken Raider™ (1/1)"
+   }
+  ]
+ },
+ "40675-1": {
+  "name": "Clone Commander Cody™",
+  "age": "10+",
+  "pieces": 147,
+  "booklets": [
+   {
+    "file": "6513191.pdf",
+    "title": "Clone Commander Cody™ (1/1)"
+   }
+  ]
+ },
+ "40775-1": {
+  "name": "Mini Knight's Castle",
+  "age": "18+",
+  "pieces": 590,
+  "booklets": [
+   {
+    "file": "6609995.pdf",
+    "title": "Mini Knight's Castle (1/2)"
+   },
+   {
+    "file": "6613814.pdf",
+    "title": "Mini Knight's Castle (2/2)"
+   }
+  ]
+ },
+ "40776-1": {
+  "name": "Hot Chocolate Stand",
+  "age": "10+",
+  "pieces": 256,
+  "booklets": [
+   {
+    "file": "6609648.pdf",
+    "title": "Hot Chocolate Stand (1/1)"
+   }
+  ]
+ },
+ "40782-1": {
+  "name": "Tropical Rainforest Diorama",
+  "age": "12+",
+  "pieces": 299,
+  "booklets": [
+   {
+    "file": "6559064.pdf",
+    "title": "Tropical Rainforest Diorama (1/1)"
+   }
+  ]
+ },
+ "40783-1": {
+  "name": "Coral Reef Diorama",
+  "age": "12+",
+  "pieces": 260,
+  "booklets": [
+   {
+    "file": "6574860.pdf",
+    "title": "Coral Reef Diorama (1/1)"
+   }
+  ]
+ },
+ "40866-1": {
+  "name": "Santa's Holiday Sleigh Adventure",
+  "age": "9+",
+  "pieces": 187,
+  "booklets": [
+   {
+    "file": "6671041.pdf",
+    "title": "Santa's Holiday Sleigh Adventure (1/1)"
+   }
+  ]
+ },
+ "41015-1": {
+  "name": "Dolphin Cruiser",
+  "age": "7-12",
+  "pieces": 612,
+  "booklets": [
+   {
+    "file": "6054490.pdf",
+    "title": "Dolphin Cruiser (1/2)"
+   },
+   {
+    "file": "6135514.pdf",
+    "title": "Dolphin Cruiser (2/2)"
+   }
+  ]
+ },
+ "41040-1": {
+  "name": "LEGO® Friends Advent Calendar",
+  "age": "5-12",
+  "pieces": 228,
+  "booklets": [
+   {
+    "file": "41040_A_LEGOA-Friends-Advent-Calendar.pdf",
+    "title": "LEGO® Friends Advent Calendar (1/1)"
+   }
+  ]
+ },
+ "41071-1": {
+  "name": "Aira's Creative Workshop",
+  "age": "7-12",
+  "pieces": 98,
+  "booklets": [
+   {
+    "file": "6114114.pdf",
+    "title": "Aira's Creative Workshop (1/1)"
+   }
+  ]
+ },
+ "41072-1": {
+  "name": "Naida's Spa Secret",
+  "age": "7-12",
+  "pieces": 249,
+  "booklets": [
+   {
+    "file": "6121174.pdf",
+    "title": "Naida's Spa Secret (1/1)"
+   }
+  ]
+ },
+ "41073-1": {
+  "name": "Naida's Epic Adventure Ship",
+  "age": "7-12",
+  "pieces": 312,
+  "booklets": [
+   {
+    "file": "6121176.pdf",
+    "title": "Naida's Epic Adventure Ship (1/1)"
+   }
+  ]
+ },
+ "41075-1": {
+  "name": "The Elves' Treetop Hideaway",
+  "age": "8-12",
+  "pieces": 505,
+  "booklets": [
+   {
+    "file": "6121182.pdf",
+    "title": "The Elves' Treetop Hideaway (1/2)"
+   },
+   {
+    "file": "6121185.pdf",
+    "title": "The Elves' Treetop Hideaway (2/2)"
+   }
+  ]
+ },
+ "41092-1": {
+  "name": "Stephanie's Pizzeria",
+  "age": "5-12",
+  "pieces": 87,
+  "booklets": [
+   {
+    "file": "6112689.pdf",
+    "title": "Stephanie's Pizzeria (1/1)"
+   }
+  ]
+ },
+ "41181-1": {
+  "name": "Naida's Gondola & the Goblin Thief",
+  "age": "7-12",
+  "pieces": 67,
+  "booklets": [
+   {
+    "file": "6198999.pdf",
+    "title": "Naida's Gondola & the Goblin Thief (1/1)"
+   }
+  ]
+ },
+ "41485-1": {
+  "name": "Finn",
+  "age": "10+",
+  "pieces": 91,
+  "booklets": [
+   {
+    "file": "6220608.pdf",
+    "title": "Finn (1/1)"
+   }
+  ]
+ },
+ "41486-1": {
+  "name": "Captain Phasma™",
+  "age": "10+",
+  "pieces": 127,
+  "booklets": [
+   {
+    "file": "6220609.pdf",
+    "title": "Captain Phasma™ (1/1)"
+   }
+  ]
+ },
+ "41487-1": {
+  "name": "Lloyd",
+  "age": "10+",
+  "pieces": 102,
+  "booklets": [
+   {
+    "file": "6220671.pdf",
+    "title": "Lloyd (1/1)"
+   }
+  ]
+ },
+ "41488-1": {
+  "name": "Master Wu",
+  "age": "10+",
+  "pieces": 89,
+  "booklets": [
+   {
+    "file": "6220672.pdf",
+    "title": "Master Wu (1/1)"
+   }
+  ]
+ },
+ "41490-1": {
+  "booklets": []
+ },
+ "41491-1": {
+  "booklets": []
+ },
+ "41492-1": {
+  "booklets": []
+ },
+ "41493-1": {
+  "booklets": []
+ },
+ "41496-1": {
+  "booklets": []
+ },
+ "41497-1": {
+  "booklets": []
+ },
+ "41498-1": {
+  "booklets": []
+ },
+ "41500-1": {
+  "name": "FLAIN",
+  "age": "6+",
+  "pieces": 58,
+  "booklets": [
+   {
+    "file": "6079651.pdf",
+    "title": "FLAIN (1/3)"
+   },
+   {
+    "file": "41500_X_Flain-Seismo.pdf",
+    "title": "FLAIN (2/3)"
+   },
+   {
+    "file": "41500_X_Infernites-MAX.pdf",
+    "title": "FLAIN (3/3)"
+   }
+  ]
+ },
+ "41501-1": {
+  "name": "VULK",
+  "age": "6+",
+  "pieces": 69,
+  "booklets": [
+   {
+    "file": "6072641.pdf",
+    "title": "VULK (1/2)"
+   },
+   {
+    "file": "41501_X_Infernites-MAX.pdf",
+    "title": "VULK (2/2)"
+   }
+  ]
+ },
+ "41502-1": {
+  "name": "ZORCH",
+  "age": "6+",
+  "pieces": 45,
+  "booklets": [
+   {
+    "file": "6072643.pdf",
+    "title": "ZORCH (1/3)"
+   },
+   {
+    "file": "41502_X_Infernites-MAX.pdf",
+    "title": "ZORCH (2/3)"
+   },
+   {
+    "file": "41502_X_Zorch-Volectro.pdf",
+    "title": "ZORCH (3/3)"
+   }
+  ]
+ },
+ "41503-1": {
+  "name": "KRADER",
+  "age": "6+",
+  "pieces": 66,
+  "booklets": [
+   {
+    "file": "6079653.pdf",
+    "title": "KRADER (1/2)"
+   },
+   {
+    "file": "41503_X_Cragsters-MAX.pdf",
+    "title": "KRADER (2/2)"
+   }
+  ]
+ },
+ "41504-1": {
+  "name": "SEISMO",
+  "age": "6+",
+  "pieces": 50,
+  "booklets": [
+   {
+    "file": "6072649.pdf",
+    "title": "SEISMO (1/3)"
+   },
+   {
+    "file": "41504_X_Cragsters-MAX.pdf",
+    "title": "SEISMO (2/3)"
+   },
+   {
+    "file": "41504_X_Flain-Seismo.pdf",
+    "title": "SEISMO (3/3)"
+   }
+  ]
+ },
+ "41505-1": {
+  "name": "SHUFF",
+  "age": "6+",
+  "pieces": 51,
+  "booklets": [
+   {
+    "file": "6072651.pdf",
+    "title": "SHUFF (1/3)"
+   },
+   {
+    "file": "41505_X_Cragsters-MAX.pdf",
+    "title": "SHUFF (2/3)"
+   },
+   {
+    "file": "41505_X_Shuff-Zaptor.pdf",
+    "title": "SHUFF (3/3)"
+   }
+  ]
+ },
+ "41512-1": {
+  "name": "CHOMLY",
+  "age": "6+",
+  "pieces": 68,
+  "booklets": [
+   {
+    "file": "6072673.pdf",
+    "title": "CHOMLY (1/2)"
+   },
+   {
+    "file": "41512_X_Fang-Gang-MAX.pdf",
+    "title": "CHOMLY (2/2)"
+   }
+  ]
+ },
+ "41585-1": {
+  "name": "Batman™",
+  "age": "10+",
+  "pieces": 91,
+  "booklets": [
+   {
+    "file": "6196148.pdf",
+    "title": "Batman™ (1/1)"
+   }
+  ]
+ },
+ "41586-1": {
+  "name": "Batgirl™",
+  "age": "10+",
+  "pieces": 99,
+  "booklets": [
+   {
+    "file": "6196153.pdf",
+    "title": "Batgirl™ (1/1)"
+   }
+  ]
+ },
+ "41587-1": {
+  "name": "Robin™",
+  "age": "10+",
+  "pieces": 101,
+  "booklets": [
+   {
+    "file": "6196156.pdf",
+    "title": "Robin™ (1/1)"
+   }
+  ]
+ },
+ "41588-1": {
+  "name": "The Joker™",
+  "age": "10+",
+  "pieces": 151,
+  "booklets": [
+   {
+    "file": "6196161.pdf",
+    "title": "The Joker™ (1/1)"
+   }
+  ]
+ },
+ "41589-1": {
+  "name": "Captain America",
+  "age": "10+",
+  "pieces": 79,
+  "booklets": [
+   {
+    "file": "6199825.pdf",
+    "title": "Captain America (1/1)"
+   }
+  ]
+ },
+ "41590-1": {
+  "name": "Iron Man",
+  "age": "10+",
+  "pieces": 96,
+  "booklets": [
+   {
+    "file": "6196170.pdf",
+    "title": "Iron Man (1/1)"
+   }
+  ]
+ },
+ "41591-1": {
+  "name": "Black Widow",
+  "age": "10+",
+  "pieces": 143,
+  "booklets": [
+   {
+    "file": "6196177.pdf",
+    "title": "Black Widow (1/1)"
+   }
+  ]
+ },
+ "41592-1": {
+  "name": "The Hulk",
+  "age": "10+",
+  "pieces": 93,
+  "booklets": [
+   {
+    "file": "6196179.pdf",
+    "title": "The Hulk (1/1)"
+   }
+  ]
+ },
+ "41593-1": {
+  "name": "Captain Jack Sparrow",
+  "age": "10+",
+  "pieces": 109,
+  "booklets": [
+   {
+    "file": "6196182.pdf",
+    "title": "Captain Jack Sparrow (1/1)"
+   }
+  ]
+ },
+ "41594-1": {
+  "name": "Captain Armando Salazar",
+  "age": "10+",
+  "pieces": 118,
+  "booklets": [
+   {
+    "file": "6196185.pdf",
+    "title": "Captain Armando Salazar (1/1)"
+   }
+  ]
+ },
+ "41595-1": {
+  "name": "Belle",
+  "age": "10+",
+  "pieces": 139,
+  "booklets": [
+   {
+    "file": "6196189.pdf",
+    "title": "Belle (1/1)"
+   }
+  ]
+ },
+ "41596-1": {
+  "name": "Beast",
+  "age": "10+",
+  "pieces": 116,
+  "booklets": [
+   {
+    "file": "6196191.pdf",
+    "title": "Beast (1/1)"
+   }
+  ]
+ },
+ "41598-1": {
+  "name": "The Flash™",
+  "age": "10+",
+  "pieces": 122,
+  "booklets": [
+   {
+    "file": "6220563.pdf",
+    "title": "The Flash™ (1/1)"
+   }
+  ]
+ },
+ "41599-1": {
+  "name": "Wonder Woman™",
+  "age": "10+",
+  "pieces": 143,
+  "booklets": [
+   {
+    "file": "6220565.pdf",
+    "title": "Wonder Woman™ (1/1)"
+   }
+  ]
+ },
+ "41600-1": {
+  "name": "Aquaman™",
+  "age": "10+",
+  "pieces": 135,
+  "booklets": [
+   {
+    "file": "6220567.pdf",
+    "title": "Aquaman™ (1/1)"
+   }
+  ]
+ },
+ "41601-1": {
+  "name": "Cyborg™",
+  "age": "10+",
+  "pieces": 108,
+  "booklets": [
+   {
+    "file": "6220569.pdf",
+    "title": "Cyborg™ (1/1)"
+   }
+  ]
+ },
+ "41602-1": {
+  "name": "Rey",
+  "age": "10+",
+  "pieces": 119,
+  "booklets": [
+   {
+    "file": "6220571.pdf",
+    "title": "Rey (1/1)"
+   }
+  ]
+ },
+ "41603-1": {
+  "name": "Kylo Ren™",
+  "age": "10+",
+  "pieces": 130,
+  "booklets": [
+   {
+    "file": "6220573.pdf",
+    "title": "Kylo Ren™ (1/1)"
+   }
+  ]
+ },
+ "41604-1": {
+  "name": "Iron Man MK50",
+  "age": "10+",
+  "pieces": 101,
+  "booklets": [
+   {
+    "file": "6234341.pdf",
+    "title": "Iron Man MK50 (1/1)"
+   }
+  ]
+ },
+ "41605-1": {
+  "name": "Thanos",
+  "age": "10+",
+  "pieces": 105,
+  "booklets": [
+   {
+    "file": "6234561.pdf",
+    "title": "Thanos (1/1)"
+   }
+  ]
+ },
+ "41606-1": {
+  "name": "Star-Lord",
+  "age": "10+",
+  "pieces": 113,
+  "booklets": [
+   {
+    "file": "6234346.pdf",
+    "title": "Star-Lord (1/1)"
+   }
+  ]
+ },
+ "41607-1": {
+  "name": "Gamora",
+  "age": "10+",
+  "pieces": 136,
+  "booklets": [
+   {
+    "file": "6234416.pdf",
+    "title": "Gamora (1/1)"
+   }
+  ]
+ },
+ "41608-1": {
+  "name": "Han Solo™",
+  "age": "10+",
+  "pieces": 141,
+  "booklets": [
+   {
+    "file": "6234418.pdf",
+    "title": "Han Solo™ (1/1)"
+   }
+  ]
+ },
+ "41609-1": {
+  "name": "Chewbacca™",
+  "age": "10+",
+  "pieces": 149,
+  "booklets": [
+   {
+    "file": "6234427.pdf",
+    "title": "Chewbacca™ (1/1)"
+   }
+  ]
+ },
+ "41611-1": {
+  "name": "Marty McFly & Doc Brown",
+  "age": "10+",
+  "pieces": 240,
+  "booklets": [
+   {
+    "file": "6237635.pdf",
+    "title": "Marty McFly & Doc Brown (1/2)"
+   },
+   {
+    "file": "6244747.pdf",
+    "title": "Marty McFly & Doc Brown (2/2)"
+   }
+  ]
+ },
+ "41612-1": {
+  "name": "Steve & Creeper™",
+  "age": "10+",
+  "pieces": 160,
+  "booklets": [
+   {
+    "file": "6248186.pdf",
+    "title": "Steve & Creeper™ (1/2)"
+   },
+   {
+    "file": "6248188.pdf",
+    "title": "Steve & Creeper™ (2/2)"
+   }
+  ]
+ },
+ "41613-1": {
+  "name": "Mr. Incredible & Frozone",
+  "age": "10+",
+  "pieces": 160,
+  "booklets": [
+   {
+    "file": "6237652.pdf",
+    "title": "Mr. Incredible & Frozone (1/2)"
+   },
+   {
+    "file": "6237654.pdf",
+    "title": "Mr. Incredible & Frozone (2/2)"
+   }
+  ]
+ },
+ "41614-1": {
+  "name": "Owen & Blue",
+  "age": "10+",
+  "pieces": 234,
+  "booklets": [
+   {
+    "file": "6237661.pdf",
+    "title": "Owen & Blue (1/2)"
+   },
+   {
+    "file": "6237663.pdf",
+    "title": "Owen & Blue (2/2)"
+   }
+  ]
+ },
+ "41615-1": {
+  "name": "Harry Potter™ & Hedwig™",
+  "age": "10+",
+  "pieces": 180,
+  "booklets": [
+   {
+    "file": "6244675.pdf",
+    "title": "Harry Potter™ & Hedwig™ (1/1)"
+   }
+  ]
+ },
+ "41616-1": {
+  "name": "Hermione Granger™",
+  "age": "10+",
+  "pieces": 127,
+  "booklets": [
+   {
+    "file": "6249103.pdf",
+    "title": "Hermione Granger™ (1/1)"
+   }
+  ]
+ },
+ "41617-1": {
+  "name": "Elsa",
+  "age": "10+",
+  "pieces": 130,
+  "booklets": [
+   {
+    "file": "6244679.pdf",
+    "title": "Elsa (1/1)"
+   }
+  ]
+ },
+ "41618-1": {
+  "name": "Anna & Olaf",
+  "age": "10+",
+  "pieces": 201,
+  "booklets": [
+   {
+    "file": "6249105.pdf",
+    "title": "Anna & Olaf (1/1)"
+   }
+  ]
+ },
+ "41620-1": {
+  "name": "Stormtrooper™",
+  "age": "10+",
+  "pieces": 124,
+  "booklets": [
+   {
+    "file": "6249110.pdf",
+    "title": "Stormtrooper™ (1/1)"
+   }
+  ]
+ },
+ "41621-1": {
+  "name": "Ron Weasley™ & Albus Dumbledore™",
+  "age": "10+",
+  "pieces": 245,
+  "booklets": [
+   {
+    "file": "6247394.pdf",
+    "title": "Ron Weasley™ & Albus Dumbledore™ (1/2)"
+   },
+   {
+    "file": "6247396.pdf",
+    "title": "Ron Weasley™ & Albus Dumbledore™ (2/2)"
+   }
+  ]
+ },
+ "41624-1": {
+  "name": "Mickey Mouse",
+  "age": "10+",
+  "pieces": 109,
+  "booklets": [
+   {
+    "file": "6248865.pdf",
+    "title": "Mickey Mouse (1/1)"
+   }
+  ]
+ },
+ "41625-1": {
+  "name": "Minnie Mouse",
+  "age": "10+",
+  "pieces": 129,
+  "booklets": [
+   {
+    "file": "6248867.pdf",
+    "title": "Minnie Mouse (1/1)"
+   }
+  ]
+ },
+ "41627-1": {
+  "name": "Luke Skywalker™ & Yoda™",
+  "age": "10+",
+  "pieces": 215,
+  "booklets": [
+   {
+    "file": "6250569.pdf",
+    "title": "Luke Skywalker™ & Yoda™ (1/1)"
+   }
+  ]
+ },
+ "41630-1": {
+  "name": "Jack Skellington & Sally",
+  "age": "10+",
+  "pieces": 193,
+  "booklets": [
+   {
+    "file": "6250375.pdf",
+    "title": "Jack Skellington & Sally (1/2)"
+   },
+   {
+    "file": "6250376.pdf",
+    "title": "Jack Skellington & Sally (2/2)"
+   }
+  ]
+ },
+ "41632-1": {
+  "name": "Homer Simpson & Krusty the Clown",
+  "age": "10+",
+  "pieces": 215,
+  "booklets": [
+   {
+    "file": "6252782.pdf",
+    "title": "Homer Simpson & Krusty the Clown (1/2)"
+   },
+   {
+    "file": "6252784.pdf",
+    "title": "Homer Simpson & Krusty the Clown (2/2)"
+   }
+  ]
+ },
+ "41634-1": {
+  "name": "Emmet",
+  "age": "10+",
+  "pieces": 113,
+  "booklets": [
+   {
+    "file": "6277207.pdf",
+    "title": "Emmet (1/1)"
+   }
+  ]
+ },
+ "41637-1": {
+  "name": "Sweet Mayhem",
+  "age": "10+",
+  "pieces": 137,
+  "booklets": [
+   {
+    "file": "6274779.pdf",
+    "title": "Sweet Mayhem (1/1)"
+   }
+  ]
+ },
+ "41903-1": {
+  "booklets": []
+ },
+ "41999-1": {
+  "name": "4x4 Crawler Exclusive Edition",
+  "age": "11-16",
+  "pieces": 1585,
+  "booklets": [
+   {
+    "file": "6064360.pdf",
+    "title": "4x4 Crawler Exclusive Edition (1/4)"
+   },
+   {
+    "file": "6064367.pdf",
+    "title": "4x4 Crawler Exclusive Edition (2/4)"
+   },
+   {
+    "file": "6064368.pdf",
+    "title": "4x4 Crawler Exclusive Edition (3/4)"
+   },
+   {
+    "file": "6066063.pdf",
+    "title": "4x4 Crawler Exclusive Edition (4/4)"
+   }
+  ]
+ },
+ "42000-1": {
+  "name": "Racer",
+  "age": "11-16",
+  "pieces": 1141,
+  "booklets": [
+   {
+    "file": "6037210.pdf",
+    "title": "Racer (1/4)"
+   },
+   {
+    "file": "6037212.pdf",
+    "title": "Racer (2/4)"
+   },
+   {
+    "file": "6044017.pdf",
+    "title": "Racer (3/4)"
+   },
+   {
+    "file": "42000_X_42000-Race-Truck.pdf",
+    "title": "Racer (4/4)"
+   }
+  ]
+ },
+ "42004-1": {
+  "name": "Mini Backhoe Loader",
+  "age": "8-14",
+  "pieces": 246,
+  "booklets": [
+   {
+    "file": "6033738.pdf",
+    "title": "Mini Backhoe Loader (1/3)"
+   },
+   {
+    "file": "6033743.pdf",
+    "title": "Mini Backhoe Loader (2/3)"
+   },
+   {
+    "file": "42004_X_42004-Telehandler.pdf",
+    "title": "Mini Backhoe Loader (3/3)"
+   }
+  ]
+ },
+ "42006-1": {
+  "name": "Excavator",
+  "age": "10-16",
+  "pieces": 720,
+  "booklets": [
+   {
+    "file": "6037216.pdf",
+    "title": "Excavator (1/3)"
+   },
+   {
+    "file": "6037218.pdf",
+    "title": "Excavator (2/3)"
+   },
+   {
+    "file": "42006_X_42006-Tracked-Tractor.pdf",
+    "title": "Excavator (3/3)"
+   }
+  ]
+ },
+ "42020-1": {
+  "name": "Twin-rotor Helicopter",
+  "age": "7-14",
+  "pieces": 145,
+  "booklets": [
+   {
+    "file": "6073134.pdf",
+    "title": "Twin-rotor Helicopter (1/2)"
+   },
+   {
+    "file": "6073139.pdf",
+    "title": "Twin-rotor Helicopter (2/2)"
+   }
+  ]
+ },
+ "42021-1": {
+  "name": "Snowmobile",
+  "age": "8-14",
+  "pieces": 186,
+  "booklets": [
+   {
+    "file": "6094171.pdf",
+    "title": "Snowmobile (1/2)"
+   },
+   {
+    "file": "6073145.pdf",
+    "title": "Snowmobile (2/2)"
+   }
+  ]
+ },
+ "42022-1": {
+  "name": "Hot Rod",
+  "age": "9-16",
+  "pieces": 414,
+  "booklets": [
+   {
+    "file": "6094193.pdf",
+    "title": "Hot Rod (1/2)"
+   },
+   {
+    "file": "6094195.pdf",
+    "title": "Hot Rod (2/2)"
+   }
+  ]
+ },
+ "42023-1": {
+  "name": "Construction Crew",
+  "age": "8-14",
+  "pieces": 834,
+  "booklets": [
+   {
+    "file": "6099637.pdf",
+    "title": "Construction Crew (1/4)"
+   },
+   {
+    "file": "6079641.pdf",
+    "title": "Construction Crew (2/4)"
+   },
+   {
+    "file": "6079643.pdf",
+    "title": "Construction Crew (3/4)"
+   },
+   {
+    "file": "42023_X_42023-Scraper.pdf",
+    "title": "Construction Crew (4/4)"
+   }
+  ]
+ },
+ "42024-1": {
+  "name": "Container Truck",
+  "age": "10-16",
+  "pieces": 948,
+  "booklets": [
+   {
+    "file": "6088815.pdf",
+    "title": "Container Truck (1/6)"
+   },
+   {
+    "file": "6079770.pdf",
+    "title": "Container Truck (2/6)"
+   },
+   {
+    "file": "42024_X_42024-Road-Grader-1-of-4.pdf",
+    "title": "Container Truck (3/6)"
+   },
+   {
+    "file": "42024_X_42024-Road-Grader-2-of-4.pdf",
+    "title": "Container Truck (4/6)"
+   },
+   {
+    "file": "42024_X_42024-Road-Grader-3-of-4.pdf",
+    "title": "Container Truck (5/6)"
+   },
+   {
+    "file": "42024_X_42024-Road-Grader-4-of-4.pdf",
+    "title": "Container Truck (6/6)"
+   }
+  ]
+ },
+ "42026-1": {
+  "name": "Black Champion Racer",
+  "age": "7-14",
+  "pieces": 138,
+  "booklets": [
+   {
+    "file": "6099689.pdf",
+    "title": "Black Champion Racer (1/3)"
+   },
+   {
+    "file": "6113588.pdf",
+    "title": "Black Champion Racer (2/3)"
+   },
+   {
+    "file": "42026_X_42026-42027-Race-Truck.pdf",
+    "title": "Black Champion Racer (3/3)"
+   }
+  ]
+ },
+ "42029-1": {
+  "name": "Customized Pick up Truck",
+  "age": "10-16",
+  "pieces": 1063,
+  "booklets": [
+   {
+    "file": "6120834.pdf",
+    "title": "Customized Pick up Truck (1/5)"
+   },
+   {
+    "file": "6092217.pdf",
+    "title": "Customized Pick up Truck (2/5)"
+   },
+   {
+    "file": "42029_X_42029-Forest-Skidder-1-of-3.pdf",
+    "title": "Customized Pick up Truck (3/5)"
+   },
+   {
+    "file": "42029_X_42029-Forest-Skidder-2-of-3.pdf",
+    "title": "Customized Pick up Truck (4/5)"
+   },
+   {
+    "file": "42029_X_42029-Forest-Skidder-3-of-3.pdf",
+    "title": "Customized Pick up Truck (5/5)"
+   }
+  ]
+ },
+ "42031-1": {
+  "name": "Cherry Picker",
+  "age": "7-14",
+  "pieces": 155,
+  "booklets": [
+   {
+    "file": "6112210.pdf",
+    "title": "Cherry Picker (1/2)"
+   },
+   {
+    "file": "6112234.pdf",
+    "title": "Cherry Picker (2/2)"
+   }
+  ]
+ },
+ "42032-1": {
+  "name": "Compact Tracked Loader",
+  "age": "8-14",
+  "pieces": 252,
+  "booklets": [
+   {
+    "file": "6112177.pdf",
+    "title": "Compact Tracked Loader (1/2)"
+   },
+   {
+    "file": "6106800.pdf",
+    "title": "Compact Tracked Loader (2/2)"
+   }
+  ]
+ },
+ "42033-1": {
+  "name": "Record Breaker",
+  "age": "7-14",
+  "pieces": 125,
+  "booklets": [
+   {
+    "file": "6106802.pdf",
+    "title": "Record Breaker (1/2)"
+   },
+   {
+    "file": "42033_X_42033-42034-Extreme-Off-Roader.pdf",
+    "title": "Record Breaker (2/2)"
+   }
+  ]
+ },
+ "42034-1": {
+  "name": "Quad Bike",
+  "age": "7-14",
+  "pieces": 148,
+  "booklets": [
+   {
+    "file": "6124828.pdf",
+    "title": "Quad Bike (1/2)"
+   },
+   {
+    "file": "42034_X_42033-42034-Extreme-Off-Roader.pdf",
+    "title": "Quad Bike (2/2)"
+   }
+  ]
+ },
+ "42035-1": {
+  "name": "Mining Truck",
+  "age": "9-16",
+  "pieces": 362,
+  "booklets": [
+   {
+    "file": "6125482.pdf",
+    "title": "Mining Truck (1/2)"
+   },
+   {
+    "file": "6113938.pdf",
+    "title": "Mining Truck (2/2)"
+   }
+  ]
+ },
+ "42036-1": {
+  "name": "Street Motorcycle",
+  "age": "9-16",
+  "pieces": 375,
+  "booklets": [
+   {
+    "file": "6133085.pdf",
+    "title": "Street Motorcycle (1/2)"
+   },
+   {
+    "file": "6117746.pdf",
+    "title": "Street Motorcycle (2/2)"
+   }
+  ]
+ },
+ "42037-1": {
+  "name": "Formula Off-Roader",
+  "age": "9-16",
+  "pieces": 494,
+  "booklets": [
+   {
+    "file": "6112296.pdf",
+    "title": "Formula Off-Roader (1/2)"
+   },
+   {
+    "file": "6129796.pdf",
+    "title": "Formula Off-Roader (2/2)"
+   }
+  ]
+ },
+ "42038-1": {
+  "name": "Arctic Truck",
+  "age": "10-16",
+  "pieces": 913,
+  "booklets": [
+   {
+    "file": "6112236.pdf",
+    "title": "Arctic Truck (1/3)"
+   },
+   {
+    "file": "6112278.pdf",
+    "title": "Arctic Truck (2/3)"
+   },
+   {
+    "file": "42038_X_42038-Tracked-Pickup-Truck.pdf",
+    "title": "Arctic Truck (3/3)"
+   }
+  ]
+ },
+ "42039-1": {
+  "name": "24 Hours Race Car",
+  "age": "11-16",
+  "pieces": 1219,
+  "booklets": [
+   {
+    "file": "6117421.pdf",
+    "title": "24 Hours Race Car (1/2)"
+   },
+   {
+    "file": "42039_X_42039-SUV-Racer.pdf",
+    "title": "24 Hours Race Car (2/2)"
+   }
+  ]
+ },
+ "42040-1": {
+  "name": "Fire Plane",
+  "age": "9-16",
+  "pieces": 578,
+  "booklets": [
+   {
+    "file": "6133208.pdf",
+    "title": "Fire Plane (1/2)"
+   },
+   {
+    "file": "6133210.pdf",
+    "title": "Fire Plane (2/2)"
+   }
+  ]
+ },
+ "42041-1": {
+  "name": "Race Truck",
+  "age": "10-16",
+  "pieces": 608,
+  "booklets": [
+   {
+    "file": "6121342.pdf",
+    "title": "Race Truck (1/3)"
+   },
+   {
+    "file": "6121343.pdf",
+    "title": "Race Truck (2/3)"
+   },
+   {
+    "file": "42041_X_42041-Race-Car.pdf",
+    "title": "Race Truck (3/3)"
+   }
+  ]
+ },
+ "42042-1": {
+  "name": "Crawler Crane",
+  "age": "10-16",
+  "pieces": 1401,
+  "booklets": [
+   {
+    "file": "6151636.pdf",
+    "title": "Crawler Crane (1/2)"
+   },
+   {
+    "file": "42042_X_Mobile-Tower-Crane.pdf",
+    "title": "Crawler Crane (2/2)"
+   }
+  ]
+ },
+ "42043-1": {
+  "name": "Mercedes-Benz Arocs 3245",
+  "age": "11-16",
+  "pieces": 2793,
+  "booklets": [
+   {
+    "file": "6208382.pdf",
+    "title": "Mercedes-Benz Arocs 3245 (1/4)"
+   },
+   {
+    "file": "42043_X_Mercedes-Benz-Articulated-Construction-Truck-1-of-2.pdf",
+    "title": "Mercedes-Benz Arocs 3245 (2/4)"
+   },
+   {
+    "file": "42043_X_Mercedes-Benz-Articulated-Construction-Truck-2-of-2.pdf",
+    "title": "Mercedes-Benz Arocs 3245 (3/4)"
+   },
+   {
+    "file": "42043_X_Measurements.pdf",
+    "title": "Mercedes-Benz Arocs 3245 (4/4)"
+   }
+  ]
+ },
+ "42044-1": {
+  "name": "Display Team Jet",
+  "age": "7-14",
+  "pieces": 113,
+  "booklets": [
+   {
+    "file": "6143800.pdf",
+    "title": "Display Team Jet (1/2)"
+   },
+   {
+    "file": "6150241.pdf",
+    "title": "Display Team Jet (2/2)"
+   }
+  ]
+ },
+ "42045-1": {
+  "name": "Hydroplane Racer",
+  "age": "8-14",
+  "pieces": 180,
+  "booklets": [
+   {
+    "file": "6143804.pdf",
+    "title": "Hydroplane Racer (1/2)"
+   },
+   {
+    "file": "6150245.pdf",
+    "title": "Hydroplane Racer (2/2)"
+   }
+  ]
+ },
+ "42046-1": {
+  "name": "Getaway Racer",
+  "age": "7-14",
+  "pieces": 170,
+  "booklets": [
+   {
+    "file": "6190353.pdf",
+    "title": "Getaway Racer (1/3)"
+   },
+   {
+    "file": "42046_X_Extreme-Police-Racer.pdf",
+    "title": "Getaway Racer (2/3)"
+   },
+   {
+    "file": "42046_X_Measurements.pdf",
+    "title": "Getaway Racer (3/3)"
+   }
+  ]
+ },
+ "42047-1": {
+  "name": "Police Interceptor",
+  "age": "7-14",
+  "pieces": 185,
+  "booklets": [
+   {
+    "file": "6143811.pdf",
+    "title": "Police Interceptor (1/3)"
+   },
+   {
+    "file": "42047_X_Extreme-Police-Racer.pdf",
+    "title": "Police Interceptor (2/3)"
+   },
+   {
+    "file": "42047_X_Measurements.pdf",
+    "title": "Police Interceptor (3/3)"
+   }
+  ]
+ },
+ "42048-1": {
+  "name": "Race Kart",
+  "age": "9-16",
+  "pieces": 345,
+  "booklets": [
+   {
+    "file": "6150251.pdf",
+    "title": "Race Kart (1/2)"
+   },
+   {
+    "file": "6150253.pdf",
+    "title": "Race Kart (2/2)"
+   }
+  ]
+ },
+ "42049-1": {
+  "name": "Mine Loader",
+  "age": "9-16",
+  "pieces": 476,
+  "booklets": [
+   {
+    "file": "6150410.pdf",
+    "title": "Mine Loader (1/3)"
+   },
+   {
+    "file": "6177378.pdf",
+    "title": "Mine Loader (2/3)"
+   },
+   {
+    "file": "6174988.pdf",
+    "title": "Mine Loader (3/3)"
+   }
+  ]
+ },
+ "42050-1": {
+  "name": "Drag Racer",
+  "age": "10-16",
+  "pieces": 647,
+  "booklets": [
+   {
+    "file": "6153719.pdf",
+    "title": "Drag Racer (1/3)"
+   },
+   {
+    "file": "42050_X_Supercharged-Dragster.pdf",
+    "title": "Drag Racer (2/3)"
+   },
+   {
+    "file": "42050_X_Measurements.pdf",
+    "title": "Drag Racer (3/3)"
+   }
+  ]
+ },
+ "42052-1": {
+  "name": "Heavy Lift Helicopter",
+  "age": "10-16",
+  "pieces": 1043,
+  "booklets": [
+   {
+    "file": "6205577.pdf",
+    "title": "Heavy Lift Helicopter (1/3)"
+   },
+   {
+    "file": "42052_X_Tandem-Rotor-Helicopter.pdf",
+    "title": "Heavy Lift Helicopter (2/3)"
+   },
+   {
+    "file": "42052_X_Measurements.pdf",
+    "title": "Heavy Lift Helicopter (3/3)"
+   }
+  ]
+ },
+ "42053-1": {
+  "name": "Volvo EW160E",
+  "age": "10-16",
+  "pieces": 1166,
+  "booklets": [
+   {
+    "file": "6197964.pdf",
+    "title": "Volvo EW160E (1/3)"
+   },
+   {
+    "file": "42053_X_Volvo-L30G.pdf",
+    "title": "Volvo EW160E (2/3)"
+   },
+   {
+    "file": "42053_X_Measurements.pdf",
+    "title": "Volvo EW160E (3/3)"
+   }
+  ]
+ },
+ "42054-1": {
+  "name": "CLAAS XERION 5000 TRAC VC",
+  "age": "11-16",
+  "pieces": 1977,
+  "booklets": [
+   {
+    "file": "6202123.pdf",
+    "title": "CLAAS XERION 5000 TRAC VC (1/3)"
+   },
+   {
+    "file": "42054_X_CLAAS-XERION-with-Silage-plow.pdf",
+    "title": "CLAAS XERION 5000 TRAC VC (2/3)"
+   },
+   {
+    "file": "42054_X_Measurements.pdf",
+    "title": "CLAAS XERION 5000 TRAC VC (3/3)"
+   }
+  ]
+ },
+ "42055-1": {
+  "name": "Bucket Wheel Excavator",
+  "age": "12-16",
+  "pieces": 3929,
+  "booklets": [
+   {
+    "file": "6198466.pdf",
+    "title": "Bucket Wheel Excavator (1/4)"
+   },
+   {
+    "file": "42055_X_Mobile-aggregate-processing-plant-1-of-2.pdf",
+    "title": "Bucket Wheel Excavator (2/4)"
+   },
+   {
+    "file": "42055_X_Mobile-aggregate-processing-plant-2-of-2.pdf",
+    "title": "Bucket Wheel Excavator (3/4)"
+   },
+   {
+    "file": "42055_X_Measurements.pdf",
+    "title": "Bucket Wheel Excavator (4/4)"
+   }
+  ]
+ },
+ "42056-1": {
+  "name": "Porsche 911 GT3 RS",
+  "age": "16+",
+  "pieces": 2704,
+  "booklets": [
+   {
+    "file": "6207110.pdf",
+    "title": "Porsche 911 GT3 RS (1/1)"
+   }
+  ]
+ },
+ "42057-1": {
+  "name": "Ultralight Helicopter",
+  "age": "8-14",
+  "pieces": 199,
+  "booklets": [
+   {
+    "file": "6181875.pdf",
+    "title": "Ultralight Helicopter (1/4)"
+   },
+   {
+    "file": "6191949.pdf",
+    "title": "Ultralight Helicopter (2/4)"
+   },
+   {
+    "file": "42057_X_Technic-40-year-anniversary-model.pdf",
+    "title": "Ultralight Helicopter (3/4)"
+   },
+   {
+    "file": "42057_X_Measurements.pdf",
+    "title": "Ultralight Helicopter (4/4)"
+   }
+  ]
+ },
+ "42058-1": {
+  "name": "Stunt Bike",
+  "age": "7-14",
+  "pieces": 140,
+  "booklets": [
+   {
+    "file": "6191970.pdf",
+    "title": "Stunt Bike (1/3)"
+   },
+   {
+    "file": "42058_X_42058-of-42059-Power-Racer.pdf",
+    "title": "Stunt Bike (2/3)"
+   },
+   {
+    "file": "42058_X_Measurements.pdf",
+    "title": "Stunt Bike (3/3)"
+   }
+  ]
+ },
+ "42059-1": {
+  "name": "Stunt Truck",
+  "age": "7-14",
+  "pieces": 142,
+  "booklets": [
+   {
+    "file": "6191980.pdf",
+    "title": "Stunt Truck (1/3)"
+   },
+   {
+    "file": "42059_X_42058-of-42059-Power-Racer.pdf",
+    "title": "Stunt Truck (2/3)"
+   },
+   {
+    "file": "42059_X_Measurements.pdf",
+    "title": "Stunt Truck (3/3)"
+   }
+  ]
+ },
+ "42060-1": {
+  "name": "Roadwork Crew",
+  "age": "8-14",
+  "pieces": 365,
+  "booklets": [
+   {
+    "file": "6181998.pdf",
+    "title": "Roadwork Crew (1/2)"
+   },
+   {
+    "file": "6182000.pdf",
+    "title": "Roadwork Crew (2/2)"
+   }
+  ]
+ },
+ "42061-1": {
+  "name": "Telehandler",
+  "age": "9-16",
+  "pieces": 260,
+  "booklets": [
+   {
+    "file": "6187733.pdf",
+    "title": "Telehandler (1/4)"
+   },
+   {
+    "file": "6195642.pdf",
+    "title": "Telehandler (2/4)"
+   },
+   {
+    "file": "42061_X_Technic-40-year-anniversary-model.pdf",
+    "title": "Telehandler (3/4)"
+   },
+   {
+    "file": "42061_X_Measurements.pdf",
+    "title": "Telehandler (4/4)"
+   }
+  ]
+ },
+ "42062-1": {
+  "name": "Container Yard",
+  "age": "8-14",
+  "pieces": 631,
+  "booklets": [
+   {
+    "file": "6188504.pdf",
+    "title": "Container Yard (1/2)"
+   },
+   {
+    "file": "6195649.pdf",
+    "title": "Container Yard (2/2)"
+   }
+  ]
+ },
+ "42063-1": {
+  "name": "BMW R 1200 GS Adventure",
+  "age": "10-16",
+  "pieces": 603,
+  "booklets": [
+   {
+    "file": "6187737.pdf",
+    "title": "BMW R 1200 GS Adventure (1/4)"
+   },
+   {
+    "file": "6196567.pdf",
+    "title": "BMW R 1200 GS Adventure (2/4)"
+   },
+   {
+    "file": "42063_X_Technic-40-year-anniversary-model.pdf",
+    "title": "BMW R 1200 GS Adventure (3/4)"
+   },
+   {
+    "file": "42063_X_Measurements.pdf",
+    "title": "BMW R 1200 GS Adventure (4/4)"
+   }
+  ]
+ },
+ "42064-1": {
+  "name": "Ocean Explorer",
+  "age": "10-16",
+  "pieces": 1327,
+  "booklets": [
+   {
+    "file": "6195824.pdf",
+    "title": "Ocean Explorer (1/3)"
+   },
+   {
+    "file": "42064_X_42064-Push-Boat-and-Barge.pdf",
+    "title": "Ocean Explorer (2/3)"
+   },
+   {
+    "file": "42064_X_Measurements.pdf",
+    "title": "Ocean Explorer (3/3)"
+   }
+  ]
+ },
+ "42065-1": {
+  "name": "RC Tracked Racer",
+  "age": "9-16",
+  "pieces": 370,
+  "booklets": [
+   {
+    "file": "6188050.pdf",
+    "title": "RC Tracked Racer (1/3)"
+   },
+   {
+    "file": "42065_X_RC-Off-Road-Truck.pdf",
+    "title": "RC Tracked Racer (2/3)"
+   },
+   {
+    "file": "42065_X_Measurements.pdf",
+    "title": "RC Tracked Racer (3/3)"
+   }
+  ]
+ },
+ "42066-1": {
+  "name": "Air Race Jet",
+  "age": "10-16",
+  "pieces": 1151,
+  "booklets": [
+   {
+    "file": "6196569.pdf",
+    "title": "Air Race Jet (1/3)"
+   },
+   {
+    "file": "42066_X_Private-Jet.pdf",
+    "title": "Air Race Jet (2/3)"
+   },
+   {
+    "file": "42066_X_Measurements.pdf",
+    "title": "Air Race Jet (3/3)"
+   }
+  ]
+ },
+ "42068-1": {
+  "name": "Airport Rescue Vehicle",
+  "age": "10-16",
+  "pieces": 1098,
+  "booklets": [
+   {
+    "file": "6245299.pdf",
+    "title": "Airport Rescue Vehicle (1/3)"
+   },
+   {
+    "file": "42068_X_Fire-rescue-vehicle.pdf",
+    "title": "Airport Rescue Vehicle (2/3)"
+   },
+   {
+    "file": "42068_X_Measurements.pdf",
+    "title": "Airport Rescue Vehicle (3/3)"
+   }
+  ]
+ },
+ "42069-1": {
+  "name": "Extreme Adventure",
+  "age": "11-16",
+  "pieces": 2382,
+  "booklets": [
+   {
+    "file": "6208467.pdf",
+    "title": "Extreme Adventure (1/3)"
+   },
+   {
+    "file": "42069_X_Mobile-based-vehicle.pdf",
+    "title": "Extreme Adventure (2/3)"
+   },
+   {
+    "file": "42069_X_Measurements.pdf",
+    "title": "Extreme Adventure (3/3)"
+   }
+  ]
+ },
+ "42070-1": {
+  "name": "6x6 All Terrain Tow Truck",
+  "age": "11-16",
+  "pieces": 1862,
+  "booklets": [
+   {
+    "file": "6208469.pdf",
+    "title": "6x6 All Terrain Tow Truck (1/3)"
+   },
+   {
+    "file": "42070_X_Research-explorer-vehicle.pdf",
+    "title": "6x6 All Terrain Tow Truck (2/3)"
+   },
+   {
+    "file": "42070_X_Measurements.pdf",
+    "title": "6x6 All Terrain Tow Truck (3/3)"
+   }
+  ]
+ },
+ "42071-1": {
+  "name": "Dozer Compactor",
+  "age": "8-14",
+  "pieces": 171,
+  "booklets": [
+   {
+    "file": "6221058.pdf",
+    "title": "Dozer Compactor (1/2)"
+   },
+   {
+    "file": "6221062.pdf",
+    "title": "Dozer Compactor (2/2)"
+   }
+  ]
+ },
+ "42072-1": {
+  "name": "WHACK!",
+  "age": "7-14",
+  "pieces": 135,
+  "booklets": [
+   {
+    "file": "6220553.pdf",
+    "title": "WHACK! (1/3)"
+   },
+   {
+    "file": "42072_X_WHACK-N-BASH.pdf",
+    "title": "WHACK! (2/3)"
+   },
+   {
+    "file": "42072_X_Measurements.pdf",
+    "title": "WHACK! (3/3)"
+   }
+  ]
+ },
+ "42073-1": {
+  "name": "BASH!",
+  "age": "7-14",
+  "pieces": 139,
+  "booklets": [
+   {
+    "file": "6227047.pdf",
+    "title": "BASH! (1/3)"
+   },
+   {
+    "file": "42073_X_WHACK-N-BASH.pdf",
+    "title": "BASH! (2/3)"
+   },
+   {
+    "file": "42073_X_Measurements.pdf",
+    "title": "BASH! (3/3)"
+   }
+  ]
+ },
+ "42074-1": {
+  "name": "Racing Yacht",
+  "age": "8-14",
+  "pieces": 330,
+  "booklets": [
+   {
+    "file": "6220557.pdf",
+    "title": "Racing Yacht (1/2)"
+   },
+   {
+    "file": "6234172.pdf",
+    "title": "Racing Yacht (2/2)"
+   }
+  ]
+ },
+ "42075-1": {
+  "name": "First Responder",
+  "age": "9-16",
+  "pieces": 513,
+  "booklets": [
+   {
+    "file": "6279792.pdf",
+    "title": "First Responder (1/2)"
+   },
+   {
+    "file": "6230208.pdf",
+    "title": "First Responder (2/2)"
+   }
+  ]
+ },
+ "42076-1": {
+  "name": "Hovercraft",
+  "age": "9-16",
+  "pieces": 1020,
+  "booklets": [
+   {
+    "file": "6225298.pdf",
+    "title": "Hovercraft (1/3)"
+   },
+   {
+    "file": "42076_X_Jet-Boat.pdf",
+    "title": "Hovercraft (2/3)"
+   },
+   {
+    "file": "42076_X_Measurements.pdf",
+    "title": "Hovercraft (3/3)"
+   }
+  ]
+ },
+ "42077-1": {
+  "name": "Rally Car",
+  "age": "10-16",
+  "pieces": 1005,
+  "booklets": [
+   {
+    "file": "6261603.pdf",
+    "title": "Rally Car (1/3)"
+   },
+   {
+    "file": "42077_X_Buggy.pdf",
+    "title": "Rally Car (2/3)"
+   },
+   {
+    "file": "42077_X_Measurements.pdf",
+    "title": "Rally Car (3/3)"
+   }
+  ]
+ },
+ "42078-1": {
+  "name": "Mack Anthem",
+  "age": "11-16",
+  "pieces": 2595,
+  "booklets": [
+   {
+    "file": "6230125.pdf",
+    "title": "Mack Anthem (1/3)"
+   },
+   {
+    "file": "42078_X_MackA-LR.pdf",
+    "title": "Mack Anthem (2/3)"
+   },
+   {
+    "file": "42078_X_Measurements.pdf",
+    "title": "Mack Anthem (3/3)"
+   }
+  ]
+ },
+ "42079-1": {
+  "name": "Heavy Duty Forklift",
+  "age": "9-16",
+  "pieces": 592,
+  "booklets": [
+   {
+    "file": "6245451.pdf",
+    "title": "Heavy Duty Forklift (1/2)"
+   },
+   {
+    "file": "6245453.pdf",
+    "title": "Heavy Duty Forklift (2/2)"
+   }
+  ]
+ },
+ "42080-1": {
+  "name": "Forest Machine",
+  "age": "10-16",
+  "pieces": 1003,
+  "booklets": [
+   {
+    "file": "6245456.pdf",
+    "title": "Forest Machine (1/3)"
+   },
+   {
+    "file": "42080_X_Log-Loader.pdf",
+    "title": "Forest Machine (2/3)"
+   },
+   {
+    "file": "42080_X_Measurements.pdf",
+    "title": "Forest Machine (3/3)"
+   }
+  ]
+ },
+ "42081-1": {
+  "name": "Volvo Concept Wheel Loader ZEUX",
+  "age": "10-16",
+  "pieces": 1167,
+  "booklets": [
+   {
+    "file": "6247379.pdf",
+    "title": "Volvo Concept Wheel Loader ZEUX (1/3)"
+   },
+   {
+    "file": "42081_X_Volvo-concept-Hauler-PEGAX.pdf",
+    "title": "Volvo Concept Wheel Loader ZEUX (2/3)"
+   },
+   {
+    "file": "42081_X_Measurements.pdf",
+    "title": "Volvo Concept Wheel Loader ZEUX (3/3)"
+   }
+  ]
+ },
+ "42082-1": {
+  "name": "Rough Terrain Crane",
+  "age": "11+",
+  "pieces": 4057,
+  "booklets": [
+   {
+    "file": "6245504.pdf",
+    "title": "Rough Terrain Crane (1/5)"
+   },
+   {
+    "file": "6245460.pdf",
+    "title": "Rough Terrain Crane (2/5)"
+   },
+   {
+    "file": "42082_X_Mobile-Pile-Driver-1-of-2.pdf",
+    "title": "Rough Terrain Crane (3/5)"
+   },
+   {
+    "file": "42082_X_Mobile-Pile-Driver-2-of-2.pdf",
+    "title": "Rough Terrain Crane (4/5)"
+   },
+   {
+    "file": "42082_X_Measurements.pdf",
+    "title": "Rough Terrain Crane (5/5)"
+   }
+  ]
+ },
+ "42083-1": {
+  "name": "Bugatti Chiron",
+  "age": "16+",
+  "pieces": 3599,
+  "booklets": [
+   {
+    "file": "6257443.pdf",
+    "title": "Bugatti Chiron (1/2)"
+   },
+   {
+    "file": "6257444.pdf",
+    "title": "Bugatti Chiron (2/2)"
+   }
+  ]
+ },
+ "42084-1": {
+  "name": "Hook Loader",
+  "age": "7-14",
+  "pieces": 176,
+  "booklets": [
+   {
+    "file": "6220549.pdf",
+    "title": "Hook Loader (1/2)"
+   },
+   {
+    "file": "6220551.pdf",
+    "title": "Hook Loader (2/2)"
+   }
+  ]
+ },
+ "42088-1": {
+  "name": "Cherry Picker",
+  "age": "7+",
+  "pieces": 155,
+  "booklets": [
+   {
+    "file": "6277495.pdf",
+    "title": "Cherry Picker (1/3)"
+   },
+   {
+    "file": "42088_X_Tow-Truck.pdf",
+    "title": "Cherry Picker (2/3)"
+   },
+   {
+    "file": "42088_X_Measurements.pdf",
+    "title": "Cherry Picker (3/3)"
+   }
+  ]
+ },
+ "42092-1": {
+  "name": "Rescue Helicopter",
+  "age": "8+",
+  "pieces": 325,
+  "booklets": [
+   {
+    "file": "6263865.pdf",
+    "title": "Rescue Helicopter (1/3)"
+   },
+   {
+    "file": "42092_X_Concept-Plane.pdf",
+    "title": "Rescue Helicopter (2/3)"
+   },
+   {
+    "file": "42092_X_Measurements.pdf",
+    "title": "Rescue Helicopter (3/3)"
+   }
+  ]
+ },
+ "42093-1": {
+  "name": "Chevrolet Corvette ZR1",
+  "age": "9+",
+  "pieces": 579,
+  "booklets": [
+   {
+    "file": "6270469.pdf",
+    "title": "Chevrolet Corvette ZR1 (1/3)"
+   },
+   {
+    "file": "42093_X_Hot-Rod.pdf",
+    "title": "Chevrolet Corvette ZR1 (2/3)"
+   },
+   {
+    "file": "42093_X_Measurements.pdf",
+    "title": "Chevrolet Corvette ZR1 (3/3)"
+   }
+  ]
+ },
+ "42094-1": {
+  "name": "Tracked Loader",
+  "age": "10+",
+  "pieces": 827,
+  "booklets": [
+   {
+    "file": "6268336.pdf",
+    "title": "Tracked Loader (1/3)"
+   },
+   {
+    "file": "42094_X_Tracked-Dumper.pdf",
+    "title": "Tracked Loader (2/3)"
+   },
+   {
+    "file": "42094_X_Measurements.pdf",
+    "title": "Tracked Loader (3/3)"
+   }
+  ]
+ },
+ "42095-1": {
+  "name": "Remote-Controlled Stunt Racer",
+  "age": "9+",
+  "pieces": 324,
+  "booklets": [
+   {
+    "file": "6270328.pdf",
+    "title": "Remote-Controlled Stunt Racer (1/3)"
+   },
+   {
+    "file": "42095_X_Remote-controlled-Racer.pdf",
+    "title": "Remote-Controlled Stunt Racer (2/3)"
+   },
+   {
+    "file": "42095_X_Measurements.pdf",
+    "title": "Remote-Controlled Stunt Racer (3/3)"
+   }
+  ]
+ },
+ "42096-1": {
+  "name": "Porsche 911 RSR",
+  "age": "10+",
+  "pieces": 1580,
+  "booklets": [
+   {
+    "file": "6314566.pdf",
+    "title": "Porsche 911 RSR (1/1)"
+   }
+  ]
+ },
+ "42099-1": {
+  "name": "4X4 X-treme Off-Roader",
+  "age": "11+",
+  "pieces": 958,
+  "booklets": [
+   {
+    "file": "6314520.pdf",
+    "title": "4X4 X-treme Off-Roader (1/1)"
+   }
+  ]
+ },
+ "42100-1": {
+  "name": "Liebherr R 9800 Excavator",
+  "age": "12+",
+  "pieces": 4108,
+  "booklets": [
+   {
+    "file": "6324103.pdf",
+    "title": "Liebherr R 9800 Excavator (1/2)"
+   },
+   {
+    "file": "6324716.pdf",
+    "title": "Liebherr R 9800 Excavator (2/2)"
+   }
+  ]
+ },
+ "42101-1": {
+  "name": "Buggy",
+  "age": "7+",
+  "pieces": 117,
+  "booklets": [
+   {
+    "file": "6306672.pdf",
+    "title": "Buggy (1/2)"
+   },
+   {
+    "file": "42101_X_Race-Car.pdf",
+    "title": "Buggy (2/2)"
+   }
+  ]
+ },
+ "42102-1": {
+  "name": "Mini CLAAS XERION",
+  "age": "7+",
+  "pieces": 130,
+  "booklets": [
+   {
+    "file": "6306676.pdf",
+    "title": "Mini CLAAS XERION (1/2)"
+   },
+   {
+    "file": "42102_X_Harvester.pdf",
+    "title": "Mini CLAAS XERION (2/2)"
+   }
+  ]
+ },
+ "42105-1": {
+  "name": "Catamaran",
+  "age": "8+",
+  "pieces": 404,
+  "booklets": [
+   {
+    "file": "6310474.pdf",
+    "title": "Catamaran (1/2)"
+   },
+   {
+    "file": "42105_X_Race-Power-Boat.pdf",
+    "title": "Catamaran (2/2)"
+   }
+  ]
+ },
+ "42106-1": {
+  "name": "Stunt Show Truck & Bike",
+  "age": "8+",
+  "pieces": 610,
+  "booklets": [
+   {
+    "file": "6310645.pdf",
+    "title": "Stunt Show Truck & Bike (1/2)"
+   },
+   {
+    "file": "42106_X_Stadium-Track.pdf",
+    "title": "Stunt Show Truck & Bike (2/2)"
+   }
+  ]
+ },
+ "42107-1": {
+  "name": "Ducati Panigale V4 R",
+  "age": "10+",
+  "pieces": 646,
+  "booklets": [
+   {
+    "file": "6324430.pdf",
+    "title": "Ducati Panigale V4 R (1/1)"
+   }
+  ]
+ },
+ "42108-1": {
+  "name": "Mobile Crane",
+  "age": "10+",
+  "pieces": 1292,
+  "booklets": [
+   {
+    "file": "6310950.pdf",
+    "title": "Mobile Crane (1/1)"
+   }
+  ]
+ },
+ "42109-1": {
+  "name": "App-Controlled Top Gear Rally Car",
+  "age": "9+",
+  "pieces": 463,
+  "booklets": [
+   {
+    "file": "6310649.pdf",
+    "title": "App-Controlled Top Gear Rally Car (1/1)"
+   }
+  ]
+ },
+ "42110-1": {
+  "name": "Land Rover Defender",
+  "age": "11+",
+  "pieces": 2573,
+  "booklets": [
+   {
+    "file": "6323003.pdf",
+    "title": "Land Rover Defender (1/1)"
+   }
+  ]
+ },
+ "42111-1": {
+  "name": "Dom's Dodge Charger",
+  "age": "10+",
+  "pieces": 1077,
+  "booklets": [
+   {
+    "file": "6324428.pdf",
+    "title": "Dom's Dodge Charger (1/1)"
+   }
+  ]
+ },
+ "42112-1": {
+  "name": "Concrete Mixer Truck",
+  "age": "10+",
+  "pieces": 1163,
+  "booklets": [
+   {
+    "file": "6356979.pdf",
+    "title": "Concrete Mixer Truck (1/2)"
+   },
+   {
+    "file": "6356981.pdf",
+    "title": "Concrete Mixer Truck (2/2)"
+   }
+  ]
+ },
+ "42113-1": {
+  "booklets": []
+ },
+ "42114-1": {
+  "name": "6x6 Volvo Articulated Hauler",
+  "age": "11+",
+  "pieces": 2193,
+  "booklets": [
+   {
+    "file": "6332383.pdf",
+    "title": "6x6 Volvo Articulated Hauler (1/1)"
+   }
+  ]
+ },
+ "42115-1": {
+  "name": "Lamborghini Sián FKP 37",
+  "age": "18+",
+  "pieces": 3696,
+  "booklets": [
+   {
+    "file": "6392465.pdf",
+    "title": "Lamborghini Sián FKP 37 (1/2)"
+   },
+   {
+    "file": "6394695.pdf",
+    "title": "Lamborghini Sián FKP 37 (2/2)"
+   }
+  ]
+ },
+ "42116-1": {
+  "name": "Skid Steer Loader",
+  "age": "7+",
+  "pieces": 140,
+  "booklets": [
+   {
+    "file": "6368257.pdf",
+    "title": "Skid Steer Loader (1/2)"
+   },
+   {
+    "file": "42116_01_Build_Alt.pdf",
+    "title": "Skid Steer Loader (2/2)"
+   }
+  ]
+ },
+ "42120-1": {
+  "name": "Rescue Hovercraft",
+  "age": "8+",
+  "pieces": 457,
+  "booklets": [
+   {
+    "file": "6351874.pdf",
+    "title": "Rescue Hovercraft (1/2)"
+   },
+   {
+    "file": "42120_01_Build_Alt.pdf",
+    "title": "Rescue Hovercraft (2/2)"
+   }
+  ]
+ },
+ "42121-1": {
+  "name": "Heavy-Duty Excavator",
+  "age": "8+",
+  "pieces": 569,
+  "booklets": [
+   {
+    "file": "6359728.pdf",
+    "title": "Heavy-Duty Excavator (1/2)"
+   },
+   {
+    "file": "42121_01_Build_Alt.pdf",
+    "title": "Heavy-Duty Excavator (2/2)"
+   }
+  ]
+ },
+ "42122-1": {
+  "name": "Jeep® Wrangler",
+  "age": "9+",
+  "pieces": 665,
+  "booklets": [
+   {
+    "file": "6364779.pdf",
+    "title": "Jeep® Wrangler (1/1)"
+   }
+  ]
+ },
+ "42123-1": {
+  "name": "McLaren Senna GTR™",
+  "age": "10+",
+  "pieces": 830,
+  "booklets": [
+   {
+    "file": "6366687.pdf",
+    "title": "McLaren Senna GTR™ (1/1)"
+   }
+  ]
+ },
+ "42124-1": {
+  "name": "Off-Road Buggy",
+  "age": "10+",
+  "pieces": 374,
+  "booklets": [
+   {
+    "file": "6351188.pdf",
+    "title": "Off-Road Buggy (1/1)"
+   }
+  ]
+ },
+ "42125-1": {
+  "name": "Ferrari 488 GTE “AF Corse #51”",
+  "age": "18+",
+  "pieces": 1684,
+  "booklets": [
+   {
+    "file": "6355017.pdf",
+    "title": "Ferrari 488 GTE “AF Corse #51” (1/1)"
+   }
+  ]
+ },
+ "42129-1": {
+  "name": "App-Controlled 4x4 Mercedes-Benz Zetros Trial Truck",
+  "age": "12+",
+  "pieces": 2110,
+  "booklets": [
+   {
+    "file": "6381993.pdf",
+    "title": "App-Controlled 4x4 Mercedes-Benz Zetros Trial Truck (1/1)"
+   }
+  ]
+ },
+ "42131-1": {
+  "name": "App-Controlled Cat® D11 Bulldozer",
+  "age": "18+",
+  "pieces": 3854,
+  "booklets": [
+   {
+    "file": "6403274.pdf",
+    "title": "App-Controlled Cat® D11 Bulldozer (1/1)"
+   }
+  ]
+ },
+ "42215-1": {
+  "name": "Volvo EC500 Hybrid Excavator",
+  "age": "18+",
+  "pieces": 2359,
+  "booklets": [
+   {
+    "file": "6592888.pdf",
+    "title": "Volvo EC500 Hybrid Excavator (1/2)"
+   },
+   {
+    "file": "6595793.pdf",
+    "title": "Volvo EC500 Hybrid Excavator (2/2)"
+   }
+  ]
+ },
+ "42639-1": {
+  "name": "Andrea's Modern Mansion",
+  "age": "14+",
+  "pieces": 2275,
+  "booklets": [
+   {
+    "file": "6493315.pdf",
+    "title": "Andrea's Modern Mansion (1/2)"
+   },
+   {
+    "file": "6493316.pdf",
+    "title": "Andrea's Modern Mansion (2/2)"
+   }
+  ]
+ },
+ "42693-1": {
+  "name": "Creative Flower Shop",
+  "age": "7+",
+  "pieces": 377,
+  "booklets": [
+   {
+    "file": "6649555.pdf",
+    "title": "Creative Flower Shop (1/1)"
+   }
+  ]
+ },
+ "45300-1": {
+  "booklets": []
+ },
+ "51515-1": {
+  "name": "Robot Inventor",
+  "age": "10+",
+  "pieces": 949,
+  "booklets": [
+   {
+    "file": "6447738.pdf",
+    "title": "Robot Inventor (1/6)"
+   },
+   {
+    "file": "51515_Blast.pdf",
+    "title": "Robot Inventor (2/6)"
+   },
+   {
+    "file": "51515_Charlie.pdf",
+    "title": "Robot Inventor (3/6)"
+   },
+   {
+    "file": "51515_Gelo.pdf",
+    "title": "Robot Inventor (4/6)"
+   },
+   {
+    "file": "51515_MVP.pdf",
+    "title": "Robot Inventor (5/6)"
+   },
+   {
+    "file": "51515_Tricky.pdf",
+    "title": "Robot Inventor (6/6)"
+   }
+  ]
+ },
+ "60001-1": {
+  "name": "Fire Chief Car",
+  "age": "5-12",
+  "pieces": 80,
+  "booklets": [
+   {
+    "file": "6084395.pdf",
+    "title": "Fire Chief Car (1/1)"
+   }
+  ]
+ },
+ "60017-1": {
+  "name": "Flatbed Truck",
+  "age": "5-12",
+  "pieces": 212,
+  "booklets": [
+   {
+    "file": "6084479.pdf",
+    "title": "Flatbed Truck (1/2)"
+   },
+   {
+    "file": "6033624.pdf",
+    "title": "Flatbed Truck (2/2)"
+   }
+  ]
+ },
+ "60018-1": {
+  "name": "Cement Mixer",
+  "age": "5-12",
+  "pieces": 221,
+  "booklets": [
+   {
+    "file": "6033628.pdf",
+    "title": "Cement Mixer (1/1)"
+   }
+  ]
+ },
+ "60054-1": {
+  "name": "Light Repair Truck",
+  "age": "5-12",
+  "pieces": 95,
+  "booklets": [
+   {
+    "file": "6070342.pdf",
+    "title": "Light Repair Truck (1/1)"
+   }
+  ]
+ },
+ "60059-1": {
+  "name": "Logging Truck",
+  "age": "5-12",
+  "pieces": 228,
+  "booklets": [
+   {
+    "file": "6070364.pdf",
+    "title": "Logging Truck (1/1)"
+   }
+  ]
+ },
+ "60065-1": {
+  "name": "ATV Patrol",
+  "age": "5-12",
+  "pieces": 59,
+  "booklets": [
+   {
+    "file": "6109341.pdf",
+    "title": "ATV Patrol (1/1)"
+   }
+  ]
+ },
+ "60066-1": {
+  "name": "Swamp Police Starter Set",
+  "age": "5-12",
+  "pieces": 78,
+  "booklets": [
+   {
+    "file": "6117274.pdf",
+    "title": "Swamp Police Starter Set (1/1)"
+   }
+  ]
+ },
+ "60067-1": {
+  "name": "Helicopter Pursuit",
+  "age": "5-12",
+  "pieces": 253,
+  "booklets": [
+   {
+    "file": "6112693.pdf",
+    "title": "Helicopter Pursuit (1/3)"
+   },
+   {
+    "file": "6117256.pdf",
+    "title": "Helicopter Pursuit (2/3)"
+   },
+   {
+    "file": "60067_X_Swamp-Submarine.pdf",
+    "title": "Helicopter Pursuit (3/3)"
+   }
+  ]
+ },
+ "60083-1": {
+  "name": "Snowplow Truck",
+  "age": "5-12",
+  "pieces": 196,
+  "booklets": [
+   {
+    "file": "6114503.pdf",
+    "title": "Snowplow Truck (1/1)"
+   }
+  ]
+ },
+ "60101-1": {
+  "name": "Airport Cargo Plane",
+  "age": "5-12",
+  "pieces": 157,
+  "booklets": [
+   {
+    "file": "6167423.pdf",
+    "title": "Airport Cargo Plane (1/2)"
+   },
+   {
+    "file": "6201447.pdf",
+    "title": "Airport Cargo Plane (2/2)"
+   }
+  ]
+ },
+ "60216-1": {
+  "name": "Downtown Fire Brigade",
+  "age": "6+",
+  "pieces": 943,
+  "booklets": [
+   {
+    "file": "6268708.pdf",
+    "title": "Downtown Fire Brigade (1/7)"
+   },
+   {
+    "file": "6268710.pdf",
+    "title": "Downtown Fire Brigade (2/7)"
+   },
+   {
+    "file": "6268712.pdf",
+    "title": "Downtown Fire Brigade (3/7)"
+   },
+   {
+    "file": "6268714.pdf",
+    "title": "Downtown Fire Brigade (4/7)"
+   },
+   {
+    "file": "6268716.pdf",
+    "title": "Downtown Fire Brigade (5/7)"
+   },
+   {
+    "file": "6268718.pdf",
+    "title": "Downtown Fire Brigade (6/7)"
+   },
+   {
+    "file": "6268720.pdf",
+    "title": "Downtown Fire Brigade (7/7)"
+   }
+  ]
+ },
+ "70127-1": {
+  "name": "Wolf Legend Beast",
+  "age": "7-14",
+  "pieces": 111,
+  "booklets": [
+   {
+    "file": "6073915.pdf",
+    "title": "Wolf Legend Beast (1/1)"
+   }
+  ]
+ },
+ "70814-1": {
+  "name": "Emmet's Construct-o-Mech",
+  "age": "8-14",
+  "pieces": 708,
+  "booklets": [
+   {
+    "file": "6092398.pdf",
+    "title": "Emmet's Construct-o-Mech (1/1)"
+   }
+  ]
+ },
+ "70816-1": {
+  "name": "Benny's Spaceship, Spaceship, SPACESHIP!",
+  "age": "9-14",
+  "pieces": 940,
+  "booklets": [
+   {
+    "file": "6092422.pdf",
+    "title": "Benny's Spaceship, Spaceship, SPACESHIP! (1/2)"
+   },
+   {
+    "file": "6092443.pdf",
+    "title": "Benny's Spaceship, Spaceship, SPACESHIP! (2/2)"
+   }
+  ]
+ },
+ "71006-1": {
+  "name": "The Simpsons™ House",
+  "age": "12+",
+  "pieces": 2523,
+  "booklets": [
+   {
+    "file": "6076209.pdf",
+    "title": "The Simpsons™ House (1/3)"
+   },
+   {
+    "file": "6076210.pdf",
+    "title": "The Simpsons™ House (2/3)"
+   },
+   {
+    "file": "6076212.pdf",
+    "title": "The Simpsons™ House (3/3)"
+   }
+  ]
+ },
+ "71200-1": {
+  "booklets": []
+ },
+ "75010-1": {
+  "name": "B-Wing Starfighter™ & Endor™",
+  "age": "6-12",
+  "pieces": 83,
+  "booklets": [
+   {
+    "file": "6035455.pdf",
+    "title": "B-Wing Starfighter™ & Endor™ (1/1)"
+   }
+  ]
+ },
+ "75033-1": {
+  "name": "Star Destroyer™",
+  "age": "6-12",
+  "pieces": 97,
+  "booklets": [
+   {
+    "file": "6073578.pdf",
+    "title": "Star Destroyer™ (1/1)"
+   }
+  ]
+ },
+ "75050-1": {
+  "name": "B-Wing™",
+  "age": "8-14",
+  "pieces": 448,
+  "booklets": [
+   {
+    "file": "6093673.pdf",
+    "title": "B-Wing™ (1/1)"
+   }
+  ]
+ },
+ "75053-1": {
+  "name": "The Ghost",
+  "age": "9-14",
+  "pieces": 929,
+  "booklets": [
+   {
+    "file": "6106299.pdf",
+    "title": "The Ghost (1/2)"
+   },
+   {
+    "file": "6106302.pdf",
+    "title": "The Ghost (2/2)"
+   }
+  ]
+ },
+ "75054-1": {
+  "name": "AT-AT™",
+  "age": "9-14",
+  "pieces": 1137,
+  "booklets": [
+   {
+    "file": "6091462.pdf",
+    "title": "AT-AT™ (1/2)"
+   },
+   {
+    "file": "6091463.pdf",
+    "title": "AT-AT™ (2/2)"
+   }
+  ]
+ },
+ "75055-1": {
+  "name": "Imperial Star Destroyer™",
+  "age": "9-14",
+  "pieces": 1359,
+  "booklets": [
+   {
+    "file": "6092454.pdf",
+    "title": "Imperial Star Destroyer™ (1/3)"
+   },
+   {
+    "file": "6093718.pdf",
+    "title": "Imperial Star Destroyer™ (2/3)"
+   },
+   {
+    "file": "6093720.pdf",
+    "title": "Imperial Star Destroyer™ (3/3)"
+   }
+  ]
+ },
+ "75060-1": {
+  "name": "Slave I™",
+  "age": "14+",
+  "pieces": 1996,
+  "booklets": [
+   {
+    "file": "6133762.pdf",
+    "title": "Slave I™ (1/1)"
+   }
+  ]
+ },
+ "75075-1": {
+  "name": "AT-AT™",
+  "age": "6-12",
+  "pieces": 88,
+  "booklets": [
+   {
+    "file": "6106672.pdf",
+    "title": "AT-AT™ (1/1)"
+   }
+  ]
+ },
+ "75102-1": {
+  "name": "Poe's X-Wing Fighter™",
+  "age": "8-14",
+  "pieces": 717,
+  "booklets": [
+   {
+    "file": "6203633.pdf",
+    "title": "Poe's X-Wing Fighter™ (1/1)"
+   }
+  ]
+ },
+ "75144-1": {
+  "name": "Snowspeeder™",
+  "age": "14+",
+  "pieces": 1703,
+  "booklets": [
+   {
+    "file": "6218782.pdf",
+    "title": "Snowspeeder™ (1/1)"
+   }
+  ]
+ },
+ "75155-1": {
+  "name": "Rebel U-Wing Fighter™",
+  "age": "8-14",
+  "pieces": 659,
+  "booklets": [
+   {
+    "file": "6176966.pdf",
+    "title": "Rebel U-Wing Fighter™ (1/1)"
+   }
+  ]
+ },
+ "75181-1": {
+  "name": "Y-Wing Starfighter™",
+  "age": "14+",
+  "pieces": 1967,
+  "booklets": [
+   {
+    "file": "6237887.pdf",
+    "title": "Y-Wing Starfighter™ (1/1)"
+   }
+  ]
+ },
+ "75253-1": {
+  "name": "Droid Commander",
+  "age": "8+",
+  "pieces": 1177,
+  "booklets": [
+   {
+    "file": "6289277.pdf",
+    "title": "Droid Commander (1/4)"
+   },
+   {
+    "file": "75253_X_Artoo.pdf",
+    "title": "Droid Commander (2/4)"
+   },
+   {
+    "file": "75253_X_Gonk.pdf",
+    "title": "Droid Commander (3/4)"
+   },
+   {
+    "file": "75253_X_Mouse.pdf",
+    "title": "Droid Commander (4/4)"
+   }
+  ]
+ },
+ "75272-1": {
+  "name": "Sith TIE Fighter™",
+  "age": "9+",
+  "pieces": 470,
+  "booklets": [
+   {
+    "file": "6310758.pdf",
+    "title": "Sith TIE Fighter™ (1/1)"
+   }
+  ]
+ },
+ "75276-1": {
+  "name": "Stormtrooper™ Helmet",
+  "age": "18+",
+  "pieces": 647,
+  "booklets": [
+   {
+    "file": "6323013.pdf",
+    "title": "Stormtrooper™ Helmet (1/1)"
+   }
+  ]
+ },
+ "75277-1": {
+  "name": "Boba Fett™ Helmet",
+  "age": "18+",
+  "pieces": 625,
+  "booklets": [
+   {
+    "file": "6323017.pdf",
+    "title": "Boba Fett™ Helmet (1/1)"
+   }
+  ]
+ },
+ "75317-1": {
+  "name": "The Mandalorian™ & the Child",
+  "age": "10+",
+  "pieces": 295,
+  "booklets": [
+   {
+    "file": "6334518.pdf",
+    "title": "The Mandalorian™ & the Child (1/2)"
+   },
+   {
+    "file": "6334520.pdf",
+    "title": "The Mandalorian™ & the Child (2/2)"
+   }
+  ]
+ },
+ "75870-1": {
+  "name": "Chevrolet Corvette Z06",
+  "age": "7-14",
+  "pieces": 173,
+  "booklets": [
+   {
+    "file": "6154187.pdf",
+    "title": "Chevrolet Corvette Z06 (1/1)"
+   }
+  ]
+ },
+ "75878-1": {
+  "name": "Bugatti Chiron",
+  "age": "7-14",
+  "pieces": 181,
+  "booklets": [
+   {
+    "file": "6194462.pdf",
+    "title": "Bugatti Chiron (1/1)"
+   }
+  ]
+ },
+ "75892-1": {
+  "name": "McLaren Senna",
+  "age": "7+",
+  "pieces": 219,
+  "booklets": [
+   {
+    "file": "6267103.pdf",
+    "title": "McLaren Senna (1/1)"
+   }
+  ]
+ },
+ "75893-1": {
+  "name": "2018 Dodge Challenger SRT Demon and 1970 Dodge Charger R/T",
+  "age": "7+",
+  "pieces": 478,
+  "booklets": [
+   {
+    "file": "6267132.pdf",
+    "title": "2018 Dodge Challenger SRT Demon and 1970 Dodge Charger R/T (1/2)"
+   },
+   {
+    "file": "6267138.pdf",
+    "title": "2018 Dodge Challenger SRT Demon and 1970 Dodge Charger R/T (2/2)"
+   }
+  ]
+ },
+ "75895-1": {
+  "name": "1974 Porsche 911 Turbo 3.0",
+  "age": "7+",
+  "pieces": 180,
+  "booklets": [
+   {
+    "file": "6296005.pdf",
+    "title": "1974 Porsche 911 Turbo 3.0 (1/1)"
+   }
+  ]
+ },
+ "75948-1": {
+  "name": "Hogwarts™ Clock Tower",
+  "age": "9+",
+  "pieces": 922,
+  "booklets": [
+   {
+    "file": "6282798.pdf",
+    "title": "Hogwarts™ Clock Tower (1/1)"
+   }
+  ]
+ },
+ "75953-1": {
+  "name": "Hogwarts™ Whomping Willow™",
+  "age": "8-14",
+  "pieces": 753,
+  "booklets": [
+   {
+    "file": "6263122.pdf",
+    "title": "Hogwarts™ Whomping Willow™ (1/2)"
+   },
+   {
+    "file": "6263123.pdf",
+    "title": "Hogwarts™ Whomping Willow™ (2/2)"
+   }
+  ]
+ },
+ "75954-1": {
+  "name": "Hogwarts™ Great Hall",
+  "age": "9-14",
+  "pieces": 878,
+  "booklets": [
+   {
+    "file": "6263132.pdf",
+    "title": "Hogwarts™ Great Hall (1/1)"
+   }
+  ]
+ },
+ "75966-1": {
+  "name": "Hogwarts™ Room of Requirement",
+  "age": "7+",
+  "pieces": 193,
+  "booklets": [
+   {
+    "file": "6324753.pdf",
+    "title": "Hogwarts™ Room of Requirement (1/1)"
+   }
+  ]
+ },
+ "75968-1": {
+  "name": "4 Privet Drive",
+  "age": "8+",
+  "pieces": 797,
+  "booklets": [
+   {
+    "file": "6325349.pdf",
+    "title": "4 Privet Drive (1/1)"
+   }
+  ]
+ },
+ "75969-1": {
+  "name": "Hogwarts™ Astronomy Tower",
+  "age": "9+",
+  "pieces": 971,
+  "booklets": [
+   {
+    "file": "6325886.pdf",
+    "title": "Hogwarts™ Astronomy Tower (1/1)"
+   }
+  ]
+ },
+ "75980-1": {
+  "name": "Attack on the Burrow",
+  "age": "9+",
+  "pieces": 1047,
+  "booklets": [
+   {
+    "file": "6325899.pdf",
+    "title": "Attack on the Burrow (1/1)"
+   }
+  ]
+ },
+ "76042-1": {
+  "name": "The SHIELD Helicarrier",
+  "age": "16+",
+  "pieces": 2996,
+  "booklets": [
+   {
+    "file": "6125435.pdf",
+    "title": "The SHIELD Helicarrier (1/1)"
+   }
+  ]
+ },
+ "76139-1": {
+  "name": "1989 Batmobile™",
+  "age": "16+",
+  "pieces": 3308,
+  "booklets": [
+   {
+    "file": "6362926.pdf",
+    "title": "1989 Batmobile™ (1/1)"
+   }
+  ]
+ },
+ "76161-1": {
+  "name": "1989 Batwing",
+  "age": "18+",
+  "pieces": 2363,
+  "booklets": [
+   {
+    "file": "6343711.pdf",
+    "title": "1989 Batwing (1/1)"
+   }
+  ]
+ },
+ "76897-1": {
+  "name": "1985 Audi Sport quattro S1",
+  "age": "7+",
+  "pieces": 250,
+  "booklets": [
+   {
+    "file": "6309078.pdf",
+    "title": "1985 Audi Sport quattro S1 (1/1)"
+   }
+  ]
+ },
+ "77262-1": {
+  "name": "Ken Block's '65 Ford Mustang Hoonicorn V1",
+  "age": "9+",
+  "pieces": 345,
+  "booklets": [
+   {
+    "file": "6661115.pdf",
+    "title": "Ken Block's '65 Ford Mustang Hoonicorn V1 (1/1)"
+   }
+  ]
+ },
+ "77904-1": {
+  "name": "Nebulon-B Frigate™",
+  "age": "9+",
+  "pieces": 459,
+  "booklets": [
+   {
+    "file": "6347664.pdf",
+    "title": "Nebulon-B Frigate™ (1/1)"
+   }
+  ]
+ },
+ "561412-1": {
+  "booklets": []
+ },
+ "910009-1": {
+  "booklets": []
+ },
+ "4002020-1": {
+  "booklets": []
+ }
+}

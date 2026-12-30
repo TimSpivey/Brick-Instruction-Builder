@@ -66,3 +66,14 @@ __pycache__/
 
 # Booklets on their way in, from "Add a set" in the viewer
 /adding/
+
+# The collection of sets and instructions: LEGO's booklets and pictures from them, the fan-built files, and what was found in them.
+# The scripts in collection\ fetch and work these out again
+/collection/booklets/
+/collection/pieces/
+/collection/scans/
+/collection/files/
+/collection/pages/
+/collection/readable.json
+/collection/fanfiles.json
+/collection/compare.json

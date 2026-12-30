@@ -1,0 +1,28 @@
+{
+ "all": 1501,
+ "dropped": {
+  "1": {
+   "From before 1996, LEGO has no booklet online": 542
+  },
+  "2": {
+   "LEGO has no booklet online": 218
+  },
+  "3": {
+   "Booklet from before 2010, its numbers are drawn and not text": 267
+  },
+  "4": {
+   "The fan file has no real building steps (10 or more pieces per step)": 129,
+   "The fan file holds only a part of the set": 5,
+   "The fan file uses parts that are not in the LDraw library": 1
+  },
+  "5": {
+   "No parts boxes or parts list found in the booklet": 24,
+   "No step numbers found in the booklet": 31,
+   "The step finder misses too many steps or pieces": 4
+  },
+  "6": {
+   "The fan file is built in other steps than the booklet": 85
+  }
+ },
+ "left": 195
+}

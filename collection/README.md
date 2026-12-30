@@ -1,0 +1,34 @@
+# Collection of sets and instructions
+
+Pairs LEGO sets that fans have already built as LDraw files with LEGO's own booklets, and narrows them down to the pairs where both add the same pieces in the same steps. Those pairs hold a known answer for every page, which can be used to score the app, and maybe to train a model later.
+
+| File | What it holds |
+| --- | --- |
+| `catalog.csv` | Every set that was looked at, with the stage where it dropped out and why, and links to the fan file and LEGO's page |
+| `shortlist.csv` | The sets that are left, best match first |
+| `funnel.json` | How many sets dropped out at each stage |
+| `sets.json`, `booklets.json` | The two lists this starts from |
+
+The booklets, the pictures from them and the fan files are on Tim's PC only (`booklets\`, `pieces\`, `scans\`, `files\`). The booklets are LEGO's copyright. The fan files come from the [LDraw Official Model Repository](https://library.ldraw.org/omr/sets) and belong to their authors, under the license named in each file (CC BY 2.0 or 4.0). The catalog lists both for each set.
+
+## Stages
+
+Run these in order, inside `collection\`. Everything that was fetched is kept, so a stage can be stopped and run again. No server is asked more than once every 1.2 seconds.
+
+1. `node 1-list.js` lists the sets in the repository.
+2. `node 2-booklets.js` looks up which of them have a booklet on LEGO's website. LEGO offers them from 1996 on; `--sample` looks up 25 older ones to check that.
+3. `node 3-fanfiles.js` fetches the fan files and counts pieces and steps, and parts that LDraw lacks. It leaves out sets from before 2010, as the step finder could read none of the 33 older booklets that were tried.
+4. `node 4-readable.js <set> ...` downloads booklets and lets the app's step finder read them. Nothing is built.
+5. `node 5-compare.js <set> ...` matches the pictures in each parts box to the parts list, and lays the order in which the fan file adds parts beside it. `--show` prints it step by step.
+6. `node 6-catalog.js` writes the lists above.
+
+The rules for dropping a set are in `select.js`.
+
+## How to read the numbers
+
+- **same pieces %**: booklet steps where the fan file adds exactly the same pieces, in a run of steps in the same order. With the steps of a file mixed up, this comes out at or near 0, so it is not chance.
+- **about the same %**: the same, but at least 60% of the pieces agree. The app sometimes takes a piece in the parts box for another one, so this is closer to the truth for older booklets.
+- **What is not compared**: colors, minifigures, and where a piece is placed. A mold variant or a print counts as the same part.
+- **step 1 to be pointed out**: the booklet prints its step numbers in a size that the app does not look for by itself. In the app, **Point out step 1** solves that.
+
+`scan-booklet.js` is a copy of the app's scanner with one addition: some booklets (seen in sets of 2012) have a hidden print margin of 35 points, which makes the app's own scanner cut the piece pictures out in the wrong place.
