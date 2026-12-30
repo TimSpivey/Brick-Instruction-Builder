@@ -56,8 +56,13 @@ export function align(book, fan) {
   return best;
 }
 
+// Sets whose booklets call for clearly more pieces than the set has (3-in-1 sets, and Technic sets with a second model) use the same pieces
+// again for each model. There every model has the full parts list to itself.
+export const several = (number, list) => list.reduce((t, b) => t + (b.called ?? 0), 0) > 1.15 * (read('booklets.json')[number]?.pieces ?? Infinity);
 // What each step of a set's booklets adds: book has the molds, shown the LEGO IDs and where the step is.
-export async function bookletSteps(number, list) {
+// units: which builds belong together, as { 'booklet.pdf/build': model }, where build is 0, 1, ... for each time the step numbers start again.
+// The pieces of a model may not be more than the parts list has; those of different models are not added up.
+export async function bookletSteps(number, list, units = null) {
   const folder = path.join(HERE, 'pieces', number), callouts = [], inventory = [], where = [];
   for (const { file, gone, unreadable } of list) {
     if (gone || unreadable) continue;
@@ -68,37 +73,54 @@ export async function bookletSteps(number, list) {
     for (const page of pages) for (const p of page.pieces) if (p.rect) (p.element ? inventory : callouts).push({ ...p, file, page: page.page });
   }
   if (!inventory.length || !callouts.length) return null;
-  const { matches } = await matchPieces(callouts, inventory, folder), parts = identify(inventory);
+  const inside = (c, file, r) => { const x = (c.rect[0] + c.rect[2]) / 2, y = (c.rect[1] + c.rect[3]) / 2; return c.file === file && c.page === r.page && x >= r.rect[0] && x <= r.rect[2] && y >= r.rect[1] && y <= r.rect[3]; };
+  const unitOf = callouts.map((c) => { const w = where.find((o) => o.file === c.file), s = w.steps.find((o) => o.regions.some((r) => inside(c, c.file, r))); return `${c.file}/${Math.floor((s?.step ?? 0) / 10000)}`; });
+  const groups = Map.groupBy(callouts.keys(), (i) => (units ? units[unitOf[i]] ?? unitOf[i] : 'all')), matches = [], parts = identify(inventory);
+  for (const own of groups.values()) (await matchPieces(own.map((i) => callouts[i]), inventory, folder)).matches.forEach((m, k) => { matches[own[k]] = m; });
   const key = (element) => { const p = parts[element]; return p ? mold(p.part ?? p.number) : null; };
   const book = [], names = [], shown = [];
   let unknown = 0;
   for (const { file, steps } of where) for (const s of steps) {
     const add = new Map(), own = [];
     for (const r of s.regions) for (const [i, c] of callouts.entries()) {
-      const x = (c.rect[0] + c.rect[2]) / 2, y = (c.rect[1] + c.rect[3]) / 2;
-      if (c.file !== file || c.page !== r.page || x < r.rect[0] || x > r.rect[2] || y < r.rect[1] || y > r.rect[3]) continue;
+      if (!inside(c, file, r)) continue;
       const k = key(matches[i].element);
       own.push({ element: matches[i].element, quantity: c.quantity });
       if (!k) { unknown += c.quantity; continue; }
       const p = parts[matches[i].element];
       if (!FIGURE.test(p.part ?? p.number)) add.set(k, (add.get(k) ?? 0) + c.quantity);
     }
-    if (add.size && Number.isInteger(s.step)) { book.push(add); names.push(`${file}/${s.step}`); shown.push({ file, step: s.step, regions: s.regions, own }); }
+    if (add.size && Number.isInteger(s.step)) { book.push(add); names.push(`${file}/${s.step}`); const unit = `${file}/${Math.floor(s.step / 10000)}`; shown.push({ file, step: s.step, regions: s.regions, own, unit, model: units ? units[unit] ?? unit : 'all' }); }
   }
   return { book, names, shown, matches, callouts, inventory, parts, key, unknown, folder };
+}
+
+// Which model each build belongs to: the fan's file that adds the same pieces, and for a small build without one, the build before or after it, if the parts list has enough for both.
+function sortBuilds(list, fans) {
+  const units = [...Map.groupBy(list.shown.keys(), (i) => list.shown[i].unit)].map(([unit, at]) => ({ unit, at, pieces: at.reduce((t, i) => t + list.shown[i].own.reduce((n, o) => n + o.quantity, 0), 0), file: null }));
+  const best = fans.map((f) => align(list.book, f.steps)), most = list.inventory.reduce((t, p) => t + p.quantity, 0);
+  for (const u of units) {
+    const [top] = fans.map((f, k) => ({ file: f.file, n: u.at.filter((i) => best[k][i]?.like >= 0.6).length })).sort((a, b) => b.n - a.n);
+    if (top && top.n >= Math.max(3, u.at.length * 0.2)) u.file = top.file;
+  }
+  const size = (file) => units.filter((u) => u.file === file).reduce((t, u) => t + u.pieces, 0);
+  for (const [k, u] of units.entries()) if (!u.file && u.pieces < most / 3) for (const near of [units[k + 1], units[k - 1]]) if (!u.file && near?.file && size(near.file) + u.pieces <= most * 1.03) u.file = near.file;
+  return Object.fromEntries(units.map((u) => [u.unit, u.file ?? `${u.unit} (no fan file)`]));
 }
 
 const numbers = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const main = process.argv[1]?.endsWith('5-compare.js');
 if (main) {
   const found = read('compare.json', {}), list = read('readable.json');
-  await each(numbers.filter((n) => !found[n] || process.argv.includes('--show')), 6, async (number) => {
+  await each(numbers.filter((n) => !found[n] || process.argv.includes('--show') || process.argv.includes('--again')), 6, async (number) => {
     try {
-      const read = await bookletSteps(number, list[number]);
+      const fans = fs.readdirSync(path.join(HERE, 'files', number)).filter((f) => f.endsWith('.mpd')).map((file) => ({ file, steps: fanSteps(fs.readFileSync(path.join(HERE, 'files', number, file), 'utf8')).map(molds).filter((m) => m.size) }));
+      const many = several(number, list[number]);
+      let read = await bookletSteps(number, list[number], many ? {} : null), units = null; // {}: every build by itself at first
+      if (read && many) { units = sortBuilds(read, fans); read = await bookletSteps(number, list[number], units); }
       if (!read) { found[number] = { none: 'no parts list or no parts boxes' }; write('compare.json', found); return; }
       const { book, names, matches, callouts, inventory, parts, key, unknown } = read;
-      const results = fs.readdirSync(path.join(HERE, 'files', number)).filter((f) => f.endsWith('.mpd')).map((f) => {
-        const steps = fanSteps(fs.readFileSync(path.join(HERE, 'files', number, f), 'utf8')).map(molds).filter((m) => m.size);
+      const results = fans.map(({ file: f, steps }) => {
         const best = align(book, steps), mixed = align(book, [...steps].sort((a, b) => hash(a) - hash(b))), at = (v) => best.filter((b) => b && b.like >= v).length;
         const have = new Map(), want = new Map();
         for (const s of steps) for (const [k, n] of s) have.set(k, (have.get(k) ?? 0) + n);
@@ -110,10 +132,17 @@ if (main) {
       const any = (v) => book.filter((_, i) => results.some((r) => r.best[i]?.like >= v)).length;
       if (process.argv.includes('--show')) book.forEach((b, i) => { const m = results[0].best[i]; console.log(names[i], [...b].map((x) => x.join('x')).join(' '), '|', m ? `${m.like.toFixed(2)} fan steps ${m.fan.map((x) => x + 1).join('-')}` : '-'); });
       const same = any(0.999), close = any(0.6);
+      // Each model of a set with several, beside its own file only.
+      const models = many && [...Map.groupBy(read.shown.keys(), (i) => read.shown[i].model)].map(([model, at]) => {
+        const f = fans.find((o) => o.file === model), beside = f ? align(at.map((i) => book[i]), f.steps) : [], used = new Map(), listed = new Map(inventory.map((p) => [p.element, p.quantity]));
+        for (const i of at) for (const o of read.shown[i].own) used.set(o.element, (used.get(o.element) ?? 0) + o.quantity);
+        return { file: f?.file ?? null, builds: Object.keys(units).filter((u) => units[u] === model), steps: at.length, same: beside.filter((b) => b?.like >= 0.999).length, close: beside.filter((b) => b?.like >= 0.6).length,
+          pieces: [...used.values()].reduce((a, b) => a + b, 0), fanPieces: f ? f.steps.reduce((t, m) => t + total(m), 0) : null, moreThanListed: [...used].reduce((t, [e, n]) => t + Math.max(0, n - (listed.get(e) ?? 0)), 0) };
+      });
       for (const r of results) delete r.best;
-      found[number] = { bookSteps: book.length, same, close, unsure: matches.filter((m) => m.score >= 0.18).length, callouts: callouts.length, unknown, results };
+      found[number] = { bookSteps: book.length, same, close, unsure: matches.filter((m) => m.score >= 0.18).length, callouts: callouts.length, unknown, results, ...(many && { units, models }) };
       write('compare.json', found);
     } catch (e) { console.error(number, e.stack); }
   });
-  for (const n of numbers) if (found[n]) console.log(n, found[n].none ?? `${found[n].bookSteps} steps, same ${found[n].same}, close ${found[n].close}, ${found[n].unsure}/${found[n].callouts} unsure, ${found[n].unknown} unknown; ` + found[n].results.map((r) => `${r.file}: ${r.fanSteps} fan steps, same ${r.same}, close ${r.close}, mixed up ${r.chance}, list ${r.listOverlap}`).join('; '));
+  for (const n of numbers) if (found[n]) console.log(n, found[n].none ?? `${found[n].bookSteps} steps, same ${found[n].same}, close ${found[n].close}, ${found[n].unsure}/${found[n].callouts} unsure, ${found[n].unknown} unknown; ` + found[n].results.map((r) => `${r.file}: ${r.fanSteps} fan steps, same ${r.same}, close ${r.close}, mixed up ${r.chance}, list ${r.listOverlap}`).join('; ') + (found[n].models ?? []).map((m) => `\n  ${m.file ?? 'no fan file'} <- ${m.builds.join(', ')}: ${m.steps} steps, same ${m.same}, close ${m.close}, booklet ${m.pieces} pieces, file ${m.fanPieces}, ${m.moreThanListed} more than listed`).join(''));
 }

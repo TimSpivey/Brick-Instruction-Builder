@@ -250,10 +250,12 @@ function judge(pic, laid, model, added, matches) {
 // ---- A whole set ----
 if (process.argv[1]?.endsWith('7-positions.js')) {
   const option = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : null), number = process.argv[2], only = option('--only'), spoil = process.argv.includes('--spoil');
-  const began = Date.now(), list = await bookletSteps(number, read('readable.json')[number]), matches = await palettes(list);
+  const units = read('compare.json', {})[number]?.units ?? null, began = Date.now(), list = await bookletSteps(number, read('readable.json')[number], units), matches = await palettes(list);
+  // A model of a 3-in-1 set is laid beside its own file only.
+  const besideOwn = (file, steps) => { const at = [...list.shown.keys()].filter((i) => !units || list.shown[i].model === file), best = list.book.map(() => null); align(at.map((i) => list.book[i]), steps).forEach((b, k) => { best[at[k]] = b; }); return best; };
   const fans = fs.readdirSync(path.join(HERE, 'files', number)).filter((f) => f.endsWith('.mpd')).map((f) => {
     const all = builds(fs.readFileSync(path.join(HERE, 'files', number, f), 'utf8')), kept = all.map((s, i) => [i, molds(s.added.map((p) => p.part))]).filter(([, m]) => m.size);
-    return { file: f, all, kept, best: align(list.book, kept.map(([, m]) => m)) };
+    return { file: f, all, kept, best: besideOwn(f, kept.map(([, m]) => m)) };
   });
   const out = [], last = new Map(), moved = new Map();
   let earlier = null; // the pieces of the step before, looked at again on this page: there they may still hang above their place

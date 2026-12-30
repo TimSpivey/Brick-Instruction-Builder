@@ -26,9 +26,11 @@ export function dropped(number, upTo = 9) {
   if (upTo < 6 || !compare[number]) return null;
   const c = compare[number];
   if (c.none) return [5, 'No parts boxes or parts list found in the booklet'];
-  if (c.close / c.bookSteps < 0.5) return [6, 'The fan file is built in other steps than the booklet'];
+  if (c.models ? !good(number).length : c.close / c.bookSteps < 0.5) return [6, 'The fan file is built in other steps than the booklet'];
   return null;
 }
+// In a set with several models (3-in-1), each is compared by itself. These are the ones that a fan's file follows; models without a file do not count against the set.
+export const good = (number) => (compare[number]?.models ?? []).filter((m) => m.file && m.close / m.steps >= 0.5);
 // What the step finder made of a set's booklets, with step 1 pointed out where that reads more.
 export function reading(number) {
   const all = { steps: 0, last: 0, called: 0, listed: 0, pages: 0, megabytes: 0, asIs: 0, pointedOut: false };

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { HERE, write } from './fetch.js';
-import { booklets, compare, dropped, mainFile, reading, sets } from './select.js';
+import { booklets, compare, dropped, good, mainFile, reading, sets } from './select.js';
 
 const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
 const csv = (name, rows) => fs.writeFileSync(path.join(HERE, name), [Object.keys(rows[0]), ...rows.map((r) => Object.values(r))].map((r) => r.map(cell).join(',')).join('\n') + '\n');
@@ -20,7 +20,10 @@ const picks = JSON.parse(fs.readFileSync(path.join(HERE, 'picks.json'), 'utf8'))
 const percent = (a, b) => (b ? Math.round((a / b) * 100) : '');
 const funnel = {};
 const rows = sets.map((s) => {
-  const out = dropped(s.number), f = mainFile(s.number), r = reading(s.number), c = compare[s.number], b = booklets[s.number];
+  const out = dropped(s.number), f = mainFile(s.number), r = reading(s.number), b = booklets[s.number];
+  let c = compare[s.number];
+  const models = c?.models && good(s.number), called = (m) => m.file.replace('.mpd', '').replace(s.number, '').replace(/^_/, '').replaceAll('-', ' ') || 'main model'; // the main file is named after the set alone
+  if (models?.length) { const sum = (k) => models.reduce((t, m) => t + m[k], 0); c = { ...c, bookSteps: sum('steps'), same: sum('same'), close: sum('close') }; }
   if (out) { funnel[out[0]] ??= {}; funnel[out[0]][out[1]] = (funnel[out[0]][out[1]] ?? 0) + 1; }
   return {
     set: s.number, name: s.name, theme: s.theme, year: s.year, 'dropped at stage': out?.[0] ?? '', why: out?.[1] ?? (c ? 'still in' : 'not compared yet'),
@@ -28,6 +31,8 @@ const rows = sets.map((s) => {
     'booklet steps': r.steps || '', 'step 1 to be pointed out': r.steps ? (r.pointedOut ? 'yes' : 'no') : '', 'steps compared': c?.bookSteps ?? '', 'same pieces %': c?.bookSteps ? percent(c.same, c.bookSteps) : '', 'about the same %': c?.bookSteps ? percent(c.close, c.bookSteps) : '',
     'parts list overlap %': c?.results ? Math.round(Math.max(...c.results.map((x) => x.listOverlap)) * 100) : '',
     'same color %': checked[s.number] ? percent(checked[s.number].sameColor, checked[s.number].colorsCompared) : '', 'place confirmed %': checked[s.number] ? percent(checked[s.number].right, checked[s.number].right + checked[s.number].wrong + checked[s.number].unclear) : '',
+    '3-in-1': /3-in-1/.test(s.theme) ? 'yes' : '', 'models compared one by one': models?.map((m) => `${called(m)}: ${m.same} of ${m.steps} steps the same, ${m.pieces} pieces`).join('; ') ?? '',
+    'models without a matching fan file': c?.models ? new Set(c.models.filter((m) => !models.includes(m)).map((m) => m.builds[0].split('/')[0])).size : '',
     pick: picks[s.number] ?? '',
     author: f?.authors.join('; ') ?? '', license: f?.licenses.join('; ') ?? '', 'fan file': `https://library.ldraw.org/omr/sets/${s.omr}`, 'booklet page': b?.booklets.length ? `https://www.lego.com/en-us/service/building-instructions/${s.number.split('-')[0]}` : '',
   };
