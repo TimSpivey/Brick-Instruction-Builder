@@ -17,7 +17,7 @@ import { readSubsteps } from './substeps.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
-import { knownAhead, writeLocked } from './ahead.js';
+import { canSettle, knownAhead, writeLocked } from './ahead.js';
 import { lookedAt } from './settle.js';
 import { lookedFor, submodelsOf } from './submodels.js';
 
@@ -369,6 +369,18 @@ async function run(mine) {
         continue;
       }
       const painted = fs.existsSync(paintFile(ROOT, set, booklet, step)), guess = painted || !!mine.guess && same(mine.guess, { booklet, step });
+      // A later step was locked in: that can settle this one.
+      if (!guess && !painted && files.has(step - 1) && canSettle(set, booklet, step, files.get(step - 1))) {
+        mine.note.now = { ...mine.note.now, doing: `Using what you locked in to settle ${stepName(step)}` };
+        save(mine);
+        await program(mine, ['ahead.js', set, booklet, String(step), '--settle'], 4 * mine.minutes);
+        if (mine.stopping) return user();
+        if ((await stepFiles(modelsOf(set, booklet))).has(step)) {
+          mine.note.steps.push({ booklet, step, seconds: seconds(mine.note.now.since) });
+          mine.tell(`S${stepName(step).slice(1)} of ${booklet}: settled by what was locked in after it, ${seconds(mine.note.now.since)} s`);
+          continue;
+        }
+      }
       // The steps after it did not settle this one before, and nothing it depends on has changed. Trying again would take minutes and end the same.
       if (!guess && !painted && files.has(step - 1) && lookedAt(set, booklet, step, files.get(step - 1))) { const more = await goOn(booklet, step, files.get(step - 1)); return mine.stopping ? user() : halt('unsure', `Several places fit, and the steps after it do not tell which is right.${more}`); }
       const result = await program(mine, painted ? ['paint-step.js', set, booklet, String(step)] : ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);

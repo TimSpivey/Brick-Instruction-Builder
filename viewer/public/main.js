@@ -235,7 +235,7 @@ async function lockIn(n) {
 // Tells what was locked in, and opens the next pending step if that is wanted.
 async function afterLock(saved) {
   const { booklet, step } = saved, more = alsoChanged(saved), rest = set.booklets.find((b) => b.booklet === booklet).steps.some((s) => buildOf(s.step) === buildOf(step) && s.step > step && !checks.of(booklet, s.step));
-  done = { booklet, step, undo: saved.undo, more: rest, text: saved.ahead ? `${stepName(step).replace(/^s/, 'S')} is locked in. The build places it once ${stepName(saved.ahead)} has its model.` : `${stepName(step).replace(/^s/, 'S')} is ${saved.checked ? 'checked' : 'saved'}.${saved.unchecked ? ` It is not marked as checked, because ${saved.unchecked}.` : ''}${more ? ` ${more}` : ''}` };
+  done = { booklet, step, undo: saved.undo, more: rest, text: saved.ahead ? `${stepName(step).replace(/^s/, 'S')} is locked in. Carry on building, and I use it to settle ${stepName(saved.ahead)}.` : `${stepName(step).replace(/^s/, 'S')} is ${saved.checked ? 'checked' : 'saved'}.${saved.unchecked ? ` It is not marked as checked, because ${saved.unchecked}.` : ''}${more ? ` ${more}` : ''}` };
   if ((saved.checked || saved.ahead) && $('go-on-check').checked && fileName() === booklet && state.step === step) { keepDone = true; try { showTree(); tree.openPending(); } finally { keepDone = false; } }
   showDone();
 }
