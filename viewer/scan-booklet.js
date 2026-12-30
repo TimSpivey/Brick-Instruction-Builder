@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
-import { pictures } from './page-pictures.js';
+import { openPage, pictures } from './page-pictures.js';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const [, , pdf, crops] = process.argv;
@@ -17,7 +17,7 @@ if (!bare) fs.mkdirSync(crops, { recursive: true });
 const pages = [];
 
 for (let n = 1; n <= doc.numPages; n++) {
-  const page = await doc.getPage(n);
+  const page = await openPage(doc, n);
   const { width, height } = page.getViewport({ scale: 1 });
   const texts = (await page.getTextContent()).items.filter((t) => t.str.trim()).map((t) => ({
     s: t.str.trim(), size: t.height, x: t.transform[4], y: height - t.transform[5], w: t.width,

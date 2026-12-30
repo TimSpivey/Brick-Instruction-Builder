@@ -115,11 +115,11 @@ function arrowDots({ data, width, height }) {
 }
 
 async function read(set) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'), { pictures } = await import('./page-pictures.js'), stamp = stampOf(set), booklets = {};
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'), { openPage, pictures } = await import('./page-pictures.js'), stamp = stampOf(set), booklets = {};
   await Promise.all(bookletsOf(ROOT, set).map(async (booklet) => {
     const doc = await pdfjs.getDocument({ url: path.join(ROOT, 'booklets', set, booklet), verbosity: 0, standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' }).promise, list = booklets[booklet] = [];
     for (let n = 1; n <= doc.numPages; n++) {
-      const page = await doc.getPage(n), { width, height } = page.getViewport({ scale: 1 });
+      const page = await openPage(doc, n), { width, height } = page.getViewport({ scale: 1 });
       const texts = (await page.getTextContent()).items.filter((t) => t.str.trim()).map((t) => ({ s: t.str.trim(), size: t.height, x: t.transform[4], y: height - t.transform[5] }));
       const digits = texts.filter((t) => /^\d+$/.test(t.s));
       const found = await pictures(page, height, pdfjs.OPS), boxes = [];

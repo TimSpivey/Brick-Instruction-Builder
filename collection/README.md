@@ -30,5 +30,3 @@ The rules for dropping a set are in `select.js`.
 - **about the same %**: the same, but at least 60% of the pieces agree. The app sometimes takes a piece in the parts box for another one, so this is closer to the truth for older booklets.
 - **What is not compared**: colors, minifigures, and where a piece is placed. A mold variant or a print counts as the same part.
 - **step 1 to be pointed out**: the booklet prints its step numbers in a size that the app does not look for by itself. In the app, **Point out step 1** solves that.
-
-`scan-booklet.js` is a copy of the app's scanner with one addition: some booklets (seen in sets of 2012) have a hidden print margin of 35 points, which makes the app's own scanner cut the piece pictures out in the wrong place.

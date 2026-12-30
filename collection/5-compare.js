@@ -7,7 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { HERE, each, read, write } from './fetch.js';
+import { HERE, ROOT, each, read, write } from './fetch.js';
 import { fanSteps } from './3-fanfiles.js';
 import { startOf } from './4-readable.js';
 import { layoutSteps } from '../viewer/step-layout.js';
@@ -64,7 +64,7 @@ if (main) {
       for (const { file, gone, unreadable } of list[number]) {
         if (gone || unreadable) continue;
         const kept = path.join(HERE, 'scans', number, `${file}.pieces.json.gz`);
-        if (!fs.existsSync(kept)) fs.writeFileSync(kept, zlib.gzipSync((await run(process.execPath, ['scan-booklet.js', path.join(HERE, 'booklets', number, file), folder], { cwd: HERE, maxBuffer: 1 << 29, timeout: 600_000 })).stdout));
+        if (!fs.existsSync(kept)) fs.writeFileSync(kept, zlib.gzipSync((await run(process.execPath, ['scan-booklet.js', path.join(HERE, 'booklets', number, file), folder], { cwd: path.join(ROOT, 'viewer'), maxBuffer: 1 << 29, timeout: 600_000 })).stdout));
         const { pages } = JSON.parse(zlib.gunzipSync(fs.readFileSync(kept))), start = startOf(pages);
         where.push({ file, steps: layoutSteps(pages, start ? [start] : []) });
         for (const page of pages) for (const p of page.pieces) if (p.rect) (p.element ? inventory : callouts).push({ ...p, file, page: page.page });

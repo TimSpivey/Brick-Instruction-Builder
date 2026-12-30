@@ -1,13 +1,26 @@
 // Finds the pictures, long lines and framed boxes on a booklet page, without drawing it.
 const multiply = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
 
+// Opens a page. Some booklets (seen in sets of 2012) have a hidden print margin: what shows starts at 35 points and not at 0, but pdf.js
+// tells where texts are with the margin counted in. Here it is taken off, so that texts, pictures and the drawn page agree.
+export async function openPage(doc, n) {
+  const page = await doc.getPage(n), [left, low] = page.view;
+  if ((left || low) && !page.marginOff) {
+    const read = page.getTextContent.bind(page);
+    page.marginOff = true; // pdf.js gives the same page again when it is asked for twice
+    page.getTextContent = async (...options) => { const text = await read(...options); for (const t of text.items) if (t.transform) { t.transform[4] -= left; t.transform[5] -= low; } return text; };
+  }
+  return page;
+}
+
 // Rectangles are [left, top, right, bottom] in PDF points with the origin at the page's top left.
 export async function pictures(page, height, OPS) {
+  const [left, low] = page.view; // the hidden print margin, 0 in most booklets
   const list = await page.getOperatorList();
   const images = [], lines = [], frames = [], signs = [];
   const fills = [];
   let colour = '';
-  let m = [1, 0, 0, 1, 0, 0];
+  let m = [1, 0, 0, 1, left ? -left : 0, low ? -low : 0];
   const stack = [];
   list.fnArray.forEach((fn, i) => {
     const a = list.argsArray[i];
@@ -21,7 +34,7 @@ export async function pictures(page, height, OPS) {
       const xs = [m[4], m[4] + m[0] + m[2]], ys = [m[5], m[5] + m[1] + m[3]];
       images.push([Math.min(...xs), height - Math.max(...ys), Math.max(...xs), height - Math.min(...ys)]);
     } else if (fn === OPS.constructPath && a[2] && a[0] !== OPS.endPath) {
-      const [x0, y0, x1, y1] = a[2];
+      const [x0, y0, x1, y1] = [a[2][0] - left, a[2][1] - low, a[2][2] - left, a[2][3] - low];
       const r = [x0, height - y1, x1, height - y0];
       const w = x1 - x0, h = y1 - y0;
       // Signs are white squares of one size: with a number in it a sticker that goes on, without one that the model is turned.

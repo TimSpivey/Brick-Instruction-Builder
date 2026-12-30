@@ -24,7 +24,7 @@ import { shape, place, combine, inverse, turned, draw, layer, partLines, fit, pr
 import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, redGlass, fillClear, unring, isRed, turnSigns, redFaces, paintedArrows, fillWhite, fillStickers, redArrows, arrowHeads } from './page-labels.js';
 import { paintedOver, readPaint, ringed, snapped } from './paint.js';
 import { learned, lessonsLearned, refused, sureness } from './judge.js';
-import { pictures as findPictures } from './page-pictures.js';
+import { openPage, pictures as findPictures } from './page-pictures.js';
 import { signsBy, smallPictures } from './find-substeps.js';
 import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
 import { tilted as swungGlass, windowOf } from './windows.js';
@@ -228,7 +228,7 @@ const SCALE = 4; // pixels per PDF point
 const doc = await pdfjs.getDocument({ url: path.join(ROOT, 'booklets', set, booklet), verbosity: 0, standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' }).promise;
 let page, canvas;
 const open = async () => {
-  page = await doc.getPage(region.page);
+  page = await openPage(doc, region.page);
   const viewport = page.getViewport({ scale: SCALE });
   canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
   await page.render({ canvas, canvasContext: canvas.getContext('2d'), viewport }).promise;
@@ -241,7 +241,7 @@ async function outlined() {
   const all = scan.steps.filter((s) => scan.pieces.some((p) => p.page === s.regions[0].page)), some = all.filter((_, i) => i % Math.ceil(all.length / 24) === 0);
   let none = 0;
   for (const { regions: [{ page: number, rect }] } of some) {
-    const sheet = await doc.getPage(number), viewport = sheet.getViewport({ scale: 1.5 }), paper = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)), look = paper.getContext('2d');
+    const sheet = await openPage(doc, number), viewport = sheet.getViewport({ scale: 1.5 }), paper = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)), look = paper.getContext('2d');
     await sheet.render({ canvas: paper, canvasContext: look, viewport }).promise;
     const [l, t, r, b] = rect.map((v) => Math.round(v * 1.5)), { data: d } = look.getImageData(l, t, r - l, b - t);
     let red = 0;
@@ -425,7 +425,7 @@ const coverings = []; // parts boxes that are drawn as shapes, which can lie ove
 // A model of its own that is built more than once has a large "2x" beside it on the page that finishes it. All of them join in this step.
 let copies = 1;
 if (joins && plain) for (const s of scan.steps.filter((o) => o.step > apart0Before && o.step < step)) for (const { page: n, rect: [l, t, r, b] } of s.regions) {
-  const sheet = await doc.getPage(n), high = sheet.getViewport({ scale: 1 }).height;
+  const sheet = await openPage(doc, n), high = sheet.getViewport({ scale: 1 }).height;
   const found = (await sheet.getTextContent()).items.find((i) => /^\dx$/.test(i.str.trim()) && i.height > 18 && i.transform[4] > l && i.transform[4] < r && high - i.transform[5] > t && high - i.transform[5] < b);
   if (found) copies = Number(found.str.trim()[0]);
 }

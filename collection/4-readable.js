@@ -5,7 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { HERE, each, fetchOnce, read, write } from './fetch.js';
+import { HERE, ROOT, each, fetchOnce, read, write } from './fetch.js';
 import { layoutSteps } from '../viewer/step-layout.js';
 
 const run = promisify(execFile), found = read('readable.json', {}), list = read('booklets.json');
@@ -53,7 +53,7 @@ if (process.argv[1]?.endsWith('4-readable.js')) await each(process.argv.slice(2)
       try {
         if (fs.existsSync(kept)) scan = JSON.parse(zlib.gunzipSync(fs.readFileSync(kept)));
         else {
-          scan = JSON.parse((await run(process.execPath, ['scan-booklet.js', path.join(HERE, pdf), '--steps'], { cwd: HERE, maxBuffer: 1 << 29, timeout: 300_000 })).stdout);
+          scan = JSON.parse((await run(process.execPath, ['scan-booklet.js', path.join(HERE, pdf), '--steps'], { cwd: path.join(ROOT, 'viewer'), maxBuffer: 1 << 29, timeout: 300_000 })).stdout);
           fs.mkdirSync(path.dirname(kept), { recursive: true });
           fs.writeFileSync(kept, zlib.gzipSync(JSON.stringify(scan)));
         }
