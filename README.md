@@ -106,6 +106,10 @@ Press **Build this set** in the viewer. It reads the booklets first if that was 
 
 Building starts with the small parts: the assemblies in the boxes beside all steps that have no model yet, as those need nothing of the model (`place-step.js --parts`). The bar tells how many are ready, and **Next small part** opens the next one that has to be put together by hand. Look the finished ones over, because some come out wrong. Each is used when the building gets to its step.
 
+### When the model is turned on the page
+
+On most pages the model stands as it did in the step before, but it can be turned, or turned over so that its underside shows. `place-step.js` normally sees that from the colors and the turn sign. As a check it counts how many of the model's lines it finds on the page. If that is less than about a third, it looks from other sides, above and below, and changes sides only if another one finds far more lines. That can take a few minutes on a step. To look from a side of your own choice, use `--from <around>,<up>[,over[,<roll>]]`, in degrees.
+
 ### Settling an unsure step
 
 When a step has several likely places, or its best one does not match well enough, the build looks at the steps after it before it stops (`settle.js`):

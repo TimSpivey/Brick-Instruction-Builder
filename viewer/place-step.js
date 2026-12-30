@@ -1338,12 +1338,43 @@ if (hinged) {
 }
 
 // A piece can cover most of a model of a few pieces, so there the angle of the step before counts for more.
+// --from around,up[,over[,roll]]: look at the page from there, instead of from where the step before was seen.
+const from = option('--from')?.split(',');
+if (from) { before = [Number(from[0]), Number(from[1]), ...before.slice(2)]; wasOver = from[2] === 'over'; wasRoll = from[3]; signs.length = 0; }
+// Seen from the right side, mostly four in ten or more of the model's lines are on the page. With far fewer the model may be turned, or turned over, in a way that
+// the colors do not tell (steps 147 of booklet 2 and 14 of booklet 3 of 60494). Another side counts only when it finds far more of the lines.
+function betterSeen(view) {
+  const lines = (camera) => settle(whole, toWhole({ ...camera, aim: middle(built) }), built), now = lines(view.camera);
+  if (now.share >= 0.34) return view; // 36 to 39 in a hundred was right every time
+  const [around, up, perUnit, flat] = before, scale = perUnit * SCALE * large.f, usual = Math.abs(up - PARTS_VIEW[1]) < 4 ? PARTS_VIEW[1] : up, sides = [];
+  for (const over of [false, true]) {
+    const all = Array.from({ length: 32 }, (_, k) => lay(large, built, { around: around + k * 11.25, up: usual, scale, flat, aim: middle(built), over, roll: 0 }, colourOf, freshLabels)).sort((a, b) => b.score - a.score);
+    sides.push(...all.slice(0, 8));
+  }
+  const good = (list) => list.filter((s) => apart(s.camera.around, s.o.camera.around) < 6 && Math.abs(s.camera.up - s.o.camera.up) < 6 && Math.abs(s.camera.roll ?? 0) < 5).sort((a, b) => b.share - a.share);
+  let seen = good(sides.map((o) => ({ o, ...lines(o.camera) })));
+  // The picture can lean a little, mostly when it is seen from below, so the best sides get a few more beginnings.
+  if (!(seen[0]?.share >= 0.5)) {
+    const tops = [false, true].flatMap((over) => seen.filter((s) => !!s.o.camera.over === over).slice(0, 3));
+    seen = good([...seen, ...tops.flatMap(({ o }) => [-2, 0, 2].flatMap((by) => [-2.5, 0, 2.5].flatMap((roll) => [0.98, 1.01].map((size) => {
+      const near = lay(large, built, { ...o.camera, around: o.camera.around + by, roll, scale: scale * size }, colourOf, freshLabels);
+      return { o, ...lines(near.camera) };
+    }))))]);
+  }
+  const [best] = seen;
+  console.log(`  Only ${(100 * now.share).toFixed()}% of the model's lines are on the page from there. From elsewhere: ${seen.slice(0, 4).map((s) => `${s.camera.around.toFixed(1)}${s.o.camera.over ? ' from below' : ''} ${(100 * s.share).toFixed()}%`).join(', ')}`);
+  if (!best || best.share < 0.38 || best.share < now.share + 0.1) return view;
+  const camera = { ...toLarge(best.camera), over: best.o.camera.over };
+  camera.around = ((camera.around + 540) % 360) - 180;
+  return { ...best.o, camera };
+}
 let slow = flags.includes('--thorough') && !matches, view = matches ? matchedView() : threaded ? { camera: { ...toLarge(axleView), aim: middle(built) }, score: compare(large, built, toLarge(axleView), true) } : slow ? null : quickView();
 if (!threaded && !matches && !(ghost && begins && view?.score > 0.55) && (!view || (!settles && view.score < GOOD - (line ? before && built.length < 5 ? 0.2 : 0.1 : 0) && !view.lined))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
 console.log(`Already built, alone: ${angles(view)}`);
 // Seen from below, the insides of tubes and hollows are printed dark, which the drawing does not have.
 if (view.camera.over) large.labels = large.labels.map((v) => (v === DARK ? UNSURE : v));
 if ((line || matches || tilts.length) && !threaded) view.camera = settled(view.camera, built); // an axle alone has too few lines to measure by
+if (line && !threaded && !matches && !begins && !opening && !swung && before && !from && built.length >= 5) view = betterSeen(view);
 if (withRing) {
   whole.labels = withRing; large.labels = shrink(whole, largest).labels; hides(large);
   if (view.camera.over) large.labels = large.labels.map((v) => (v === DARK ? UNSURE : v));
@@ -1570,6 +1601,13 @@ if (line && !joins && units.length > 0 && units.every((u) => u.length === 1 && u
   if (first.length === units.length) {
     sets.push(first);
     for (const o of list) if (!first.includes(o) && sets.length < 5 && free(first.slice(0, -1), o)) sets.push([...first.slice(0, -1), o]);
+    // For a long list, every way to spread them over the best holes, not only another hole for the last one (step 10 of booklet 2 of 60494).
+    if (many) {
+      let ways = [[]];
+      for (let k = 0; k < units.length; k++) ways = ways.flatMap((w) => list.slice(0, 16).slice(w.length ? list.indexOf(w.at(-1)) + 1 : 0).filter((o) => free(w, o)).map((o) => [...w, o])).slice(0, 5000);
+      const told = new Set(sets.map((s) => s.map((o) => list.indexOf(o)).sort((x, y) => x - y).join()));
+      sets.push(...ways.filter((w) => !told.has(w.map((o) => list.indexOf(o)).join())).map((w) => ({ w, rank: w.reduce((sum, o) => sum + o.rank, 0) })).sort((x, y) => y.rank - x.rank).slice(0, 79 - sets.length).map((o) => o.w));
+    }
   }
   const mean = (set, of) => set.reduce((sum, o) => sum + o[of], 0) / set.length;
   if (sets.length && mean(first, 'follows') > (options[0]?.follows ?? 0) + 0.1) options = sets.map((set) => ({ ...judge({ model: [...built, ...set.flatMap((o) => o.model)], follows: mean(set, 'follows') }, view.camera), rank: set.reduce((sum, o) => sum + o.rank, 0), placed: set.map((o, unit) => ({ unit, q: 0, move: [0, 0, 0], frame: o.at, level: 'in a hole', covers: [], holds: [] })) }));
@@ -2049,7 +2087,12 @@ const askew = offStuds(best.model, best.model.slice(built.length))[0];
 if (askew) console.log(`NOT WRITTEN: the best answer has ${askew.piece.element} (${askew.piece.part}) turned ${askew.turn.toFixed(1)} degrees away from the piece it sits on`);
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
 if (wrongBefore) console.log(`NOT WRITTEN: this picture does not show ${wrongBefore.p.element} (${wrongBefore.p.part}) where step ${step - 1} has it, so look at that step first`);
-if (option('--answer')) { answer.places[0] = [...(begins || threaded || opening ? built : []), ...best.placed.flatMap((o) => eachSaved(moved(o.unit, o.q, o.move, o.frame)))].map(({ part, colour, at }) => ({ part, colour, at })); answer.done = true; answer.alone = Boolean(begins || threaded); answer.score = best.score; answer.fresh = best.fresh; answer.cover = best.cover ?? options[0]?.cover; answer.nextCover = options[1]?.cover; answer.refused = both ? 'both halves' : wrongBefore ? 'before' : askew ? 'askew' : doubt || null; tell(); }
+// How the step is seen on its page, as it goes into the model's file.
+function seenFrom(camera) {
+  const c = toWhole(camera);
+  return { around: c.around, up: c.up, scale: c.scale / SCALE, flat: c.flat ?? 0, over: !!c.over, roll: c.roll };
+}
+if (option('--answer')) { answer.places[0] = [...(begins || threaded || opening ? built : []), ...best.placed.flatMap((o) => eachSaved(moved(o.unit, o.q, o.move, o.frame)))].map(({ part, colour, at }) => ({ part, colour, at })); answer.done = true; answer.seen = seenFrom(best.camera); answer.alone = Boolean(begins || threaded); answer.score = best.score; answer.fresh = best.fresh; answer.cover = best.cover ?? options[0]?.cover; answer.nextCover = options[1]?.cover; answer.refused = both ? 'both halves' : wrongBefore ? 'before' : askew ? 'askew' : doubt || null; tell(); }
 if (both && !dry || (doubt || wrongBefore || askew) && !dry && !flags.includes('--accept')) process.exit(2);
 if (swung) built = swung.saved;
 if (!dry) {

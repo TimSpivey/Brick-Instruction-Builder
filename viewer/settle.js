@@ -46,7 +46,9 @@ export async function settle(set, booklet, step, { dry = false, minutes = 15, te
     if (!answer?.done || answer.alone || !options.length) return { settled: false, why: 'no likely places' };
     tell(`${options.length} likely places`);
 
-    const base = await readPlacements(prior, text), head = text.split(/\r?\n/).filter((l) => /^0 !(PRINTED|APART|STICKERS) /.test(l));
+    // The step can be seen from another side than the one before. The pages after it go on from there.
+    const v = answer.seen, turned = (l) => (v && l.startsWith('0 !PRINTED ') ? `${l.split(' ').slice(0, 3).join(' ')} ${v.around.toFixed(2)} ${v.up.toFixed(2)} ${v.scale.toFixed(5)} ${l.split(' ').slice(6, 8).join(' ')} ${v.flat.toFixed(6)}${v.over ? ' over' : ''}${v.roll !== undefined ? ` roll ${v.roll.toFixed(2)}` : ''}` : l);
+    const base = await readPlacements(prior, text), head = text.split(/\r?\n/).filter((l) => /^0 !(PRINTED|APART|STICKERS) /.test(l)).map(turned);
     const folder = (i) => { const f = path.join(temp, String(i)); if (!fs.existsSync(f)) { fs.mkdirSync(f); fs.writeFileSync(path.join(f, name(step)), [`0 Step ${step} of ${booklet}`, `0 Name: ${name(step)}`, ...head, ...[...base, ...options[i].map(rowOf)].flatMap((r) => [`1 ${r}`, '0 STEP']), ''].join('\n')); } return f; };
     const pages = await Promise.all([step, step + 1, ...(follows(step + 2) ? [step + 2] : [])].map(async (n) => {
       const file = path.join(temp, `rank-${n}.json`);
