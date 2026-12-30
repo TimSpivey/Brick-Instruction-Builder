@@ -32,7 +32,7 @@ export async function addedBy(files, step) {
   if (!alone && !from) return null;
   const before = from ? await readPlacements(from, fs.readFileSync(from, 'utf8')) : [], { fresh } = compare(before, now);
   const seen = text.match(/^0 !PRINTED (.*)$/m)?.[1], numbers = seen?.split(' ').slice(0, 7).map(Number);
-  return { file, hand, alone, joins, printed: numbers && Object.assign(numbers, { over: / over\b/.test(seen), roll: Number(seen.match(/ roll (\S+)/)?.[1] ?? 0) }), before: before.map(pieceOf), fresh: fresh.map(pieceOf) };
+  return { file, hand, alone, joins, left: hand ? [...text.matchAll(/^0 \/\/ Left out: (\w+)/gm)].map((m) => m[1]) : [], printed: numbers && Object.assign(numbers, { over: / over\b/.test(seen), roll: Number(seen.match(/ roll (\S+)/)?.[1] ?? 0) }), before: before.map(pieceOf), fresh: fresh.map(pieceOf) };
 }
 
 // How many pieces of the answer are where they were put by hand. A piece that looks the same turned is right either way.
@@ -57,11 +57,11 @@ export function agreement(mine, theirs, alone) {
   return most;
 }
 
-function run(set, booklet, step, minutes, paint = null) {
+function run(set, booklet, step, minutes, paint = null, left = []) {
   const out = path.join(os.tmpdir(), `practice-${process.pid}-${path.basename(booklet, '.pdf')}-${step}.json`), begun = Date.now();
   if (paint) fs.writeFileSync(`${out}.paint`, JSON.stringify(paint));
   return new Promise((done) => {
-    const child = spawn(process.execPath, ['place-step.js', set, booklet, String(step), '--answer', out, ...(paint ? ['--paint', `${out}.paint`, ...(process.argv.includes('--keep-line') ? ['--keep-line'] : [])] : [])], { cwd: HERE, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['place-step.js', set, booklet, String(step), '--answer', out, ...(left.length ? ['--left', left.join()] : []), ...(paint ? ['--paint', `${out}.paint`, ...(process.argv.includes('--keep-line') ? ['--keep-line'] : [])] : [])], { cwd: HERE, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it has ended already */ }
     let text = '', late = false;
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { text += d; });
@@ -85,7 +85,7 @@ export async function practice(set, { steps = null, all = false, workers = 3, mi
   const results = [], todo = [...list];
   await Promise.all(Array.from({ length: workers }, async () => {
     for (let s; (s = todo.shift());) {
-      const { answer, text, late, seconds } = await run(set, s.booklet, s.step, minutes, paint && s.printed ? readPaint(paintFile(ROOT, set, s.booklet, s.step)) ?? brushed(s.before, s.fresh, Object.assign(s.printed, { aim: middle([...s.before, ...s.fresh]) })) : null), n = s.fresh.length, right = (answer?.places ?? []).map((p) => (p.length === n ? agreement(p, s.fresh, s.alone) : Math.min(n - 1, agreement(p, s.fresh, s.alone))));
+      const { answer, text, late, seconds } = await run(set, s.booklet, s.step, minutes, paint && s.printed ? readPaint(paintFile(ROOT, set, s.booklet, s.step)) ?? brushed(s.before, s.fresh, Object.assign(s.printed, { aim: middle([...s.before, ...s.fresh]) })) : null, s.left), n = s.fresh.length, right = (answer?.places ?? []).map((p) => (p.length === n ? agreement(p, s.fresh, s.alone) : Math.min(n - 1, agreement(p, s.fresh, s.alone))));
       const at = right.indexOf(n), sure = answer?.done && !answer.refused;
       const why = late ? 'took too long' : (text.match(/^NOT WRITTEN: (.*)$/m) ?? text.match(/^(?:\w*Error): (.*)$/m) ?? [])[1] ?? null;
       const r = { booklet: s.booklet, step: s.step, hand: s.hand, result: at === 0 ? (sure ? 'right' : 'unsure') : sure ? 'wrong' : at > 0 ? 'listed' : 'missed', pieces: n, right: Math.max(0, right[0] ?? 0), why: at === 0 && sure ? null : why, seconds, ...(answer?.clues && { clues: answer.clues.map(({ pieces, ...c }) => ({ ...c, count: pieces.length, of: n, right: agreement(pieces, s.fresh, s.alone) })) }) };

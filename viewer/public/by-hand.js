@@ -32,15 +32,15 @@ export function createByHand(source, view) {
       const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9), reach: n[9] ?? undefined, ...(n[10] && { axle: true }), ...(n[11] && { free: true }) }))])), cut = read(answer.connectors), edges = read(answer.corners);
       const dotsOf = (pieces) => openOnly(pieces.flatMap((p) => cut.get(p.part).map((c) => ({ ...moveConnector(p.at, c), host: p.at }))));
       const cornersOf = (pieces) => pieces.flatMap((p) => (edges.get(p.part) ?? []).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
-      const items = answer.items.map((i) => ({ ...i, was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
+      const items = answer.items.map((i) => ({ ...i, omit: !i.at && (!!i.left || !!answer.exists), was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
       view.clearUnits(); // loose pieces of what was open before have the same numbers
       await view.open(answer.base);
       if (mine !== turn) return;
       small ??= createModelView($('hand-stage'));
-      session = { ...answer, options, items, baseDots: dotsOf(answer.base.pieces), baseCorners: cornersOf(answer.base.pieces), current: items.find((i) => !i.at) ?? items[0], chosen: null, showing: -1, dirty: false, into: null, saving: false };
+      session = { ...answer, options, items, baseDots: dotsOf(answer.base.pieces), baseCorners: cornersOf(answer.base.pieces), current: items.find(toDo) ?? items[0], chosen: null, showing: -1, dirty: false, into: null, saving: false };
       // A new model starts with its largest piece, as the others mostly go on that. Another one can be put first instead.
       // The first of several small pictures shows only some of the pieces, so there the user takes one.
-      if (!answer.base.pieces.length && items.length && !items.some((i) => i.at) && !(answer.small && answer.pictures.length > 1)) { session.current = items.reduce((a, b) => (spread(b) > spread(a) ? b : a)); session.current.at = EYE; session.dirty = true; session.current = items.find((i) => !i.at) ?? session.current; }
+      if (!answer.base.pieces.length && items.length && !items.some((i) => i.at || i.omit) && !(answer.small && answer.pictures.length > 1)) { session.current = items.reduce((a, b) => (spread(b) > spread(a) ? b : a)); session.current.at = EYE; session.dirty = true; session.current = items.find(toDo) ?? session.current; }
       await Promise.all(items.map((i) => view.setUnit(i.id, i.text, i.at, i === session.current)));
       if (!answer.base.pieces.length) view.resetView();
       say('');
@@ -48,13 +48,15 @@ export function createByHand(source, view) {
       if (told) { $('hand-text').textContent = `${told} ${$('hand-text').textContent}`; told = ''; }
     } catch (e) { if (mine !== turn) return; say(`This step cannot be placed by hand: ${e.message}.`.replace(/\.\.$/, '.')); render(); }
   }
+  // A piece can be left out on purpose, such as loose food that nothing holds. The step is complete without it.
+  const toDo = (i) => !i.at && !i.omit;
   const spread = (item) => [0, 2].reduce((area, k) => { const v = item.dots.map((d) => d.at[k]); return v.length ? area * (Math.max(...v) - Math.min(...v) + 20) : 0; }, 1);
   // With nothing on the canvas there is no stud to click, so the first piece just goes there.
   const nothingYet = () => !session.base.pieces.length && !session.items.some((i) => i.at);
   function begin() {
     move(EYE);
     view.resetView();
-    const next = session.items.find((i) => !i.at);
+    const next = session.items.find(toDo);
     say('');
     if (next) hold(next); else redo();
   }
@@ -155,7 +157,7 @@ export function createByHand(source, view) {
   }
   function move(at, pairs = []) {
     const { current } = session;
-    Object.assign(current, { at, pairs });
+    Object.assign(current, { at, pairs, omit: false });
     session.dirty = true;
     view.setUnit(current.id, current.text, at, true);
     check();
@@ -228,6 +230,16 @@ export function createByHand(source, view) {
     else move(pairs.some((p) => p.mine.kind === 'corner') ? fromCorners(pairs.map((p) => p.met), current.at, pairs[0].theirs.host).at : pairs.length === 1 ? fromOne(pairs[0].met, current.at, pairs[0].theirs.host) : fromMany(pairs.map((p) => p.met)).at, pairs);
     redo();
   };
+  $('hand-omit').onclick = () => {
+    const { current } = session, omit = !current.omit;
+    Object.assign(current, { at: null, pairs: [], omit });
+    view.setUnit(current.id, current.text, null, true);
+    Object.assign(session, { dirty: true, into: null, chosen: null });
+    asked++;
+    say('');
+    const next = omit && session.items.find(toDo);
+    if (next) hold(next); else redo();
+  };
   $('hand-off').onclick = () => { const { current } = session; Object.assign(current, { at: null, pairs: [] }); view.setUnit(current.id, current.text, null, true); session.dirty = true; session.into = null; session.chosen = null; asked++; redo(); };
   for (const [id, by] of [['hand-place-before', -1], ['hand-place-next', 1]]) $(id).onclick = () => show((session.showing + by + session.places.length) % session.places.length);
   // One of the likely places: it says where every piece of the step goes.
@@ -271,10 +283,10 @@ export function createByHand(source, view) {
   $('hand-alone').onchange = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) { $('hand-alone').checked = session.alone; return; } start({ alone: $('hand-alone').checked ? 'yes' : 'no' }); };
   $('hand-join').onclick = () => { if (session.dirty && session.items.some((i) => i.at) && !sureToDrop()) return; start(session.joining ? {} : { join: 'yes' }); };
   $('hand-split').onclick = async () => {
-    const at = session.items.flatMap((i) => i.pieces.map((p) => i.at && combine(i.at, p.at))), { options } = session, { dirty } = session;
+    const omitted = session.items.flatMap((i) => i.pieces.map(() => i.omit)), at = session.items.flatMap((i) => i.pieces.map((p) => i.at && combine(i.at, p.at))), { options } = session, { dirty } = session;
     await start({ ...options, split: '' });
     if (session?.items.length !== at.length) return;
-    session.items.forEach((i, k) => { i.at = at[k]; view.setUnit(i.id, i.text, i.at, i === session.current); });
+    session.items.forEach((i, k) => { i.at = at[k]; i.omit = omitted[k]; view.setUnit(i.id, i.text, i.at, i === session.current); });
     session.dirty = dirty;
     redo();
   };
@@ -305,7 +317,7 @@ export function createByHand(source, view) {
   }
   $('hand-cancel').onclick = () => { if (sureToDrop()) close(); };
   $('hand-save').onclick = async () => {
-    const s = session, body = { ...(s.small && { small: s.small }), ...(s.options.alone || s.alone ? { alone: s.alone } : {}), ...('split' in s.options && { split: true }), ...('join' in s.options && { join: true }), stamp: s.stamp, places: s.items.map((i) => i.at), ...(s.items.every((i) => i.at) && { check: true }) };
+    const s = session, body = { ...(s.small && { small: s.small }), ...(s.options.alone || s.alone ? { alone: s.alone } : {}), ...('split' in s.options && { split: true }), ...('join' in s.options && { join: true }), stamp: s.stamp, places: s.items.map((i) => i.at), leave: s.items.map((i) => !!i.omit), ...(!s.items.some(toDo) && { check: true }) };
     s.saving = true;
     say(s.small ? 'Saving…' : 'Saving, and finding how the model stands on the page. This can take a minute…');
     render();
@@ -325,7 +337,7 @@ export function createByHand(source, view) {
   function render() {
     source.changed();
     const s = session, item = s?.current;
-    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slot', 'hand-slide', 'hand-back', 'hand-off', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
+    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slot', 'hand-slide', 'hand-back', 'hand-off', 'hand-omit', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
     pictures();
     $('hand-piece').hidden = !item;
     $('hand-piece').classList.toggle('wide', item?.pieces.length > 6); // a whole part of the model needs room for its studs
@@ -341,17 +353,19 @@ export function createByHand(source, view) {
     $('hand-items').hidden = false;
     $('hand-items').replaceChildren(...s.items.map((i, n) => {
       const button = make('button', { type: 'button', disabled: s.saving, title: i.name, onclick: () => { say(''); hold(i); } },
-        i.picture ? make('img', { src: `/data/${encodeURIComponent(source.set)}/pieces/${encodeURIComponent(i.picture)}`, alt: '' }) : '', make('span', { textContent: s.items.length > 1 ? `${n + 1}. ${i.name}` : i.name }), make('span', { className: i.at ? 'state checked' : 'state', textContent: i.at ? 'Placed' : 'Not placed' }));
+        i.picture ? make('img', { src: `/data/${encodeURIComponent(source.set)}/pieces/${encodeURIComponent(i.picture)}`, alt: '' }) : '', make('span', { textContent: s.items.length > 1 ? `${n + 1}. ${i.name}` : i.name }), make('span', { className: i.at ? 'state checked' : 'state', textContent: i.at ? 'Placed' : i.omit ? 'Left out' : 'Not placed' }));
+      button.classList.toggle('omitted', !!i.omit);
       button.setAttribute('aria-pressed', i === item);
       return button;
     }));
-    const { chosen } = s, sits = item.at ? joined(standing(item), others()) : 0, last = s.items.every((i) => i.at);
+    const { chosen } = s, sits = item.at ? joined(standing(item), others()) : 0, last = !s.items.some(toDo);
     const same = !!item.at && sharesHole(standing(item), others()), overlaps = !!item.at && (!!s.into || same);
     if (overlaps && s.warned !== item) { s.warned = item; $('hand-move').open = true; } // opened once for a piece, it can be closed again
     if (!overlaps && s.warned === item) s.warned = null;
     const where = item.at ? `${sits ? ` It is joined in ${count(sits, 'place')}.` : item.pairs.some((p) => p.mine.kind === 'corner') ? '' : ' It is not joined to anything yet.'}${s.into ? ` It goes ${s.into.depth.toFixed(0)} units into another piece (${s.into.name}).` : same ? ' It is in the same spot as another piece.' : ''}${overlaps ? ' Move and turn can shift it.' : ''}${item.pairs.length === 1 && item.pairs[0].plain && slots(item.pairs[0].plain.find((c) => c.kind === 'peg') ?? item.pairs[0].plain[0]).length > 1 ? ' This pin is long: press Other position on pin to move it along.' : ''}` : '';
     const only = item.at && item.pairs.length === 1 ? item.pairs[0] : null, clip = only && inClip(only), reach = only && round(only) ? roomOf(only) : 0, over = only && !clip && !!otherEnd(only);
     if (!message) $('hand-text').textContent = chosen ? `Now click the ${chosen.dot.kind === 'corner' ? 'corner' : isStud(chosen.dot) ? 'recess' : nameOf(chosen.dot) === 'recess' ? 'stud' : ['hole', 'clip'].includes(nameOf(chosen.dot)) ? 'pin or bar' : 'clip or hole'} it goes with on the ${chosen.side === 'piece' ? 'model' : 'piece at the left'}.`
+      : item.omit ? 'This piece is left out, and the step is complete without it. Changed your mind? Press Put it back.'
       : nothingYet() ? 'Nothing stands here yet. Choose the piece to begin with, then press Start with this piece. The others go on that one.'
       : item.byCorner && item.corners.length ? !item.at || !item.pairs.length ? `Click a corner on the piece at the left, then the corner of the model it should touch.${where}` : `${item.pairs.length === 1 ? 'Is it turned the wrong way? Press Turn a quarter, or click a second pair of corners to set the turn.' : `${item.pairs.length} pairs agree.`}${where}`
       : !item.dots.length ? `This piece has no studs or recesses. Press Use corners, or use Move and turn.${where}`
@@ -387,9 +401,12 @@ export function createByHand(source, view) {
     $('hand-place-before').disabled = $('hand-place-next').disabled = s.saving;
     $('hand-stage-below').textContent = belowSmall ? 'From above' : 'From below';
     $('hand-below').textContent = below ? 'From above' : 'From below';
-    const missing = s.items.filter((i) => !i.at).length;
-    $('hand-save').textContent = last || missing === s.items.length ? (s.small ? `Save ${s.pictures[s.small - 1].name}` : 'Lock in this position') : `Save ${s.small ? `${s.pictures[s.small - 1].name} ` : ''}without ${count(missing, 'piece')}`;
-    $('hand-save').disabled = s.saving || (s.small ? s.stepExists : missing === s.items.length) || !s.dirty;
+    const missing = s.items.filter(toDo).length, placed = s.items.some((i) => i.at);
+    $('hand-omit').hidden = item.pieces.length > 1 || !!s.small && !s.canLeave;
+    $('hand-omit').textContent = item.omit ? 'Put it back' : 'Leave out';
+    $('hand-omit').disabled = s.saving;
+    $('hand-save').textContent = last || !placed ? (s.small ? `Save ${s.pictures[s.small - 1].name}` : 'Lock in this position') : `Save ${s.small ? `${s.pictures[s.small - 1].name} ` : ''}without ${count(missing, 'piece')}`;
+    $('hand-save').disabled = s.saving || (s.small ? s.stepExists : !placed) || !s.dirty;
     $('hand-cancel').disabled = s.saving;
     $('hand-note').textContent = s.small ? s.stepExists ? 'This step has its model already. Here you can only look. Whole step changes the model.' : missing ? 'Place only what this picture adds. The other pieces come in the next ones.' : '' : s.exists && s.later && s.dirty ? `${count(s.later, 'later step')} ${s.later === 1 ? 'has' : 'have'} a model already. A piece that you move here moves there too, but what was built on it stays where it is.` : '';
   }

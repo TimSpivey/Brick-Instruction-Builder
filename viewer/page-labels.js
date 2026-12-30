@@ -22,13 +22,15 @@ export function redArrows({ width: w, height: h, data: d }, mine, inside, least)
   const list = [];
   // The rims of a piece mix with the page, and what is a paler shade of a piece is no ink either (step 157).
   mine = [...mine, ...mine.filter((c) => Math.max(...c) - Math.min(...c) > 60).flatMap((c) => [0.15, 0.3, 0.45].map((t) => c.map((v) => v + (235 - v) * t)))];
-  for (let i = 0; i < w * h; i++) if (inside(i % w, Math.floor(i / w)) && arrowInk(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) && mine.every((c) => Math.hypot(d[i * 4] - c[0], d[i * 4 + 1] - c[1], d[i * 4 + 2] - c[2]) > 45)) list.push(i);
+  // A light blue piece is about as blue as that ink, and its sides are printed in more shades than others (the fridge on page 73 of booklet 1 of 60494).
+  const apart = new Map(mine.map((c) => [c, c[0] < 110 && c[1] > 130 && c[2] > 160 && c[1] > c[0] + 60 ? 85 : 45])), other = (r, g, b) => mine.every((c) => Math.hypot(r - c[0], g - c[1], b - c[2]) > (b > g ? apart.get(c) : 45));
+  for (let i = 0; i < w * h; i++) if (inside(i % w, Math.floor(i / w)) && arrowInk(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) && other(d[i * 4], d[i * 4 + 1], d[i * 4 + 2])) list.push(i);
   if (list.length < least) return [];
   // The ink is not the same everywhere, so what is about as green or blue and lies against it belongs to it.
   const seen = new Set(list);
   for (let n = 0; n < list.length; n++) for (const j of [list[n] - 1, list[n] + 1, list[n] - w, list[n] + w]) {
     const [r, g, b] = [0, 1, 2].map((k) => d[j * 4 + k]);
-    if (!seen.has(j) && Math.max(g, b) > r + 60 && g > r + 30 && mine.every((c) => Math.hypot(r - c[0], g - c[1], b - c[2]) > 45)) { seen.add(j); list.push(j); }
+    if (!seen.has(j) && Math.max(g, b) > r + 60 && g > r + 30 && other(r, g, b)) { seen.add(j); list.push(j); }
   }
   // Their soft edges as well, or those tie a lifted piece to the model.
   const paint = [...list];

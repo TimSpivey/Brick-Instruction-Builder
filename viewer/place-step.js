@@ -25,7 +25,7 @@ import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, redGla
 import { paintedOver, readPaint, ringed, snapped } from './paint.js';
 import { learned, lessonsLearned, refused, sureness } from './judge.js';
 import { pictures as findPictures } from './page-pictures.js';
-import { signsBy } from './find-substeps.js';
+import { signsBy, smallPictures } from './find-substeps.js';
 import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
 import { tilted as swungGlass, windowOf } from './windows.js';
 import { buildAssembly, swingDoor, windowIn } from './assembly.js';
@@ -84,12 +84,15 @@ const inRegion = ([l, t, r, b]) => (l + r) / 2 > region.rect[0] && (l + r) / 2 <
 let callouts = scan.pieces.filter((p) => p.page === region.page && inRegion(p.rect));
 // --without <element,element>: goes on without pieces that the parts library does not have, or that hang from those.
 const without = flags.includes('--without') ? flags[flags.indexOf('--without') + 1].split(',') : [];
+// Pieces that the user leaves out on purpose, one for each time they are listed: from Place by hand, or for practice with --left <element,element>.
+const leaves = flags.includes('--left') ? flags[flags.indexOf('--left') + 1].split(',') : flags.includes('--blind') || flags.includes('--answer') ? [] : readSubsteps(ROOT, set, booklet, step)?.left ?? [];
 let pieces = callouts.flatMap((c) => {
   const element = fixed.elements?.[c.picture] ?? c.element;
   if (without.includes(element)) return [];
   if (!parts[element]) throw new Error(`No LDraw part for ${element}`);
   return Array(c.quantity).fill({ element, picture: c.picture, part: parts[element].part, colour: parts[element].colour });
 });
+for (const e of leaves) { const k = pieces.findIndex((p) => p.element === e); if (k >= 0) { pieces.splice(k, 1); without.push(e); console.log(`Left out by hand: ${e} (${parts[e]?.number ?? 'unknown'})`); } }
 if (partsOnly && (opening || !pieces.length || pieces.some((p) => !p.part))) { console.log('No small parts in this step'); process.exit(0); }
 if (opening && !given && (pieces.length < 1 || pieces.length > 2)) throw new Error(`Step ${step} has ${pieces.length} new pieces, which this cannot handle yet`);
 
@@ -319,7 +322,7 @@ function keepingEach(photos, pieces, build) {
     const missed = own.findIndex((p) => p.nothing);
     if (made?.left.length && missed >= 0) console.log(`Picture ${first + missed + 1} adds a piece, and none was found`);
     if (!dry && (photos.length > 1 || partsOnly || keptOnes)) {
-      writeSubsteps(ROOT, set, booklet, step, { pictures: [...smallOnes, ...(keptOnes?.pictures.filter((p) => p.box > box) ?? [])] }); // those of the boxes after it stay as they were
+      writeSubsteps(ROOT, set, booklet, step, { ...(keptOnes?.left?.length && { left: keptOnes.left }), pictures: [...smallOnes, ...(keptOnes?.pictures.filter((p) => p.box > box) ?? [])] }); // those of the boxes after it stay as they were
       photos.forEach((image, i) => { const c = createCanvas(image.width, image.height); c.getContext('2d').putImageData(image, 0, 0); fs.writeFileSync(imageFile(ROOT, set, own[i].image), c.toBuffer('image/png')); });
     }
   }
@@ -353,13 +356,14 @@ if (!opening && !joins && regions.length > 1) {
     const images = (await findPictures(page, height, pdfjs.OPS)).images.filter((r) => inRegion(r) && (r[2] - r[0]) * (r[3] - r[1]) > 900);
     const numbers = [...new Map((await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 18).map((t) => [Number(t.str), [t.transform[4], height - t.transform[5]]])).entries()].sort((a, b) => a[0] - b[0]);
     // Each number stands to the left of its picture. A glow around the last one is a larger picture that reaches back past the number.
-    return { numbers, shown: numbers.map(([, [x, y]]) => [x + 5, x - 5].map((from) => images.filter((r) => r[0] > from && r[1] < y + 15 && r[3] > y - 20).sort((a, b) => a[0] - b[0])[0]).find(Boolean)).map((r, i, all) => {
-      // Or well to the left of it, where a door swings into its frame: then what was found belongs to the next number (step 62 of build 2 of booklet 1 of 60494).
-      const [, [x, y]] = numbers[i], next = numbers[i + 1]?.[1];
-      if (!r || !next || Math.abs(next[1] - y) > 20 || r[0] < next[0] - 5) return r;
-      const size = (b) => (b[2] - b[0]) * (b[3] - b[1]);
-      return images.filter((b) => b[0] <= x - 5 && b[2] > x && b[2] < r[0] && b[1] < y + 15 && b[3] > y - 20 && !(all[i - 1] && b[0] < all[i - 1][2])).sort((a, b) => size(b) - size(a))[0] ?? r;
-    }) }; // it can also begin right under its number (step 27 of booklet 4)
+    const shown = numbers.map(([, [x, y]]) => [x + 5, x - 5].map((from) => images.filter((r) => r[0] > from && r[1] < y + 15 && r[3] > y - 20).sort((a, b) => a[0] - b[0])[0]).find(Boolean)); // it can also begin right under its number (step 27 of booklet 4)
+    // Two numbers with one picture: one of them has its own well to the left of it or further down (steps 62 and 63 of build 2 of booklet 1 of 60494). All together tell which.
+    if (new Set(shown).size < shown.length) {
+      const texts = (await page.getTextContent()).items.map((t) => ({ s: t.str.trim(), size: t.height, x: t.transform[4], y: height - t.transform[5] })), own = smallPictures(texts, await findPictures(page, height, pdfjs.OPS), page.getViewport({ scale: 1 }).width, height).filter((o) => !o.box);
+      const each = numbers.map(([n]) => own.find((o) => o.n === n)?.rect);
+      if (each.every(Boolean)) return { numbers, shown: each };
+    }
+    return { numbers, shown };
   };
   const cut = async (shown) => {
     const signs = await signsAt(shown);
@@ -1846,6 +1850,13 @@ if (paintedMask) {
   const worth = (o) => o.cover + (o.rank ?? o.score) / 4;
   if (withRing || options[0]?.follows != null) options.sort((a, b) => worth(b) - worth(a));
   console.log(`Covers what was painted: ${options.slice(0, 5).map((o) => o.cover.toFixed(3)).join(', ')}`);
+}
+// On a turned half the studs do not lie on whole units, so one place comes up as several a unit apart. Put back on the studs they are the same (step 64 of
+// build 2 of booklet 1 of 60494).
+if (swung && options.length > 1) {
+  const back = (o) => o.placed.flatMap((p) => eachSaved(moved(units[p.unit], p.q, p.move, p.frame)));
+  const first = back(options[0]), same = (o) => { const list = back(o); return list.length === first.length && list.every((p, i) => p.part === first[i].part && p.at.every((v, k) => Math.abs(v - first[i].at[k]) < 0.1)); };
+  options = options.filter((o, i) => !i || !same(o));
 }
 let best = options[0];
 const tried = line ? tries : slow ? [0, 1, 2, 3].flatMap(spots).length : options.length;

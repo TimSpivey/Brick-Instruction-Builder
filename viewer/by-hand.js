@@ -85,7 +85,8 @@ async function look(set, booklet, step, alone, split, join, small) {
 
   let base = { rows: [], inner: new Map(), all: [] }, items = wanted;
   // What the small pictures of this step lead to, once that is known, goes on the model as one.
-  if (!now) for (const list of finished(readSubsteps(ROOT, set, booklet, step))) {
+  const kept0 = now ? null : readSubsteps(ROOT, set, booklet, step);
+  if (!now) for (const list of finished(kept0)) {
     // A part that is needed twice ("2x") is offered twice.
     const parts = [];
     for (let left = [...items]; list.length > 1 || !parts.length;) {
@@ -100,6 +101,7 @@ async function look(set, booklet, step, alone, split, join, small) {
     const alone = (i) => i.pieces.length === 1 && !i.at, glass = alone(frame) && items.find((i) => alone(i) && windowOf(frame.pieces[0].part, i.pieces[0].part));
     if (glass) items = items.filter((i) => i !== glass).map((i) => (i === frame ? { ...frame, window: true, pieces: [...frame.pieces, ...glass.pieces] } : i));
   }
+  if (!now) items = omitted(items, kept0?.left);
   const elementFor = (p) => wanted.find((w) => w.pieces[0].part === p.part && w.pieces[0].colour === p.colour);
   const asOne = (list) => ({ picture: null, pieces: list.map((p) => ({ ...p, at: combine(inverse(list[0].at), p.at) })), at: null });
   if (joins && !none && !joined) {
@@ -116,7 +118,7 @@ async function look(set, booklet, step, alone, split, join, small) {
     // Each row is a piece or an assembly, held as it was when it was placed: its first piece at the origin.
     const unit = ({ list, row }) => ({ row, picture: list.length === 1 ? elementFor(list[0])?.picture : null, pieces: list.map((p) => ({ ...p, at: combine(inverse(list[0].at), p.at) })), at: list[0].at });
     items = (joins && mine.length ? [{ list: mine.flatMap((m) => m.list) }] : mine).map(unit);
-    for (const [, e] of now.text.matchAll(/^0 \/\/ Left out: (\w+)/gm)) { const w = wanted.find((o) => o.element === e); if (w) items.push({ ...w }); }
+    for (const [, e] of now.text.matchAll(/^0 \/\/ Left out: (\w+)/gm)) { const w = wanted.find((o) => o.element === e); if (w) items.push({ ...w, left: true }); }
   } else {
     if (before) base = await open(before.file, before.text);
     if (joins) { const all = (await readPlacements(prior.file, prior.text)).map(pieceOf); items = [{ picture: null, pieces: all.map((p) => ({ ...p, at: combine(inverse(all[0].at), p.at) })), at: null }]; }
@@ -127,6 +129,9 @@ async function look(set, booklet, step, alone, split, join, small) {
   const kept = base.rows.filter((r, i, all) => !HEAD.test(r.row) && !(/^0 STEP/.test(r.row) && !all.slice(0, i).findLast((o) => o.pieces.length || /^0 STEP/.test(o.row))?.pieces.length));
   return { files, wanted, joinsApart: waiting.length > 0 && !none, base: { ...base, rows: kept }, items, joins, alone, apart, unknown, now, prior, before, regions, stamp: stampOf(`${now?.text ?? ''}|${before?.text ?? ''}|${prior?.text ?? ''}`), stuck: before?.text.match(/^0 !STICKERS .*$/m)?.[0] };
 }
+
+// The pieces that were left out on purpose, one for each time they are in the list.
+const omitted = (items, left = []) => { const list = [...left]; return items.map((i) => { const k = i.element && i.pieces.length === 1 && !i.at ? list.indexOf(i.element) : -1; if (k < 0) return i; list.splice(k, 1); return { ...i, left: true }; }); };
 
 // One small picture of a step: on what the picture before it leads to go the pieces that this one adds.
 async function lookSmall(set, booklet, step, small) {
@@ -141,7 +146,7 @@ async function lookSmall(set, booklet, step, small) {
   for (const p of base) take(wanted, p);
   const items = [], had = [...(own.pieces ?? [])].filter((p) => !base.some((b) => b.element === p.element && b.at.every((v, k) => Math.abs(v - p.at[k]) < 0.01)));
   for (const p of had) { const w = take(wanted, p); if (w) items.push({ ...w, at: p.at }); }
-  items.push(...wanted.map((w) => ({ ...w, at: null })));
+  items.push(...omitted(wanted.map((w) => ({ ...w, at: null })), all.left));
   return { ...mine, all, own, base, items, stamp: stampOf(JSON.stringify(all)) };
 }
 const smallNames = (set, booklet, step, all) => { const names = smallNamesOf(set, booklet, step, all?.pictures ?? []); return (all?.pictures ?? []).map((p, k) => ({ name: names[k].name, image: p.image, state: p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : p.nothing ? 'missed' : 'none' })); };
@@ -161,7 +166,7 @@ export async function handSession({ set, booklet, step, alone, split, small, joi
     return {
       base: { ...await pack(mine.base.map(line).join('\n') || '0 Empty'), pieces: mine.base.map((p) => ({ ...p, piece: line(p).slice(2) })) },
       items: await Promise.all(mine.items.map(async (i, n) => ({ ...i, id: n, name: await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
-      connectors: join, corners: edges, places: [], alone: false, canStart: false, unknown: mine.unknown, stamp: mine.stamp, exists: false, joins: false, later: 0,
+      connectors: join, corners: edges, places: [], alone: false, canStart: false, unknown: mine.unknown, stamp: mine.stamp, exists: false, joins: false, later: 0, canLeave: true,
       small, pictures: smallNames(set, booklet, step, mine.all), stepExists: !!mine.now,
     };
   }
@@ -211,8 +216,8 @@ const writeWhole = async (file, text) => { await fsp.mkdir(path.dirname(file), {
 
 // body: { set, booklet, step, alone, split, stamp, places }: where each item goes, or null for one that is left out.
 // "by" is for a program that places them instead: how the step came to be, for its file.
-export async function saveByHand({ set, booklet, step, alone, split, stamp, places, small, join }, by = 'Placed by hand in the viewer') {
-  if (small) return saveSmall({ set, booklet, step, small, stamp, places });
+export async function saveByHand({ set, booklet, step, alone, split, stamp, places, leave, small, join }, by = 'Placed by hand in the viewer') {
+  if (small) return saveSmall({ set, booklet, step, small, stamp, places, leave });
   const mine = await look(set, booklet, step, alone, split, join), { base, items, files, now } = mine;
   if (stamp !== mine.stamp) throw bad('The model has just changed. Close this and start again');
   if (!Array.isArray(places) || places.length !== items.length || !places.every((p) => p === null || isAt(p))) throw bad('Bad places');
@@ -249,7 +254,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
 }
 
 // What one small picture leads to. The pictures after it in the same box have to be done again, as they go on from here.
-async function saveSmall({ set, booklet, step, small, stamp, places }) {
+async function saveSmall({ set, booklet, step, small, stamp, places, leave }) {
   const { all, own, base, items, now, prior, files, stamp: is } = await lookSmall(set, booklet, step, small);
   if (stamp !== is) throw bad('This picture has just changed. Close this and start again');
   if (now) throw bad('This step has its model already. Change that one with Whole step');
@@ -257,6 +262,7 @@ async function saveSmall({ set, booklet, step, small, stamp, places }) {
   if (!base.length && places.every((p) => p === null)) throw bad('No piece is placed yet');
   own.pieces = [...base, ...items.flatMap((i, k) => (places[k] ? [{ part: i.pieces[0].part, colour: i.pieces[0].colour, element: i.element, at: places[k] }] : []))];
   own.by = 'hand';
+  if (Array.isArray(leave)) all.left = items.flatMap((i, k) => (leave[k] === true && !places[k] ? [i.element] : []));
   delete own.nothing;
   const after = all.pictures.slice(small).filter((p) => p.box === own.box);
   for (const p of after) { p.pieces = null; delete p.by; delete p.nothing; }
