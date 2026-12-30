@@ -337,7 +337,13 @@ if (!opening && !joins && regions.length > 1) {
     const images = (await findPictures(page, height, pdfjs.OPS)).images.filter((r) => inRegion(r) && (r[2] - r[0]) * (r[3] - r[1]) > 900);
     const numbers = [...new Map((await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 18).map((t) => [Number(t.str), [t.transform[4], height - t.transform[5]]])).entries()].sort((a, b) => a[0] - b[0]);
     // Each number stands to the left of its picture. A glow around the last one is a larger picture that reaches back past the number.
-    return { numbers, shown: numbers.map(([, [x, y]]) => [x + 5, x - 5].map((from) => images.filter((r) => r[0] > from && r[1] < y + 15 && r[3] > y - 20).sort((a, b) => a[0] - b[0])[0]).find(Boolean)) }; // it can also begin right under its number (step 27 of booklet 4)
+    return { numbers, shown: numbers.map(([, [x, y]]) => [x + 5, x - 5].map((from) => images.filter((r) => r[0] > from && r[1] < y + 15 && r[3] > y - 20).sort((a, b) => a[0] - b[0])[0]).find(Boolean)).map((r, i, all) => {
+      // Or well to the left of it, where a door swings into its frame: then what was found belongs to the next number (step 62 of build 2 of booklet 1 of 60494).
+      const [, [x, y]] = numbers[i], next = numbers[i + 1]?.[1];
+      if (!r || !next || Math.abs(next[1] - y) > 20 || r[0] < next[0] - 5) return r;
+      const size = (b) => (b[2] - b[0]) * (b[3] - b[1]);
+      return images.filter((b) => b[0] <= x - 5 && b[2] > x && b[2] < r[0] && b[1] < y + 15 && b[3] > y - 20 && !(all[i - 1] && b[0] < all[i - 1][2])).sort((a, b) => size(b) - size(a))[0] ?? r;
+    }) }; // it can also begin right under its number (step 27 of booklet 4)
   };
   const cut = (shown) => shown.map((r) => { const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? v - 2 : v + 2) * SCALE)); return canvas.getContext('2d').getImageData(l, t, rr - l, bb - t); });
   const { numbers, shown } = await numbered();
@@ -1332,8 +1338,13 @@ const eachSaved = (list) => asSaved(list) ?? list.flatMap((p) => asSaved([p]) ??
 let swung = null;
 const hinged = before && !opening && !begins && !threaded && !joins && !matches && !given && !flags.includes('--as-saved') ? halves(built) : null;
 if (hinged) {
-  const o = swingOnPage(whole, built, hinged, (half, turned) => { // each half by itself, from the angle of the step before or a quarter turn from it
+  const o = swingOnPage(whole, built, hinged, (half, turned, wide) => { // each half by itself, from the angle of the step before or a quarter turn from it
     const labels = [0, ...half.map((p) => p.label)], [around, up, perUnit, flat] = before;
+    if (wide) {
+      const see = (by) => ({ by, o: lay(large, half, { around: around + by, up: PARTS_VIEW[1], scale: 0.805 * SCALE * large.f, flat: 0.00024, aim: middle(half), over: wasOver }, labels, freshLabels) }), best = (list) => list.sort((a, b) => b.o.score - a.o.score)[0]; // the size and angle that nearly every page has
+      const about = best([-25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25].map(see)), closer = best([about, see(about.by - 2.5), see(about.by + 2.5)]);
+      return [toWhole(closer.o.camera)];
+    }
     return (turned ? [90, 180, 270] : [0]).map((by) => lay(large, half, { around: around + by, up, scale: perUnit * SCALE * large.f, flat, aim: middle(half), over: wasOver }, labels, freshLabels)).sort((a, b) => b.score - a.score).slice(0, 1).map((o) => toWhole(o.camera));
   });
   console.log(`A hinge swings ${hinged.swings.size} of ${built.length} pieces. As it is in the model ${(100 * o.was).toFixed()}% of the lines of the half that turns are on the page, ${o.degrees.toFixed(1)} degrees further ${(100 * o.now).toFixed()}%, any other way ${(100 * o.next).toFixed()}%; of the other half ${(100 * o.stays).toFixed()}%`);
@@ -1899,6 +1910,13 @@ if ((line || matches) && numberOf(step) > 2 && !standIn) {
     if (all > 200 && right < other && (other > 0.5 * all || other - right > 0.1 * all)) wrongBefore = { p: old[0] };
   }
   wrongBefore ??= seen.find((s) => s.score < 0.4 && s.area > 500 && old.includes(s.p));
+  // The user has looked at that step and marked it as right, which counts for more: a print that the parts library does not have (the clock of step 60
+  // of build 2 of booklet 1 of 60494) looks as wrong as a wrong piece.
+  const marked = wrongBefore && json(path.join(data, 'checks.json'), {})[`${booklet}/${step - 1}`]?.checked?.pieces?.map((l) => l.split(' '));
+  if (marked) {
+    const now = swung?.saved ?? built, same = (p) => marked.some((m) => m.at(-1) === `${p.part}.dat` && Number(m[0]) === p.colour && p.at.every((v, k) => Math.abs(v - Number(m[k + 1])) < 0.05));
+    if (marked.length === now.length && now.every(same)) { console.log(`Step ${step - 1} was marked as checked, so ${wrongBefore.p.element} stays as it is`); wrongBefore = null; }
+  }
 }
 // The step after shows this one finished: apart from its own new pieces, nothing may differ. So it tells the options apart.
 // Each gets the share of the page that is right, where any two of the options differ.

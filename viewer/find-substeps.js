@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { bookletsOf } from './booklets.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = 1; // goes up when this program finds them in another way
+const VERSION = 2; // goes up when this program finds them in another way
 const fileOf = (set) => path.join(ROOT, 'data', set, 'substeps-found.json');
 const stampOf = (set) => `${VERSION} ${bookletsOf(ROOT, set).map((b) => `${b} ${fs.statSync(path.join(ROOT, 'booklets', set, b)).size}`).join(' ')}`;
 const known = new Map(); // set -> { modified, value }
@@ -69,7 +69,8 @@ export function smallPictures(texts, { images, frames }, width, height) {
   return [...groups.values()].flatMap(({ box, numbers: own }) => {
     let list = whole.filter((r) => (box ? well(box, r) : !boxes.some((b) => size(b) > size(r) && frames.includes(b) && holds(b, r))) && size(r) > (box ? 150 : 900) && size(r) < 0.5 * width * height);
     // A glow around a picture is a larger one that holds it. What is small in a picture, such as a sign, is part of it.
-    list = list.filter((r) => !list.some((o) => o !== r && holds(r, o) && size(o) > 0.25 * size(r) && size(o) < size(r))).filter((r, _, all) => !all.some((o) => o !== r && holds(o, r) && size(o) > size(r)));
+    // Something small that is as wide as the picture itself is only a slice of it (62.3 of build 2 of booklet 1 of 60494).
+    list = list.filter((r) => !list.some((o) => o !== r && holds(r, o) && size(o) > (o[2] - o[0] < r[2] - r[0] - 4 ? 0.25 : 0.4) * size(r) && size(o) < size(r))).filter((r, _, all) => !all.some((o) => o !== r && holds(o, r) && size(o) > size(r)));
     own.sort((a, b) => a.s - b.s);
     const found = own.length < 9 ? pair(own, list) : own.map(() => null);
     return own.map((t, i) => ({ n: Number(t.s), x: Math.round(t.x), y: Math.round(t.y), box: round(box), rect: round(found[i]) }));

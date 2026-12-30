@@ -65,12 +65,14 @@ function onLines({ w, h, labels }, camera, points, turn) {
 }
 
 // How far one half is turned on this page, from where it is in the model. Whichever half has more of its lines on the page is the one that stays, and
-// "swings" are the numbers of the other one's pieces. from(half) gives the views to begin with. "sure" when the lines tell it well.
+// "swings" are the numbers of the other one's pieces. from(half, turned, wide) gives the views to begin with: near that of the step before, turned by quarters, or some way round from it. "sure" when the lines tell it well.
 export function swingOnPage(page, model, { swings, axis }, from) {
   const other = new Set(model.flatMap((_, i) => (swings.has(i) ? [] : [i]))), aim = middle(model);
-  const fit = (turned) => [swings, other].flatMap((turns) => { const half = model.filter((_, i) => !turns.has(i)); return from(half, turned).map((c) => ({ turns, ...settle(page, { ...c, aim }, half) })); }).sort((a, b) => b.share - a.share)[0];
+  const fit = (turned, wide) => [swings, other].flatMap((turns) => { const half = model.filter((_, i) => !turns.has(i)); return from(half, turned, wide).map((c) => ({ turns, ...settle(page, { ...c, aim }, half) })); }).sort((a, b) => b.share - a.share)[0];
   let best = fit(false);
   if (best.share < 0.45) { const next = fit(true); if (next.share > best.share + 0.1) best = next; } // the page can show the model from another side
+  // The step before can have been laid over its page a few degrees off, as neither half fits when the hinge stands differently (step 62 of the same build).
+  if (best.share < 0.45) { const next = fit(false, true); if (next.share > best.share + 0.1) best = next; }
   let { camera: at, share: stays, turns } = best;
   const pose = (degrees) => { const t = turnAbout(axis, degrees); return model.map((p, i) => (turns.has(i) ? { ...p, at: combine(t, p.at) } : p)); };
   // What hides what hardly changes over a few degrees, so it is drawn again only once the angle is about known.
@@ -88,6 +90,21 @@ export function swingOnPage(page, model, { swings, axis }, from) {
   return { swings: turns, degrees: now.degrees, camera: at, stays, was, now: now.share, next, sure: stays > 0.4 && fine.points.length > 200 && now.share > 0.4 && now.share > was + 0.1 && now.share > next + 0.1 };
 }
 
+// The page's angle is measured to a few tenths of a degree, so what goes back can lie that far off the studs it is on: the small turn and move that
+// puts it on them exactly.
+function seat(unit, model) {
+  const own = unit.map((p) => body(p.part, p.at)), all = model.map((p) => body(p.part, p.at)), pairs = [];
+  const add = (up, low, mine) => { for (const c of up.takes ?? up.cells) for (const s of low.studs) if (Math.abs(c[1] - s[1]) < 1.2 && Math.hypot(c[0] - s[0], c[2] - s[2]) < 2.5) pairs.push(mine ? [c, s] : [s, c]); };
+  for (const a of own) for (const b of all) { add(a, b, true); add(b, a, false); }
+  if (pairs.length < 2) return STILL;
+  const mean = (k, i) => pairs.reduce((sum, p) => sum + p[k][i], 0) / pairs.length, from = [mean(0, 0), mean(0, 2)], to = [mean(1, 0), mean(1, 2)];
+  let turn = 0, size = 0;
+  for (const [a, b] of pairs) { const [x, z, u, w] = [a[0] - from[0], a[2] - from[1], b[0] - to[0], b[2] - to[1]]; turn += z * u - x * w; size += x * u + z * w; }
+  const degrees = Math.atan2(turn, size) * 180 / Math.PI;
+  if (!(size > 0) || Math.abs(degrees) > 2) return STILL;
+  return combine([to[0] - from[0], 0, to[1] - from[1], 1, 0, 0, 0, 1, 0, 0, 0, 1], turnAbout(from, degrees));
+}
+
 // Turns the half that swings to the page's angle, and back again.
 export function posed(model, { swings, axis }, degrees) {
   const t = turnAbout(axis, degrees), put = (p) => ({ ...p, at: combine(t, p.at), ...(p.assembly && { assembly: { ...p.assembly, at: combine(t, p.assembly.at) } }) });
@@ -97,7 +114,7 @@ export function posed(model, { swings, axis }, degrees) {
     const own = unit.map((p) => body(p.part, p.at)), on = new Set(bodies.flatMap((b, i) => (own.some((o) => holds(o, b)) ? [swings.has(i)] : [])));
     if (on.size > 1) return null;
     if (!on.size) { const mine = unit.map(boxOf), [near] = boxes.map((b, i) => ({ i, far: Math.min(...mine.map((m) => gap(m, b))) })).sort((a, b) => a.far - b.far); on.add(swings.has(near.i)); }
-    return [...on][0] ? back : STILL;
+    return [...on][0] ? combine(seat(unit.map((p) => ({ ...p, at: combine(back, p.at) })), model), back) : STILL;
   };
   return { model: turned, home };
 }
