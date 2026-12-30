@@ -177,6 +177,7 @@ const tree = createStepTree({
   stateOf,
   // Once a step has its model, its small pictures are part of that.
   pictures(booklet, step) { const whole = checks.of(booklet, step) && stateOf(booklet, step); return (outlook[booklet]?.[step]?.pictures ?? []).map((own) => (whole ? (whole === 'checked' ? 'checked' : 'solved') : own === 'missed' ? 'none' : own === 'printed' ? 'empty' : 'solved')); },
+  names(booklet, step) { return outlook[booklet]?.[step]?.names ?? []; },
   async open(booklet, step, small) {
     const same = booklet === fileName() && step === state.step;
     if (same && byHand.open && (byHand.small === small || !byHand.leave())) return;

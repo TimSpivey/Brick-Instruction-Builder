@@ -25,6 +25,7 @@ import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, redGla
 import { paintedOver, readPaint, ringed, snapped } from './paint.js';
 import { learned, lessonsLearned, refused, sureness } from './judge.js';
 import { pictures as findPictures } from './page-pictures.js';
+import { signsBy } from './find-substeps.js';
 import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
 import { tilted as swungGlass, windowOf } from './windows.js';
 import { buildAssembly, swingDoor, windowIn } from './assembly.js';
@@ -76,6 +77,7 @@ const regions = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${
 let [region] = regions;
 const given = flags.includes('--base') && Number(flags[flags.indexOf('--base') + 1]) === step; // the whole model of this step is there already, as after placing it by hand
 const ownSmall = json(path.join(data, 'step-fixes.json'), {})[booklet]?.small?.[step] ?? null; // the small pictures as the user framed them in the steps list
+for (const o of ownSmall ?? []) if (typeof o.n === 'string') o.box ??= o.rect.map((v, k) => (k < 2 ? v - 6 : v + 6)); // one with a letter is a box by itself
 // On a step of one page they belong to a box. Without one around them, what holds them all counts as that.
 if (ownSmall && regions.length === 1 && ownSmall.some((o) => !o.box)) { const bare = ownSmall.filter((o) => !o.box), all = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min(...bare.map((o) => o.rect[k])) - 6 : Math.max(...bare.map((o) => o.rect[k])) + 6)); for (const o of bare) o.box = all; }
 const inRegion = ([l, t, r, b]) => (l + r) / 2 > region.rect[0] && (l + r) / 2 < region.rect[2] && (t + b) / 2 > region.rect[1] && (t + b) / 2 < region.rect[3];
@@ -296,7 +298,7 @@ const smallOnes = [], keptOnes = flags.includes('--answer') && !many && !trying 
 function keepingEach(photos, pieces, build) {
   const box = new Set(smallOnes.map((p) => p.box)).size, first = smallOnes.length, stages = [], start = handStart(keptOnes, box, pieces);
   if (start) console.log(`Picture ${start.from} was placed by hand, so that stays`);
-  photos.forEach((image, i) => smallOnes.push({ image: imageName(booklet, step, first + i), box, pieces: null }));
+  photos.forEach((image, i) => smallOnes.push({ image: imageName(booklet, step, first + i), box, ...(image.where && { where: image.where }), ...(image.sticker && { sticker: image.sticker }), pieces: null }));
   let made;
   const plain = ({ part, colour, element, at }) => ({ part, colour, element, at });
   try { return made = build(start, stages); }
@@ -305,13 +307,13 @@ function keepingEach(photos, pieces, build) {
     const kept = keptOnes?.pictures.filter((p) => p.box === box) ?? [], last = kept.at(-1), whole = !start && kept.length === photos.length && last.pieces?.length > 1 && !last.nothing && handStart({ pictures: [{ ...last, by: 'hand' }] }, box, pieces);
     if (!whole) throw error;
     console.log(`  ${error.message}. It was put together before, so that is used`);
-    kept.forEach((p, i) => Object.assign(smallOnes[first + i], p, { image: smallOnes[first + i].image }));
+    kept.forEach((p, i) => { const { image, where, sticker } = smallOnes[first + i]; Object.assign(smallOnes[first + i], p, { image, ...(where && { where }), ...(sticker && { sticker }) }); });
     const left = [...pieces];
     for (const p of whole.built) left.splice(left.findIndex((o) => o.element === p.element), 1);
     return { built: whole.built, left };
   } finally {
     const own = smallOnes.slice(first), had = start ? keptOnes.pictures.filter((p) => p.box === box) : [];
-    for (let i = 0; i < (start?.from ?? 0); i++) Object.assign(own[i], had[i], { image: own[i].image });
+    for (let i = 0; i < (start?.from ?? 0); i++) { const { image, where, sticker } = own[i]; Object.assign(own[i], had[i], { image, ...(where && { where }), ...(sticker && { sticker }) }); }
     for (const s of stages) Object.assign(own[s.n], { pieces: s.pieces, by: 'app', ...(s.nothing && { nothing: true }) });
     if (made && own.at(-1).by !== 'hand') Object.assign(own.at(-1), { pieces: made.built.map(plain), by: 'app' }); // with what goes there without a picture of its own
     const missed = own.findIndex((p) => p.nothing);
@@ -326,6 +328,20 @@ function keepingEach(photos, pieces, build) {
 function report(done, n) {
   console.log(`PARTS ${JSON.stringify({ boxes: n, pictures: smallOnes.length, built: done.map((u) => u.map(({ part, colour, element, at }) => ({ part, colour, element, at }))) })}`);
   process.exit(0);
+}
+// The signs beside small pictures. A sticker's sign, and the line from it, are wiped where they lie in the picture itself.
+const signsAt = async (shown, box = null) => { const { signs, frames } = await findPictures(page, page.getViewport({ scale: 1 }).height, pdfjs.OPS), height = page.getViewport({ scale: 1 }).height; return signsBy(signs, (await page.getTextContent()).items.map((t) => ({ s: t.str.trim(), size: t.height, x: t.transform[4], y: height - t.transform[5] })), shown.map((rect) => ({ rect, box })), frames); };
+function wipeSign(image, [l, t, r, b], [x0, y0]) {
+  const { data, width: w, height: h } = image, bare = edgeColour(image), at = (x, y) => (y * w + x) * 4, is = (x, y) => [0, 1, 2].every((k) => Math.abs(data[at(x, y) + k] - bare[k]) < 24), clear = (x, y) => data.set(bare, at(x, y));
+  const box = [l, t, r, b].map((v, k) => Math.round(v * SCALE) - (k % 2 ? y0 : x0) + (k < 2 ? -3 : 3)), from = Math.max(0, box[0]), to = Math.min(w, box[2]);
+  if (box[3] <= 0 || box[1] >= h || from >= to) return;
+  for (let y = Math.max(0, box[1]); y < Math.min(h, box[3]); y++) for (let x = from; x < to; x++) clear(x, y);
+  // The line goes down from the sign, up to where something else begins.
+  for (let y = Math.max(0, box[3]); y < h; y++) {
+    const dots = []; for (let x = from; x < to; x++) if (!is(x, y)) dots.push(x);
+    if (!dots.length || dots.at(-1) - dots[0] > 2 * SCALE) break;
+    for (const x of dots) clear(x, y);
+  }
 }
 let windowed = false; // a window was put together with its glass
 let doorway = null; // how the door of an assembly hangs, when it has one
@@ -345,17 +361,26 @@ if (!opening && !joins && regions.length > 1) {
       return images.filter((b) => b[0] <= x - 5 && b[2] > x && b[2] < r[0] && b[1] < y + 15 && b[3] > y - 20 && !(all[i - 1] && b[0] < all[i - 1][2])).sort((a, b) => size(b) - size(a))[0] ?? r;
     }) }; // it can also begin right under its number (step 27 of booklet 4)
   };
-  const cut = (shown) => shown.map((r) => { const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? v - 2 : v + 2) * SCALE)); return canvas.getContext('2d').getImageData(l, t, rr - l, bb - t); });
+  const cut = async (shown) => {
+    const signs = await signsAt(shown);
+    return shown.map((r, i) => {
+      const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? v - 2 : v + 2) * SCALE)), image = canvas.getContext('2d').getImageData(l, t, rr - l, bb - t), own = signs[i];
+      image.where = [region.page];
+      if (own?.sticker) { image.sticker = own.sticker; wipeSign(image, own.rect, [l, t]); }
+      if (own?.turned) image.turned = true;
+      return image;
+    });
+  };
   const { numbers, shown } = await numbered();
   if ((numbers.length > 1 || numbers.length && regions.length > 2) && numbers.every(([n], i) => n === i + 1) && shown.every(Boolean)) {
-    if (!check && !viewing) benched = cut(shown);
+    if (!check && !viewing) benched = await cut(shown);
     region = regions[1]; callouts = [];
     await open();
     // The numbers can fill that page as well, and then the model is on the one after it (step 21 of booklet 4).
     for (let k = 2, count = numbers.length; k < regions.length; k++) {
       const next = await numbered();
       if (!next.numbers.length || !next.shown.every(Boolean) || !next.numbers.every(([n], i) => n === count + i + 1)) break;
-      if (benched) benched.push(...cut(next.shown));
+      if (benched) benched.push(...await cut(next.shown));
       count += next.numbers.length;
       console.log(`The pictures go on to ${count} on page ${region.page}`);
       region = regions[k];
@@ -368,7 +393,7 @@ if (!opening && !joins && regions.length > 1) {
     if (line && more.numbers.every(([n], i) => n === numbers.length + i + 1)) {
       if (benched) {
         // A sign to turn the model belongs to the picture it is nearest to, and is no part of it.
-        const all = canvas.getContext('2d').getImageData(0, 0, beside ? Math.round(line[0] * SCALE) : canvas.width, beside ? canvas.height : Math.round(line[1] * SCALE)), images = cut(more.shown);
+        const all = canvas.getContext('2d').getImageData(0, 0, beside ? Math.round(line[0] * SCALE) : canvas.width, beside ? canvas.height : Math.round(line[1] * SCALE)), images = await cut(more.shown);
         for (const [l, t, r, b] of turnSigns(all, SCALE)) {
           const far = more.shown.map(([x, y, X, Y], i) => ({ i, far: Math.hypot(Math.max(0, x * SCALE - r, l - X * SCALE), Math.max(0, y * SCALE - b, t - Y * SCALE)) })).sort((a, c) => a.far - c.far)[0].i, image = images[far], [x0, y0] = more.shown[far].map((v) => Math.round((v - 2) * SCALE)), bare = edgeColour(image);
           image.turned = true;
@@ -422,7 +447,7 @@ if (onPole) {
   }
   const see = new Set(rest.filter((p) => p.colour > 32 && p.colour < 58).map((p) => paletteOf.get(p.colour)));
   const whites = rest.filter((p) => p.colour === 15), tiles = whites.length > 0 && whites.every((p) => !shape(p.part).studs.length);
-  const crops = benched.map((image) => { const raw = label(image, edgeColour(image), palette, null, true, true); if (tiles) { fillWhite(raw, image.data, edgeColour(image), paletteOf.get(15), Math.round(SCALE * 0.8), () => true); fillStickers(raw, paletteOf.get(15)); } const picture = unring(raw); if (see.size) fillClear(picture, [...see][0], new Set(rest.map((p) => paletteOf.get(p.colour))), 0, image.data); if (image.turned) picture.turned = true; return picture; });
+  const crops = benched.map((image) => { const raw = label(image, edgeColour(image), palette, null, true, true); if (tiles) { fillWhite(raw, image.data, edgeColour(image), paletteOf.get(15), Math.round(SCALE * 0.8), () => true); fillStickers(raw, paletteOf.get(15)); } const picture = unring(raw); if (see.size) fillClear(picture, [...see][0], new Set(rest.map((p) => paletteOf.get(p.colour))), 0, image.data); if (image.turned) picture.turned = true; if (image.sticker) picture.sticker = image.sticker; return picture; });
   const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));
   const quick = byHand ? asGiven(rest) : plain ? boxModel(crops, rest.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: PARTS_VIEW[0], up: PARTS_VIEW[1], scale: before[2] * SCALE }) : null;
   if (quick) console.log(`  Pictures: ${quick.made.map((p) => `${p.part} ${p.at.slice(0, 3).join(',')}`).join('; ')}, explains ${quick.score.toFixed(3)} of the last one`);
@@ -517,10 +542,13 @@ if (!opening) {
     const [bl, bt, br, bb0] = box.map((v) => Math.round(v * SCALE)), signs = turnSigns(canvas.getContext('2d').getImageData(bl, bt, br - bl, bb0 - bt), SCALE).map(([l, t, r, b]) => [l + bl, t + bt, r + bl, b + bt]);
     const signOf = new Map(signs.map((s) => [small.map((r, i) => ({ i, far: Math.hypot(Math.max(0, r[0] * SCALE - s[2], s[0] - r[2] * SCALE), Math.max(0, r[1] * SCALE - s[3], s[1] - r[3] * SCALE)) })).sort((a, b) => a.far - b.far)[0]?.i, s]));
     if (signs.length) console.log(`  Sign to turn the model at picture ${[...signOf.keys()].map((i) => i + 1).join(', ')}`);
+    const stickers = await signsAt(small, box);
     const photos = [], crops = small.map((r, index) => {
       // A picture can reach past the frame of its box, where another background starts.
       const [l, t, rr, bb] = r.map((v, k) => Math.round((k < 2 ? Math.max(v - 2, v < box[k] + 4 ? box[k] + 4 : -Infinity) : Math.min(v + 2, v > box[k] - 4 ? box[k] - 4 : Infinity)) * SCALE)), image = canvas.getContext('2d').getImageData(l, t, rr - l, bb - t);
       photos.push(image);
+      image.where = [region.page, ...box.map((v) => Math.round(v * 10) / 10)];
+      if (stickers[index]?.sticker) { image.sticker = stickers[index].sticker; wipeSign(image, stickers[index].rect, [l, t]); }
       for (const [sl, st, sr, sb] of signs) {
         const bare = edgeColour(image);
         for (let y = Math.max(0, st - t - 3); y < Math.min(image.height, sb - t + 3); y++) for (let x = Math.max(0, sl - l - 3); x < Math.min(image.width, sr - l + 3); x++) image.data.set(bare, (y * image.width + x) * 4);
@@ -532,6 +560,7 @@ if (!opening) {
       const white = pieces.some((p) => p.colour === 15) ? paletteOf.get(15) : 0;
       if (clear.size || white) fillClear(picture, [...clear][0] ?? white, new Set(pieces.map((p) => paletteOf.get(p.colour))), clear.size ? white : 0, image.data);
       if (signOf.has(index)) picture.turned = true;
+      if (image.sticker) picture.sticker = image.sticker;
       return picture;
     });
     if (redLabel && pieces.some((p) => paletteOf.get(p.colour) === redLabel) && crops.some((c, i) => paintedArrows(c, photos[i].data, SCALE))) crops.forEach((c, i) => redFaces(c, redLabel, photos[i].data));

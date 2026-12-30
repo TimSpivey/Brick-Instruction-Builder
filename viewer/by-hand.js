@@ -16,6 +16,7 @@ import { stampOf } from './report.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
 import { submodelsOf } from './submodels.js';
 import { finished, readSubsteps, writeSubsteps } from './substeps.js';
+import { smallNamesOf } from './step-list.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -141,7 +142,7 @@ async function lookSmall(set, booklet, step, small) {
   items.push(...wanted.map((w) => ({ ...w, at: null })));
   return { ...mine, all, own, base, items, stamp: stampOf(JSON.stringify(all)) };
 }
-const smallNames = (step, all) => (all?.pictures ?? []).map((p, k) => ({ name: `${numberOf(step)}.${k + 1}`, image: p.image, state: p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : p.nothing ? 'missed' : 'none' }));
+const smallNames = (set, booklet, step, all) => { const names = smallNamesOf(set, booklet, step, all?.pictures ?? []); return (all?.pictures ?? []).map((p, k) => ({ name: names[k].name, image: p.image, state: p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : p.nothing ? 'missed' : 'none' })); };
 
 // The places the builder found likely (place-step.js keeps them), if they still go with the step before.
 function likely(set, booklet, step, { prior }) {
@@ -159,7 +160,7 @@ export async function handSession({ set, booklet, step, alone, split, small, joi
       base: { ...await pack(mine.base.map(line).join('\n') || '0 Empty'), pieces: mine.base.map((p) => ({ ...p, piece: line(p).slice(2) })) },
       items: await Promise.all(mine.items.map(async (i, n) => ({ ...i, id: n, name: await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
       connectors: join, corners: edges, places: [], alone: false, canStart: false, unknown: mine.unknown, stamp: mine.stamp, exists: false, joins: false, later: 0,
-      small, pictures: smallNames(step, mine.all), stepExists: !!mine.now,
+      small, pictures: smallNames(set, booklet, step, mine.all), stepExists: !!mine.now,
     };
   }
   const found = likely(set, booklet, step, { prior: await stepFiles(folderOf(set, booklet)).then(async (f) => (f.has(step - 1) ? { text: await fsp.readFile(f.get(step - 1), 'utf8') } : null)) });
@@ -172,7 +173,7 @@ export async function handSession({ set, booklet, step, alone, split, small, joi
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },
     items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins && !n ? `The part that was built apart, ${i.pieces.length} pieces` : i.window ? 'Window with its glass' : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
     connectors: join, corners: edges, places: mine.joinsApart && mine.joins ? [] : found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, canJoin: mine.joinsApart, joining: mine.joinsApart && mine.joins, unknown: mine.unknown, stamp: mine.stamp,
-    pictures: smallNames(step, readSubsteps(ROOT, set, booklet, step)), exists: !!mine.now, joins: mine.joins, later: laterOf(files, step).length,
+    pictures: smallNames(set, booklet, step, readSubsteps(ROOT, set, booklet, step)), exists: !!mine.now, joins: mine.joins, later: laterOf(files, step).length,
   };
 }
 

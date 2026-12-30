@@ -216,6 +216,8 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
       log(`Box ${n + 1}: turned${!!ways[0].c.over === !!camera.over ? '' : ' over'}, agreement ${ways[0].score.toFixed(3)}; the other way up ${ways.find((o) => o.c.over !== ways[0].c.over).score.toFixed(3)}`);
       camera = ways[0].c;
     }
+    // The sign of a sticker with its number points at this picture, so it adds no piece, unless one is left and something in the picture is marked in red.
+    if (picture.sticker && built.length && !(left.length && shapes(picture, (v) => v === RED, 12).some((s) => s.dots.length >= Math.max(picture.w * picture.h * 0.0005, 40)))) { log(`Box ${n + 1}: shows where sticker ${picture.sticker} goes`); return; }
     // One piece and nothing left to add: this picture shows a sticker going on it (step 88).
     if ((built.length === 1 || door) && !left.length) { if (built.length > 1) log(`Box ${n + 1}: nothing left to add, so this shows a sticker`); return; }
     const least = picture.w * picture.h * 0.004;
@@ -914,8 +916,9 @@ if (!built.length) {
     if (start && n < start.from) return;
     const had = built.length;
     if (start && n === start.from) camera = views.map((v) => lay(picture, built, v, colours(), new Set(left.map((p) => p.label)))).sort((a, b) => b.score - a.score)[0].camera;
-    read(picture, n);
-    stages.push({ n, nothing: n > 0 && built.length === had && left.length > 0, pieces: built.map(({ part, colour, element, at }) => ({ part, colour, element, at: [...at] })) });
+    if (picture.sticker && had) { const now = left; try { read(picture, n); } catch (error) { log(`Box ${n + 1}: ${error.message}, but it shows a sticker, so it can do without a piece`); built = built.slice(0, had); left = now; } }
+    else read(picture, n);
+    stages.push({ n, nothing: n > 0 && !picture.sticker && built.length === had && left.length > 0, pieces: built.map(({ part, colour, element, at }) => ({ part, colour, element, at: [...at] })) });
   });
   if (door?.deg) {
     // Half open is only for showing how it goes; it stands open for good when the last picture shows that.

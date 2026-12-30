@@ -6,3 +6,5 @@ export const buildOf = (step) => (Number.isInteger(step) ? Math.floor((step - 1)
 export const isFirst = (step) => numberOf(step) === 1;
 // "step 4", "step 4 of build 2", or the name of a minifigure's step.
 export const stepName = (step) => (Number.isInteger(step) ? `step ${numberOf(step)}${buildOf(step) > 1 ? ` of build ${buildOf(step)}` : ''}` : String(step));
+// A small picture of a step: 12.1 with its number in the booklet, or 25a for a box without one. Of several boxes, the letters go down the page.
+export const smallName = (step, n) => `${numberOf(step)}${Number.isInteger(n) ? '.' : ''}${n}`;

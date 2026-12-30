@@ -109,7 +109,7 @@ export async function buildStatus(set, open = null) {
 // The small parts of the steps that have no model yet: how many are ready, and the picture of each other one that needs the user first.
 function smallParts(set, steps) {
   const list = steps.filter((s) => !s.built).flatMap(({ booklet, step }) => {
-    const pictures = readSubsteps(ROOT, set, booklet, step)?.pictures ?? [], missing = pictures.findIndex((p, k) => !p.pieces || p.nothing || p.pieces.length < 2 && pictures[k + 1]?.box !== p.box);
+    const pictures = readSubsteps(ROOT, set, booklet, step)?.pictures ?? [], missing = pictures.findIndex((p, k) => !p.pieces || p.nothing || p.pieces.length < 2 && !p.sticker && pictures[k + 1]?.box !== p.box);
     return pictures.length ? [{ booklet, step, small: missing < 0 ? null : missing + 1 }] : [];
   });
   return { ready: list.filter((s) => !s.small).length, total: list.length, open: list.filter((s) => s.small) };

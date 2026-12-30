@@ -201,6 +201,8 @@ Every export is read back and compared with the step's model before it is saved.
 
 **Steps list** in the viewer shows every booklet page with the steps and sub steps that were found on it, each in a frame with its number. Pages where the numbers do not add up are marked as doubtful, and say why. Mark each page as **Looks right** or **Looks wrong**. If a step changes after that, its page asks to be looked at again.
 
+Sub steps have the number that is printed beside them, such as 62.1. A box without a number where pieces are put together gets a letter, such as 25a, also when it says 2x. A box that only shows one piece larger is no sub step. Where the sign of a sticker points at a sub step, the sign is in its frame, and the sticker's number stands beside it. The build expects no new piece there.
+
 **Correct this page** lets you drag a frame, change a number, take out what is no step, and draw a step or sub step that was missed. A step goes on over two pages when you draw it on the second page with the same number. The build uses these corrections, and reading the booklet again keeps them. A step that has a model, a check, paint or pieces placed by hand cannot be renumbered or taken out, because that would lose them. Its frame can still be changed.
 
 ## How a piece is placed

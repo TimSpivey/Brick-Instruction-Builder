@@ -4,7 +4,7 @@ const multiply = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1]
 // Rectangles are [left, top, right, bottom] in PDF points with the origin at the page's top left.
 export async function pictures(page, height, OPS) {
   const list = await page.getOperatorList();
-  const images = [], lines = [], frames = [];
+  const images = [], lines = [], frames = [], signs = [];
   const fills = [];
   let colour = '';
   let m = [1, 0, 0, 1, 0, 0];
@@ -24,6 +24,8 @@ export async function pictures(page, height, OPS) {
       const [x0, y0, x1, y1] = a[2];
       const r = [x0, height - y1, x1, height - y0];
       const w = x1 - x0, h = y1 - y0;
+      // Signs are white squares of one size: with a number in it a sticker that goes on, without one that the model is turned.
+      if (w > 43 && w < 47 && Math.abs(w - h) < 1 && /^#f[c-f]f[c-f]f[c-f]$/i.test(colour) && !signs.some((s) => s.every((v, k) => Math.abs(v - r[k]) < 2))) signs.push(r);
       if ((w < 2 && h > 60) || (h < 2 && w > 60)) lines.push(r);
       // A box can be drawn as a shape: a colored one, and its dark edge right on top of it. A white one is a sign.
       const pale = (c) => /^#[0-9a-f]{6}$/i.test(c) && [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
@@ -35,5 +37,5 @@ export async function pictures(page, height, OPS) {
       }
     }
   });
-  return { images, lines, frames };
+  return { images, lines, frames, signs };
 }

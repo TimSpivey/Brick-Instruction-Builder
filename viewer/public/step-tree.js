@@ -18,7 +18,7 @@ const escape = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCode
 const isOpen = (state) => state === 'pending' || state === 'none';
 const FILTERS = [['all', 'All steps', null], ['pending', 'Pending', isOpen], ['solved', 'Solved', (s) => s === 'solved'], ['checked', 'Checked', (s) => s === 'checked'], ['again', 'Look again', (s) => s === 'again' || s === 'wrong'], ['empty', 'Not built yet', (s) => s === 'empty']];
 
-// source: { set, booklets: [{ name, steps }], booklet, step, small, stateOf(booklet, step), pictures(booklet, step), open(booklet, step, small) }
+// source: { set, booklets: [{ name, steps }], booklet, step, small, stateOf(booklet, step), pictures(booklet, step), names(booklet, step), open(booklet, step, small) }
 // "pictures" are the states of a step's small pictures (12.1, 12.2), and "small" the number of the one that is open.
 export function createStepTree(source) {
   let filter = 'all', folded = new Set(), unfolded = new Set(), drawn = '', at = '', shownSet = null, rows = [];
@@ -28,13 +28,15 @@ export function createStepTree(source) {
     rows = source.booklets.flatMap((b) => b.steps.flatMap((step) => {
       const state = source.stateOf(b.name, step);
       return [{ booklet: b.name, step, small: null, label: `${numberOf(step)}`, state },
-        ...source.pictures(b.name, step).map((own, k) => ({ booklet: b.name, step, small: k + 1, label: `${numberOf(step)}.${k + 1}`, state: own }))];
+        ...source.pictures(b.name, step).map((own, k) => { const { name = `${numberOf(step)}.${k + 1}`, sticker = null } = source.names(b.name, step)[k] ?? {}; return { booklet: b.name, step, small: k + 1, label: name, sticker, state: own }; })
+          .sort((a, b) => (letter(a) < letter(b) ? -1 : letter(a) > letter(b) ? 1 : 0))];
     }));
   }
+  const letter = (r) => /\d([a-z])/.exec(r.label)?.[1] ?? ''; // boxes without a number come last, as they go down the page
   const isHere = (r) => r.booklet === source.booklet && r.step === source.step && r.small === (source.small ?? null);
   const parent = (r) => `${r.booklet}/${r.step}`;
   const hits = (r) => { const test = FILTERS.find(([name]) => name === filter)[2]; return !test || test(r.state); };
-  const line = (r, inside = 0) => `<button class="line" data-row="${rows.indexOf(r)}"${isHere(r) ? ' aria-current="step"' : ''}>${mark(r.state)}<span>${escape(r.label)}</span>${inside ? `<span class="count" title="Sub steps that need you">${inside} inside</span>` : ''}</button>`;
+  const line = (r, inside = 0) => `<button class="line" data-row="${rows.indexOf(r)}"${isHere(r) ? ' aria-current="step"' : ''}>${mark(r.state)}<span>${escape(r.label)}</span>${r.sticker ? `<span class="extra">sticker ${r.sticker}</span>` : ''}${inside ? `<span class="count" title="Sub steps that need you">${inside} inside</span>` : ''}</button>`;
 
   function render() {
     if (shownSet !== source.set) { shownSet = source.set; folded = new Set(source.booklets.map((b) => b.name).filter((n) => n !== source.booklet)); unfolded = new Set(); filter = 'all'; at = ''; }

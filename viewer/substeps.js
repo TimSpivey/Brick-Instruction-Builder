@@ -1,6 +1,7 @@
 // The small pictures of a step (12.1, 12.2, 12.3): what stands there after each of them. place-step.js keeps them, whether the step works out
 // or not, and "Place by hand" can change one. ../data/<set>/substeps/<booklet>-step-<n>.json, with each picture beside it as a PNG.
 // { pictures: [{ image, box, pieces: [{ part, colour, element, at }] or null, by: "app" or "hand", nothing }] }
+// "sticker" is the number of the sticker that the picture shows, and "where" the page and the frame of the box, or only the page.
 // "box" numbers the boxes of the page, as each has an assembly of its own. "nothing": no piece was found that the picture adds.
 import fs from 'node:fs';
 import path from 'node:path';

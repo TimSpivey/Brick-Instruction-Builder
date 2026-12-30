@@ -1,6 +1,7 @@
 // The steps list: what was found on every page of the booklets, for the user to go through and put right.
 // ../data/<set>/step-checks.json: { "<booklet>/<page>": { state, note, seen, at } }. "seen" is what was shown, so a mark lapses once that changes.
-// ../data/<set>/step-fixes.json: { "<booklet>": { removed: [{ step, page }], added: [{ step, regions, from }], small: { "<step>": [{ n, page, rect, box }] } } }.
+// ../data/<set>/step-fixes.json: { "<booklet>": { removed: [{ step, page }], added: [{ step, regions, from }], small: { "<step>": [{ n, page, rect, box, whole }] } } }.
+// "n" is the printed number of a small picture, or a letter for a box without one, which is one small picture as a whole.
 // The corrected steps are written to scan.json, where every other program reads them; "found" there keeps what the program found itself.
 // Frames that were moved stay in step-rectangles.json. "small" are the corrected small pictures of a step, all of them, which place-step.js uses.
 // A step that something was saved for (a model, a check, pieces placed by hand) is never taken out or given another number.
@@ -9,7 +10,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { pagesOf } from './find-substeps.js';
-import { buildOf, numberOf, stepName } from './public/step-name.js';
+import { buildOf, numberOf, smallName, stepName } from './public/step-name.js';
 import { readSubsteps } from './substeps.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '..');
@@ -46,21 +47,44 @@ export function putSteps(booklet, found, fix) {
 // ---- What is on the pages ----
 const within = ([l, t, r, b], x, y) => x > l && x < r && y > t && y < b, centre = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
 // The small pictures of a step, in order: corrected, or found beside their numbers.
-function smallOf(fix, pages, step, regions) {
+// pieces: those of the booklet, as a box that holds some of them is a parts box.
+function smallOf(fix, pages, step, regions, pieces) {
+  const boxes = regions.flatMap(({ page, rect }) => (pages?.[page - 1]?.boxes ?? []).filter((o) => within(rect, ...centre(o.box)) && !pieces.some((p) => p.page === page && within(o.box, ...centre(p.rect))))
+    .sort((a, b) => (Math.abs(a.box[1] - b.box[1]) > 40 ? a.box[1] - b.box[1] : a.box[0] - b.box[0])).map((o) => ({ page, ...o }))).slice(0, 26).map((o, i) => ({ n: String.fromCharCode(97 + i), page: o.page, rect: o.rect, box: o.box }));
   const mine = fix?.small?.[step];
-  if (mine) return mine;
-  return regions.flatMap(({ page, rect }) => (pages?.[page - 1]?.small ?? []).filter((s) => within(rect, s.x + 2, s.y - 3)).map((s) => ({ n: s.n, page, rect: s.rect, box: s.box })));
+  if (mine) return [...mine, ...(mine.length && !mine.some((o) => o.whole || typeof o.n === 'string') ? boxes : [])].map(({ whole, ...o }) => { // corrected before boxes without a number were found
+    const own = (pages?.[o.page - 1]?.signs ?? []).filter((s) => within(o.rect, ...centre(s.rect))), sticker = own.find((s) => s.sticker)?.sticker, same = pages?.[o.page - 1]?.small.find((s) => s.n === o.n && s.rect && within(o.rect, ...centre(s.rect)));
+    return { ...o, ...((sticker ?? same?.sticker) && { sticker: sticker ?? same.sticker }), ...((same?.turned || own.some((s) => !s.sticker)) && { turned: true }) };
+  });
+  return [...regions.flatMap(({ page, rect }) => (pages?.[page - 1]?.small ?? []).filter((s) => within(rect, s.x + 2, s.y - 3)).map(({ n, rect: r, box, sticker, turned }) => ({ n, page, rect: r, box, ...(sticker && { sticker }), ...(turned && { turned }) }))), ...boxes];
 }
-// How many small pictures each step has on the page: { "<booklet>": { "<step>": 3 } }. Null as long as the pages were not read.
+// The small pictures that each step has on the page: { "<booklet>": { "<step>": [{ n, page, rect, box }] } }. Null as long as the pages were not read.
 const counted = new Map();
-export function smallCounts(set) {
+export function smallLists(set) {
   const pages = pagesOf(set), scan = json(path.join(dataOf(set), 'scan.json'), null), rectangles = json(path.join(dataOf(set), 'step-rectangles.json'), {}), fixes = fixesOf(set), had = counted.get(set);
   if (!pages || !scan) return null;
   if (had && [pages, scan, rectangles, fixes].every((v, i) => v === had.from[i])) return had.value;
-  const value = Object.fromEntries(scan.booklets.map((b) => [b.booklet, Object.fromEntries(b.steps.map((s) => [s.step, smallOf(fixes[b.booklet], pages[b.booklet], s.step, rectangles[`${b.booklet}/${s.step}`]?.regions ?? s.regions).length]).filter(([, n]) => n > 1))]));
+  const value = Object.fromEntries(scan.booklets.map((b) => [b.booklet, Object.fromEntries(b.steps.map((s) => [s.step, smallOf(fixes[b.booklet], pages[b.booklet], s.step, rectangles[`${b.booklet}/${s.step}`]?.regions ?? s.regions, b.pieces)]).filter(([, l]) => l.length > 1 || l.some((o) => typeof o.n === 'string')))]));
   counted.set(set, { from: [pages, scan, rectangles, fixes], value });
   return value;
 }
+// What the small pictures that place-step.js made are called: [{ name, sticker }]. Each of its boxes is looked up on the page.
+export function namesOf(step, list, pictures) {
+  const groups = [...Map.groupBy(list ?? [], (o) => (o.box ? `${o.page}/${o.box}` : 'page')).values()], made = [...Map.groupBy(pictures, (p) => p.box).values()];
+  const area = ([o]) => (o.box ? (o.box[2] - o.box[0]) * (o.box[3] - o.box[1]) : Infinity), bySize = [...groups].sort((a, b) => a[0].page - b[0].page || area(b) - area(a)), alike = bySize.length === made.length && made.every((g, i) => g.length === bySize[i].length);
+  const used = new Set(), names = new Map();
+  made.forEach((g, i) => {
+    const { where } = g[0], own = !where ? (alike ? bySize[i] : null) : groups.find(([o]) => (where.length === 1 ? !o.box : o.box && o.page === where[0] && within(where.slice(1), ...centre(o.box))));
+    g.forEach((p, k) => {
+      let name = !own ? smallName(step, pictures.indexOf(p) + 1) : typeof own[0].n === 'string' ? `${smallName(step, own[0].n)}${k ? ` (${k + 1})` : ''}` : smallName(step, own.length === g.length ? own[k].n : k + 1);
+      for (let n = 2, plain = name; used.has(name); n++) name = `${plain}, box ${n}`; // two boxes can both start at 1
+      used.add(name);
+      names.set(p, { name, sticker: p.sticker ?? (own?.length === g.length && own[k].sticker || null) });
+    });
+  });
+  return pictures.map((p) => names.get(p));
+}
+export const smallNamesOf = (set, booklet, step, pictures) => namesOf(step, smallLists(set)?.[path.basename(booklet)]?.[step], pictures);
 const reading = new Map();
 // Reads the pages of a set once, which takes a few seconds.
 export function readPages(set) {
@@ -94,16 +118,16 @@ function doubtsOf({ page, steps, info, pieces, all, first, last, set, booklet, b
   for (const s of steps) {
     if (Number.isInteger(s.step) && s.firstPage === page && numberOf(s.step) > 1 && !all.some((o) => o.step === s.step - 1)) list.push(`Step ${numberOf(s.step) - 1} was not found, and ${stepName(s.step)} was.`);
     if (!s.small.length) continue;
-    const name = numberOf(s.step), here = s.small.filter((o) => o.page === page);
+    const here = s.small.filter((o) => o.page === page);
     if (s.firstPage === page) {
-      for (const own of Map.groupBy(s.small, (o) => o.box?.join() ?? '').values()) if (own.some((o, i) => o.n !== i + 1)) list.push(`The sub steps of ${stepName(s.step)} are numbered ${own.map((o) => o.n).join(', ')}.`);
+      for (const own of Map.groupBy(s.small.filter((o) => Number.isInteger(o.n)), (o) => o.box?.join() ?? '').values()) if (own.some((o, i) => o.n !== i + 1)) list.push(`The sub steps of ${stepName(s.step)} are numbered ${own.map((o) => o.n).join(', ')}.`);
       const taken = !s.saved.includes('a model') && readSubsteps(ROOT, set, booklet, s.step)?.pictures.length;
       if (taken && taken !== s.small.length) list.push(`The build used ${taken} small picture${taken > 1 ? 's' : ''} for ${stepName(s.step)}, and I see ${s.small.length} sub steps here.`);
     }
-    const sizes = s.small.filter((o) => o.rect).map((o) => (o.rect[2] - o.rect[0]) * (o.rect[3] - o.rect[1])).sort((a, b) => a - b), middle = sizes[Math.floor(sizes.length / 2)];
+    const sizes = s.small.filter((o) => o.rect && Number.isInteger(o.n)).map((o) => (o.rect[2] - o.rect[0]) * (o.rect[3] - o.rect[1])).sort((a, b) => a - b), middle = sizes[Math.floor(sizes.length / 2)];
     if (!s.smallCorrected) for (const o of here) {
-      if (!o.rect) list.push(`No picture was found for sub step ${name}.${o.n}.`);
-      else if ((o.rect[2] - o.rect[0]) * (o.rect[3] - o.rect[1]) < 0.2 * middle) list.push(`The frame of sub step ${name}.${o.n} looks too small.`);
+      if (!o.rect) list.push(`No picture was found for sub step ${smallName(s.step, o.n)}.`);
+      else if (Number.isInteger(o.n) && (o.rect[2] - o.rect[0]) * (o.rect[3] - o.rect[1]) < 0.2 * middle) list.push(`The frame of sub step ${smallName(s.step, o.n)} looks too small.`);
     }
   }
   return list;
@@ -117,7 +141,7 @@ export function stepsList(set) {
   return { booklets: scan.booklets.map((b) => {
     const fix = fixes[b.booklet], info = found[b.booklet] ?? [], all = b.steps.map(({ step, regions }) => {
       const mine = rectangles[`${b.booklet}/${step}`], now = mine?.regions ?? regions;
-      return { step, regions: now, corrected: !!mine, added: !!fix?.added?.some((a) => a.step === step), smallCorrected: !!fix?.small?.[step], small: smallOf(fix, info, step, now), saved: Number.isInteger(step) ? savedFor(set, b.booklet, step, checks) : [] };
+      return { step, regions: now, corrected: !!mine, added: !!fix?.added?.some((a) => a.step === step), smallCorrected: !!fix?.small?.[step], small: smallOf(fix, info, step, now, b.pieces), saved: Number.isInteger(step) ? savedFor(set, b.booklet, step, checks) : [] };
     });
     const pagesWith = all.flatMap((s) => s.regions.map((r) => r.page)), first = Math.min(...pagesWith), last = Math.max(...pagesWith);
     return { booklet: b.booklet, builds: Math.max(1, ...all.map((s) => buildOf(s.step))), pages: info.map(({ page, width, height, bag, ...rest }) => {
@@ -190,12 +214,14 @@ export async function changeSteps(folder, { set, booklet, action, step, page, re
     if (gone !== undefined) fix.removed = fix.removed.filter((r) => r.step !== gone);
     if (old >= 0 && gone !== undefined && scan.steps.some((s) => s.step === gone)) throw bad(`there is another ${stepName(gone)} now`);
   } else if (action === 'small') {
-    if (list !== null && !(Array.isArray(list) && list.length < 40 && list.every((o) => Number.isInteger(o?.n) && o.n > 0 && o.n < 30 && regionsOf(own).some((r) => r.page === o.page) && isRect(o.rect) && (o.box === null || isRect(o.box))))) throw bad('Bad sub steps');
+    if (list !== null && !(Array.isArray(list) && list.length < 40 && list.every((o) => (Number.isInteger(o?.n) && o.n > 0 && o.n < 30 || /^[a-z]$/.test(o?.n)) && regionsOf(own).some((r) => r.page === o.page) && isRect(o.rect) && (o.box === null || isRect(o.box))))) throw bad('Bad sub steps');
     const kept = readSubsteps(ROOT, set, booklet, step)?.pictures ?? [];
-    const next = list && list.map(({ n, page: p, rect: r, box }) => ({ n, page: p, rect: round(r), box: box && round(box) })).sort((a, b) => a.page - b.page || (a.box?.[1] ?? 0) - (b.box?.[1] ?? 0) || (a.box?.[0] ?? 0) - (b.box?.[0] ?? 0) || a.n - b.n);
+    const next = list && list.map(({ n, page: p, rect: r, box }) => ({ n, page: p, rect: round(r), box: box && round(box), whole: true })).sort((a, b) => (typeof a.n === 'string') - (typeof b.n === 'string') || a.page - b.page || (a.box?.[1] ?? 0) - (b.box?.[1] ?? 0) || (a.box?.[0] ?? 0) - (b.box?.[0] ?? 0) || (a.n < b.n ? -1 : 1));
+    const had = smallOf(fix, pages, step, regionsOf(own), scan.pieces).length;
+    if (next && new Set(next.filter((o) => typeof o.n === 'string').map((o) => o.n)).size < next.filter((o) => typeof o.n === 'string').length) throw bad('there is a sub step with that letter already');
     if (next) fix.small[step] = next; else delete fix.small[step];
-    const count = smallOf(fix, pages, step, regionsOf(own)).length;
-    if (kept.some((p) => p.by === 'hand') && kept.length !== count) throw bad(`a sub step of ${stepName(step)} was placed by hand, and that belongs to ${kept.length} pictures. You can move the frames, but not change how many there are`);
+    const count = smallOf(fix, pages, step, regionsOf(own), scan.pieces).length;
+    if (kept.some((p) => p.by === 'hand') && count !== had && kept.length !== count) throw bad(`a sub step of ${stepName(step)} was placed by hand, and that belongs to ${kept.length} pictures. You can move the frames, but not change how many there are`);
   } else throw bad('Unknown action');
 
   if (Object.keys(moved).length) await changeJson(path.join(folder, 'step-rectangles.json'), (all) => { for (const [n, value] of Object.entries(moved)) if (value) all[key(n)] = value; else delete all[key(n)]; });

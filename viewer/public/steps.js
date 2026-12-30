@@ -1,7 +1,7 @@
 // The steps list of a set: every booklet page with the steps and sub steps that were found on it, for the user to go through and put right.
 // What it saves is described in step-list.js, in the viewer's server.
 import * as pdfjs from '/pdfjs/build/pdf.min.mjs';
-import { RUN, buildOf, numberOf, stepName } from './step-name.js';
+import { RUN, buildOf, numberOf, smallName, stepName } from './step-name.js';
 pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/build/pdf.worker.min.mjs';
 
 const $ = (id) => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
@@ -11,7 +11,6 @@ const HANDLES = { nw: [0, 1], n: [1], ne: [2, 1], e: [2], se: [2, 3], s: [3], sw
 let booklets = [], rows = [], editing = null; // editing: { row, chosen: { step, small }, drawing: 'step' | 'small', rect, busy }
 
 const Name = (step) => stepName(step).replace(/^s/, 'S');
-const smallName = (step, n) => `${numberOf(step)}.${n}`;
 const isFixed = (p) => p.removed.length > 0 || p.steps.some((s) => s.corrected || s.added || s.smallCorrected);
 function stateOf(p) {
   if (p.mark) return p.mark.seen === p.seen ? p.mark.state : 'again'; // the steps changed after it was marked
@@ -129,7 +128,7 @@ function show(row) {
   q('.doubts').replaceChildren(...(state === 'ok' ? [] : p.doubts).map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   q('.found').replaceChildren(...p.steps.map((s) => {
     const line = document.createElement('li'), link = Object.assign(document.createElement('a'), { textContent: Name(s.step), href: `/#${new URLSearchParams({ booklet: `${set}/${row.booklet}`, page: p.page, step: s.step })}`, title: 'Open this step' });
-    const more = [s.small.length ? `sub step${s.small.length > 1 ? 's' : ''} ${s.small.map((o) => smallName(s.step, o.n)).join(', ')}` : '', s.pages.length > 1 ? `on pages ${s.pages.join(', ')}` : ''].filter(Boolean).join(', ');
+    const more = [s.small.length ? `sub step${s.small.length > 1 ? 's' : ''} ${s.small.map((o) => `${smallName(s.step, o.n)}${[o.sticker && `sticker ${o.sticker}`, o.turned && 'seen from another side'].filter(Boolean).map((v, i) => `${i ? ', ' : ' ('}${v}`).join('')}${o.sticker || o.turned ? ')' : ''}`).join(', ')}` : '', s.pages.length > 1 ? `on pages ${s.pages.join(', ')}` : ''].filter(Boolean).join(', ');
     line.append(link, Object.assign(document.createElement('span'), { textContent: more ? `: ${more}` : '' }));
     return line;
   }), ...p.removed.map((step) => {
@@ -150,13 +149,14 @@ function showEditor(row) {
   const { p, q } = row, m = editing, step = p.steps.find((s) => s.step === m.chosen?.step), small = step && m.chosen.small !== null ? step.small[m.chosen.small] : null;
   if (m.chosen && !(step && (m.chosen.small === null || small))) { m.chosen = null; return showEditor(row); }
   const adding = !!m.rect, sub = adding ? m.drawing === 'small' : !!small, name = small ? `sub step ${smallName(step.step, small.n)}` : step ? stepName(step.step) : '';
-  q('.hint').textContent = adding ? (sub ? 'Which sub step is this? Type the small number beside it.' : 'Which step is this? Type its number. If the step began on another page, type the same number.')
+  q('.hint').textContent = adding ? (sub ? 'Which sub step is this? Type the small number beside it, or a letter if it is a box without a number.' : 'Which step is this? Type its number. If the step began on another page, type the same number.')
     : m.drawing ? `Drag a box around the ${m.drawing === 'small' ? 'small picture' : 'step: its parts, its number and its picture'}.`
     : step ? `${name.replace(/^s/, 'S')} is chosen. Drag its frame or its corners.` : 'Click a frame to change it, or draw what is missing.';
   const key = JSON.stringify([m.chosen, m.drawing, adding]);
   q('.number').hidden = !(adding || !m.drawing && step);
   if (m.key !== key) { // what is being typed stays
     m.key = key;
+    q('.to').inputMode = sub ? 'text' : 'numeric';
     q('.to').value = adding ? guess(row, sub) : small ? small.n : step && Number.isInteger(step.step) ? numberOf(step.step) : '';
     q('.of').value = step ? buildOf(step.step) : buildHere(row);
   }
@@ -176,7 +176,7 @@ const stepAt = (row, [l, t, r, b]) => row.p.steps.find((s) => (l + r) / 2 > s.re
 const lastBefore = (row) => own().pages.slice(0, row.p.page).flatMap((p) => p.steps).filter((s) => Number.isInteger(s.step)).reduce((a, s) => Math.max(a, s.step), 0);
 const buildHere = (row) => { const last = lastBefore(row); return last ? buildOf(last) : 1; };
 function guess(row, sub) {
-  if (sub) { const s = stepAt(row, editing.rect); return s ? Math.max(0, ...s.small.map((o) => o.n)) + 1 : 1; }
+  if (sub) { const s = stepAt(row, editing.rect); const last = s?.small.map((o) => o.n).filter((n) => typeof n === 'string').sort().at(-1); return s?.small.some((o) => Number.isInteger(o.n)) && !last ? Math.max(0, ...s.small.map((o) => o.n)) + 1 : String.fromCharCode(last ? last.charCodeAt(0) + 1 : 97); }
   const all = new Set(booklets.find((b) => b.booklet === row.booklet).pages.flatMap((p) => p.steps.map((s) => s.step))), last = lastBefore(row);
   for (let n = Math.max(1, last - 3); n <= last + 1; n++) if (!all.has(n) && buildOf(n) === buildOf(Math.max(1, last))) return numberOf(n);
   return '';
@@ -218,9 +218,9 @@ function makeRow(p, booklet) {
   });
   q('.number').onsubmit = async (e) => {
     e.preventDefault();
-    const m = editing, n = Number(q('.to').value), tell = (text) => { q('.saved').textContent = text; }, page = row.p.page;
+    const m = editing, small = m.rect ? m.drawing === 'small' : m.chosen?.small != null, typed = q('.to').value.trim().toLowerCase(), n = small && /^[a-z]$/.test(typed) ? typed : Number(typed), tell = (text) => { q('.saved').textContent = text; }, page = row.p.page;
     if (m.busy) return;
-    if (!Number.isInteger(n) || n < 1) return tell('Type the number first.');
+    if (typeof n !== 'string' && (!Number.isInteger(n) || n < 1)) return tell(small ? 'Type its number or letter first.' : 'Type the number first.');
     const id = ((own().builds > 1 ? Number(q('.of').value) || 1 : 1) - 1) * RUN + n;
     if (m.rect && m.drawing === 'small') {
       const step = stepAt(row, m.rect);

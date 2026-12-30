@@ -194,6 +194,7 @@ body:has(> #work) { display: grid; grid-template-rows: auto auto minmax(0, 1fr);
 #tree button:hover { background: #e6e1d0; }
 #tree .line[aria-current] { background: var(--text); color: #fff; font-weight: 600; }
 #tree .line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line .extra { color: var(--muted); font-size: 12px; }
 .count { margin-left: auto; flex: none; padding: 0 8px; border-radius: 12px; background: var(--yellow); color: var(--text); font-size: 12px; font-weight: 600; line-height: 20px; }
 #tree hr { border: 0; border-top: 2px solid var(--muted); margin: 8px 10px; }
 #tree p { margin: 0; padding: 12px; color: var(--muted); }
