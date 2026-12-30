@@ -20,12 +20,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 const CLOSE = 800;   // pixels: the limit that place-step.js has for a rival, too
 const WORSE = 0.03;  // the next step's page counts as explained worse from here on
 const ATONCE = 4, TRIES = 8; // options to try the next step on: at once, and in all
-const rowOf = (p) => `${p.colour} ${p.at.map((v) => Math.round(v * 1e4) / 1e4 || 0).join(' ')} ${p.part}.dat`;
+export const rowOf = (p) => `${p.colour} ${p.at.map((v) => Math.round(v * 1e4) / 1e4 || 0).join(' ')} ${p.part}.dat`;
 const json = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
 // What the answer for a step depends on, besides the model of the step before. While it stays the same, looking again would give the same.
 const inputs = (set, booklet, step) => stampOf([...['place-step.js', 'page-match.js', 'assembly.js', 'settle.js'].map((f) => path.join(HERE, f)), ...['scan.json', 'parts.json', 'pieces.json', 'step-rectangles.json', path.join('substeps', path.basename(placesOf(set, booklet, step)))].map((f) => path.join(ROOT, 'data', set, f))]
   .map((f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }).join('|'));
+// The lines above a model that tell how it is seen: a step can be seen from another side than the one before, and the pages after it go on from there.
+export const seenFrom = (head, v) => head.map((l) => { const w = l.split(' '); return v && l.startsWith('0 !PRINTED ') ? `${w.slice(0, 3).join(' ')} ${v.around.toFixed(2)} ${v.up.toFixed(2)} ${v.scale.toFixed(5)} ${w.slice(6, 8).join(' ')} ${v.flat.toFixed(6)}${v.over ? ' over' : ''}${v.roll !== undefined ? ` roll ${v.roll.toFixed(2)}` : ''}` : l; });
 // Whether a step was looked at already with the same things known, and stayed pending.
 export function lookedAt(set, booklet, step, prior) {
   const saved = json(placesOf(set, booklet, step));
@@ -46,10 +48,8 @@ export async function settle(set, booklet, step, { dry = false, minutes = 15, te
     if (!answer?.done || answer.alone || !options.length) return { settled: false, why: 'no likely places' };
     tell(`${options.length} likely places`);
 
-    // The step can be seen from another side than the one before. The pages after it go on from there.
-    const v = answer.seen, turned = (l) => (v && l.startsWith('0 !PRINTED ') ? `${l.split(' ').slice(0, 3).join(' ')} ${v.around.toFixed(2)} ${v.up.toFixed(2)} ${v.scale.toFixed(5)} ${l.split(' ').slice(6, 8).join(' ')} ${v.flat.toFixed(6)}${v.over ? ' over' : ''}${v.roll !== undefined ? ` roll ${v.roll.toFixed(2)}` : ''}` : l);
-    const base = await readPlacements(prior, text), head = text.split(/\r?\n/).filter((l) => /^0 !(PRINTED|APART|STICKERS) /.test(l)).map(turned);
-    const folder = (i) => { const f = path.join(temp, String(i)); if (!fs.existsSync(f)) { fs.mkdirSync(f); fs.writeFileSync(path.join(f, name(step)), [`0 Step ${step} of ${booklet}`, `0 Name: ${name(step)}`, ...head, ...[...base, ...options[i].map(rowOf)].flatMap((r) => [`1 ${r}`, '0 STEP']), ''].join('\n')); } return f; };
+    const base = await readPlacements(prior, text), head = text.split(/\r?\n/).filter((l) => /^0 !(PRINTED|APART|STICKERS) /.test(l)), turned = seenFrom(head, answer.seen);
+    const folder = (i) => { const f = path.join(temp, String(i)); if (!fs.existsSync(f)) { fs.mkdirSync(f); fs.writeFileSync(path.join(f, name(step)), [`0 Step ${step} of ${booklet}`, `0 Name: ${name(step)}`, ...turned, ...[...base, ...options[i].map(rowOf)].flatMap((r) => [`1 ${r}`, '0 STEP']), ''].join('\n')); } return f; };
     const pages = await Promise.all([step, step + 1, ...(follows(step + 2) ? [step + 2] : [])].map(async (n) => {
       const file = path.join(temp, `rank-${n}.json`);
       fs.writeFileSync(file, JSON.stringify({ count: base.length, options: [...options, []] }));
@@ -93,7 +93,7 @@ export async function settle(set, booklet, step, { dry = false, minutes = 15, te
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }
 
-function place(args, minutes) {
+export function place(args, minutes) {
   return new Promise((done) => {
     const child = spawn(process.execPath, ['place-step.js', ...args], { cwd: HERE, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore'] }), timer = setTimeout(() => child.kill(), minutes * 60_000);
     child.on('close', (code) => { clearTimeout(timer); done({ code }); });

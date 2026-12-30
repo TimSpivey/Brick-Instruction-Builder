@@ -2012,6 +2012,7 @@ if (rival && !matches) {
   closeCall = by < CLEAR && !twin && !(byLines > 0.02) && !(duel?.differ > 100 && duel.mine - duel.theirs > 0.3);
   farAhead = by > 0.4 && best.follows > 0.7 && best.score > GOOD - 0.1; // a print over the whole piece spoils the colors (step 16 of booklet 2)
   console.log(`Next best is behind by ${by.toFixed(3)}${duel ? `; where they differ (${duel.differ} pixels), the best is right in ${(duel.mine * 100).toFixed()}% and the next in ${(duel.theirs * 100).toFixed()}%` : ''}${closeCall ? '  TOO CLOSE TO CALL' : ''}`);
+  if (duel) answer.duel = { mine: duel.mine, theirs: duel.theirs };
 }
 console.log(`Cost: view ${viewed.drawings} drawings, ${Math.round(viewed.time - started)} ms; new piece ${placed.drawings - viewed.drawings} drawings, ${Math.round(placed.time - viewed.time)} ms; measuring the view ${work.drawings - placed.drawings} drawings, ${Math.round(finished - placed.time)} ms`);
 

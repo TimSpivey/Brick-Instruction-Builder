@@ -27,6 +27,7 @@
 
 # Likely places for "Place by hand", and the models as they were before it changed them
 /data/*/places/
+/data/*/ahead/
 /data/*/by-hand/
 
 # What this PC learned from steps that were placed by hand or checked; the start of it comes with the program

@@ -20,11 +20,11 @@ This is the plan. Except where it says so, it is **not built yet**; the rest of 
 
 Today the app works from the first step to the last. It has to settle each step before it goes on, so an unsure step stops the build it belongs to, although a later page often shows the answer. The plan is to go through the booklet twice.
 
-1. **Forward pass: find what is possible.** Before anything is placed, the app maps the whole booklet: models, submodels, sub-steps, pieces, and where parts join. The small parts are built first, which the app does already. Then every step gets a list of all its possible answers. A step with several answers does not stop the build.
+1. **Forward pass: find what is possible.** A first version is built, for the steps after one that stays pending: see "Going on past a pending step" below. Before anything is placed, the app maps the whole booklet: models, submodels, sub-steps, pieces, and where parts join. The small parts are built first, which the app does already. Then every step gets a list of all its possible answers. A step with several answers does not stop the build.
 2. **Backward pass: rule out what is wrong.** A first version is built, for one unsure step at a time: see "Settling an unsure step" below. A step with one obvious answer is an **anchor**. It is compared only with the options of the step before it. That settles that step, which then settles the one before it, and so on. The options of different steps are never multiplied with each other, so the work only adds up. If the anchor's piece does not touch the unsure piece, the unsure step is compared with the last step whose piece does touch it.
 3. **Relationships, not only positions.** The app records which bricks and submodels connect, and how. This starts with models and submodels, and is also what tells the backward pass which pieces touch.
 4. **Pending steps.** A step that still has several likely answers stays pending. Any pending step can be opened, in any order. It shows its options with the most likely one first, and locking in the right one makes that step an anchor too, which can settle others.
-5. **A simpler screen.** This is built: see "The step screen" below. Until the forward and backward pass are there, a build still stops at its first unsure step, so only a few steps are pending at a time, and locking one in does not settle the steps before it.
+5. **A simpler screen.** This is built: see "The step screen" below. For now a build still writes no steps past one that stays pending, so only a few steps can be opened with their options at a time, and locking one in does not settle the steps before it.
 
 For example, step 10 has two places that fit equally well, and step 11 has only one. If the piece of step 11 can only connect to one of the two, step 10 is settled without a question.
 
@@ -119,6 +119,12 @@ When a step has several likely places, or its best one does not match well enoug
 3. It places the next step on each option that is left, once each. An option is out if the next step does not show its pieces where it has them, has no clear answer on it, or explains its page clearly worse.
 
 The step is written only if one option is left and the next step has a clear answer on it. If no place matched the step's own page well, the one left must also stand out on the pages by itself, because the right place may be missing from the list. Otherwise it stays pending, with the best option first. This takes a few minutes for each unsure step. A step that stayed pending is not looked at again until something it depends on changes. A step settled this way shows as Solved, so it is worth a look, like every other solved step.
+
+### Going on past a pending step
+
+When a step stays pending, the build looks at up to eight steps after it, with the pending pieces left out (`ahead.js`). So nothing stands on a guess. A step is clear if it has a sure answer without those pieces, and its answer explains the page better than the next best one where the two differ. The steps after it can then use its pieces. Any other step is pending too, and its pieces are left out as well. After two of those in a row it ends, because too much is missing by then.
+
+The message about the pending step tells which steps are clear and which are pending. Nothing of this is written to the models: when the pending step has its model, the build places the later steps again, as usual. `node ahead.js <set> <booklet.pdf> <step>` does it by hand.
 
 A step that it cannot do holds up only the build it belongs to: other booklets, and other builds in the same booklet, go on. At the end it lists every place where it stopped, and **Next stop** goes through them. Joining a booklet to the ones before it waits until those are finished.
 

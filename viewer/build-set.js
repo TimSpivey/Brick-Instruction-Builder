@@ -17,6 +17,7 @@ import { readSubsteps } from './substeps.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
+import { knownAhead } from './ahead.js';
 import { lookedAt } from './settle.js';
 import { lookedFor, submodelsOf } from './submodels.js';
 
@@ -149,7 +150,7 @@ export function startBuild(set, { minutes = LIMIT, tell = () => {}, guess = null
   mine.done = run(mine).catch((e) => { console.error(e); return { kind: 'error', reason: `The builder itself went wrong: ${e.message}` }; }).then((end) => {
     clearInterval(beat);
     job = null;
-    if (end) stopAt(set, mine.note, { ...mine.note.now, since: undefined, ...end }, true);
+    if (end) stopAt(set, mine.note, { ...mine.note.now, since: undefined, doing: undefined, ...end }, true);
     mine.note.now = undefined;
     save(mine);
     return mine.note;
@@ -324,6 +325,17 @@ async function run(mine) {
   }
 
   // ---- The steps ----
+  // The forward pass: the steps after one that stays pending are looked at without its pieces. Only what was found is told, as the build places them again once it is there.
+  const goOn = async (booklet, step, prior) => {
+    if (!prior) return '';
+    if (!knownAhead(set, booklet, step, prior)) {
+      mine.note.now = { ...mine.note.now, doing: `Looking at the steps after ${stepName(step)}, without its pieces` };
+      save(mine);
+      await program(mine, ['ahead.js', set, booklet, String(step)], 4 * mine.minutes);
+    }
+    const found = knownAhead(set, booklet, step, prior) ?? [], names = (clear) => found.filter((s) => s.clear === clear).map((s) => stepName(s.step).replace(/^step /, '')), list = (l) => `${l.length > 1 ? 'steps' : 'step'} ${l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]}`, clear = names(true), pending = names(false);
+    return clear.length ? ` I looked at the steps after it as well, without its pieces: ${list(clear)} ${clear.length > 1 ? 'are' : 'is'} clear${pending.length ? `, ${list(pending)} ${pending.length > 1 ? 'are' : 'is'} pending too` : ''}.` : '';
+  };
   const buildOn = async (steps) => {
     for (const { booklet, step } of steps) {
       if (mine.stopping) return user();
@@ -352,7 +364,7 @@ async function run(mine) {
       if (unlike) { at({ booklet, step: step - 1 }); return halt('ghost', `The part that is built apart is finished here, but it does not look like the faded picture in ${stepName(unlike)}, where it starts.`); }
       const painted = fs.existsSync(paintFile(ROOT, set, booklet, step)), guess = painted || !!mine.guess && same(mine.guess, { booklet, step });
       // The steps after it did not settle this one before, and nothing it depends on has changed. Trying again would take minutes and end the same.
-      if (!guess && !painted && files.has(step - 1) && lookedAt(set, booklet, step, files.get(step - 1))) return halt('unsure', 'Several places fit, and the steps after it do not tell which is right.');
+      if (!guess && !painted && files.has(step - 1) && lookedAt(set, booklet, step, files.get(step - 1))) { const more = await goOn(booklet, step, files.get(step - 1)); return mine.stopping ? user() : halt('unsure', `Several places fit, and the steps after it do not tell which is right.${more}`); }
       const result = await program(mine, painted ? ['paint-step.js', set, booklet, String(step)] : ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);
       const file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`), took = seconds(mine.note.now.since);
       await keepLog(set, booklet, step, result, took, file);
@@ -366,6 +378,7 @@ async function run(mine) {
       }
       if (mine.stopping) return user();
       // The backward pass: the steps after it can tell which of its likely places is right.
+      let more = '';
       if (result.code === 2 && !guess && !/this picture does not show/.test(result.output)) {
         mine.note.now = { ...mine.note.now, doing: `Looking at the steps after ${stepName(step)} to settle it` };
         save(mine);
@@ -376,11 +389,13 @@ async function run(mine) {
           mine.tell(`S${stepName(step).slice(1)} of ${booklet}: settled by the step after it, ${seconds(mine.note.now.since)} s`);
           continue;
         }
+        more = await goOn(booklet, step, files.get(step - 1));
+        if (mine.stopping) return user();
       }
       if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.`, result);
       const lacks = Number(result.errors.match(/^Error: step-(\d+)\.ldr does not exist yet/m)?.[1]);
       if (lacks && lacks < step - 1) return { ...halt('waits', `The part that was built apart is finished, and goes back on the model of ${stepName(lacks)} here. That one is not there yet.`), on: lacks };
-      return halt(result.code === 2 ? /this picture does not show/.test(result.output) ? 'before' : 'unsure' : 'failed', plainly(result, step, found.booklets.findIndex((b) => b.booklet === booklet)), result, /^Error: Step \d+ has 0 new pieces/m.test(result.errors) && YOUNG);
+      return halt(result.code === 2 ? /this picture does not show/.test(result.output) ? 'before' : 'unsure' : 'failed', `${plainly(result, step, found.booklets.findIndex((b) => b.booklet === booklet))}${more}`, result, /^Error: Step \d+ has 0 new pieces/m.test(result.errors) && YOUNG);
     }
     return null;
   };
@@ -395,7 +410,7 @@ async function run(mine) {
       if (halted?.kind === 'stopped' || halted?.kind === 'guess') return halted;
       if (!halted) continue;
       if (mine.from && together(set, build[0], mine.from)) return { ...halted, asked: true };
-      stopAt(set, mine.note, { ...mine.note.now, since: undefined, ...halted });
+      stopAt(set, mine.note, { ...mine.note.now, since: undefined, doing: undefined, ...halted });
       if (halted.kind === 'waits') waiting.push({ build, on: halted.on });
       mine.tell(`Stopped at ${stepName(mine.note.now.step)} of ${mine.note.now.booklet}: ${halted.reason}`);
     }
