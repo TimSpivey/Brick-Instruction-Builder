@@ -7,6 +7,7 @@ Pairs LEGO sets that fans have already built as LDraw files with LEGO's own book
 | `catalog.csv` | Every set that was looked at, with the stage where it dropped out and why, and links to the fan file and LEGO's page |
 | `shortlist.csv` | The sets that are left, best match first |
 | `funnel.json` | How many sets dropped out at each stage |
+| `picks.json` | The 12 sets to start with, and whether Tim chose them or they are only suggested. Shown in the `pick` column of the lists |
 | `positions.json` | Colors and places checked against the pages, for the suggested sets |
 | `sets.json`, `booklets.json` | The two lists this starts from |
 

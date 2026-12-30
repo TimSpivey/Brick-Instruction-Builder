@@ -16,6 +16,7 @@ for (const { number } of sets) {
     ...(control && { movedOnPurpose: Object.fromEntries(['wrong', 'right', 'unclear'].map((v) => [v === 'wrong' ? 'noticed' : v === 'right' ? 'missed' : v, count(control, v, (p) => p.spoiled)])) }) };
 }
 if (Object.keys(checked).length) write('positions.json', checked);
+const picks = JSON.parse(fs.readFileSync(path.join(HERE, 'picks.json'), 'utf8')); // the 12 sets to start with, kept by hand
 const percent = (a, b) => (b ? Math.round((a / b) * 100) : '');
 const funnel = {};
 const rows = sets.map((s) => {
@@ -27,6 +28,7 @@ const rows = sets.map((s) => {
     'booklet steps': r.steps || '', 'step 1 to be pointed out': r.steps ? (r.pointedOut ? 'yes' : 'no') : '', 'steps compared': c?.bookSteps ?? '', 'same pieces %': c?.bookSteps ? percent(c.same, c.bookSteps) : '', 'about the same %': c?.bookSteps ? percent(c.close, c.bookSteps) : '',
     'parts list overlap %': c?.results ? Math.round(Math.max(...c.results.map((x) => x.listOverlap)) * 100) : '',
     'same color %': checked[s.number] ? percent(checked[s.number].sameColor, checked[s.number].colorsCompared) : '', 'place confirmed %': checked[s.number] ? percent(checked[s.number].right, checked[s.number].right + checked[s.number].wrong + checked[s.number].unclear) : '',
+    pick: picks[s.number] ?? '',
     author: f?.authors.join('; ') ?? '', license: f?.licenses.join('; ') ?? '', 'fan file': `https://library.ldraw.org/omr/sets/${s.omr}`, 'booklet page': b?.booklets.length ? `https://www.lego.com/en-us/service/building-instructions/${s.number.split('-')[0]}` : '',
   };
 });
