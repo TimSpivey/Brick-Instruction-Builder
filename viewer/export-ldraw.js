@@ -9,7 +9,7 @@
 // each as a submodel. The booklet does not say where they stand, so they are only kept clear of each other.
 //
 // The last model of a build decides what is in the file and where. A piece belongs to the first step from which on it
-// stays where it is. Each file is read back and must hold the same pieces as that model, or nothing is exported.
+// stays where it is. A part that moves in a later step (see movement.js) stands where it ends up from the start, as LDraw cannot show it moving. Each file is read back and must hold the same pieces as that model, or nothing is exported.
 // Submodels are in the same file. It is still named .ldr, because that is the only LDraw extension Studio's manual lists.
 // With --zip each file goes into a zip with every part file it uses, for programs without a parts library. With --io it is a
 // file for BrickLink Studio that carries the drawn stickers.
@@ -21,9 +21,10 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { strips, modelNames } from './public/decal-shape.js';
 import { RUN, buildOf, numberOf, stepName } from './public/step-name.js';
-import { compare, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
+import { compare, movedIn, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 import { zip, zipWithParts } from './zip-parts.js';
-import { place, shape } from './ldraw-shape.js';
+import { combine, place, shape } from './ldraw-shape.js';
+import { turnAbout } from './hinge-pose.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isPiece = (line) => /^\s*1\s/.test(line);
@@ -43,7 +44,7 @@ async function readSteps(set, name, until) {
     if (step !== start + steps.size + 1) throw cannot(`S${stepName(start + steps.size + 1).slice(1)} has no model`);
     const [main, ...submodels] = splitSections(await fsp.readFile(file, 'utf8'), path.basename(file));
     const apart = main.lines.flatMap((l) => l.match(/^\s*0 !APART\s+(\d[\d\s,]*)$/)?.[1].trim().split(/[\s,]+/).map(Number) ?? []);
-    steps.set(step, { step, apart, onto: main.lines.some((l) => /^\s*0 !ONTO\s/.test(l)), lines: main.lines.filter(isPiece).map((l) => l.trim()), all: await readPlacements(file),
+    steps.set(step, { step, apart, moved: main.lines.map(movedIn).find(Boolean) ?? null, onto: main.lines.some((l) => /^\s*0 !ONTO\s/.test(l)), lines: main.lines.filter(isPiece).map((l) => l.trim()), all: await readPlacements(file),
       submodels: new Map(submodels.map((s) => [s.name, s.lines.filter((l) => l.trim())])) });
   }
   return steps;
@@ -75,6 +76,14 @@ function findBuilds(steps) {
   return [...waiting, current];
 }
 
+// A line of a step as the step before has it, also when a part of the model moved in between.
+function inStep(before, line, moved) {
+  if (before.lines.includes(line)) return line;
+  if (!moved) return null;
+  const w = line.split(/\s+/), was = combine(turnAbout(moved.axis, -moved.degrees), w.slice(2, 14).map(Number)), end = w.slice(14).join(' ');
+  return before.lines.find((l) => { const o = l.split(/\s+/); return o[1] === w[1] && o.slice(14).join(' ') === end && o.slice(2, 14).every((v, k) => Math.abs(v - was[k]) < (k < 3 ? 0.1 : 0.01)); }) ?? null;
+}
+
 // Writes a build under a name, followed by the submodels it uses. "beside" are separate builds that stand next to it:
 // { build, line, name }. Those the booklet starts earlier come before its own steps, the others after them.
 async function writeBuild(build, steps, name, about, beside = []) {
@@ -83,12 +92,14 @@ async function writeBuild(build, steps, name, about, beside = []) {
   const starts = new Map(own.map((s) => [s.step, []]));
   for (const line of final.lines) { // walk back from the last step for as long as the piece is there
     let i = own.length - 1;
-    while (i > 0 && own[i - 1].lines.includes(line)) i--;
+    for (let at = line, was; i > 0 && (was = inStep(own[i - 1], at, own[i].moved)); i--) at = was;
     starts.get(own[i].step).push(line);
   }
   const out = [`0 FILE ${name}`, `0 ${about}`, `0 Name: ${name}`, '0 Author: Brick Instruction Builder'];
   const others = (list) => list.flatMap((b) => [`0 // ${stepRange(b.build)}, a separate build`, b.line, '0 STEP']);
   out.push(...others(beside.filter((b) => b.build.number < build.number)));
+  const turned = own.filter((s) => s.moved).map((s) => numberOf(s.step));
+  if (turned.length) out.push(`0 // In step ${turned.join(' and ')} a part of the model moves. Here it stands where it ends up from the start`);
   for (const [step, lines] of starts) if (lines.length) out.push(`0 // Step ${numberOf(step)}`, ...lines, '0 STEP');
   out.push(...others(beside.filter((b) => b.build.number > build.number)));
   const joined = new Map(); // submodel -> the build it is

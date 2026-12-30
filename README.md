@@ -77,6 +77,7 @@ Run these inside `viewer\`:
 - `node settle.js <set> <booklet.pdf> <step> [--dry]` tries to settle a step that `place-step.js` is not sure of, from the steps after it. See "Settling an unsure step" below.
 - `node build-set.js <set>` does that for every step without a model, one after the other. See "Build a whole set" below.
 - `node join-booklets.js <set> <booklet.pdf>` puts a finished booklet's model on what the booklets before it built, and writes the booklet's last steps. It tries every place where free studs meet, on level and leaning plates, compares each with the last page, turns a hinge under it a little if that fits better, and stops when two places fit about as well. Do the booklets in order. Add `--dry` to try it without saving, `--replace` to write the steps again, and `--quick` to look only from the side this set is printed from.
+- `node movement.js <set> <booklet.pdf> <step> [--dry] [--degrees <how far>]` writes a step in which a part of the model only moves. See "A step in which a part moves" below.
 - `node export-ldraw.js <set> <booklet.pdf> [step] [--all] [--zip | --io]` writes the file described under Export to `exports\<set>\`.
 - `node cut-decals.js <set>` cuts the prints and stickers listed in `data\<set>\decals.json` out of the booklets and a scan of the sticker sheet in `stickers\`. The viewer and the exports then show them on their pieces. The pictures are LEGO's artwork, so they stay out of this repository.
 - `node check-models.js <set>` compares the models with the steps checked in the viewer and lists what changed. Run it after changing the placement code.
@@ -230,6 +231,14 @@ What often still needs a hand there: small assemblies of round pieces, hinged li
 A hinge is attached by its base, and its other half is then swung to the angle that fits the step picture best. Whatever is put on that half later tilts with it.
 
 Before a step is written, the step before is checked on its picture: the page must fit better with that step's pieces than without them. Pieces join by studs, which may point up, sideways or at a tilt, or sit half a stud over on a jumper. They also join by pins, axles, and bars in clips or holes.
+
+### A step in which a part moves
+
+Some steps add no pieces: red arrows show a part of the model that swings, such as the cabin of set 60494 that closes in step 74 of build 2. `movement.js` finds the half of the model that is on hinge bricks. The page shows that half on its way, so where it ends up comes from the pages after it. The half is tried at each angle where the two halves stand square to each other and do not go into each other. The model at each of those angles is compared with up to three later pages, and the angle that shows best on all of them wins, if it leads clearly. From that step on, the saved models have the half in its new place (`0 !MOVED` in the step's file). The steps before it keep it where it was.
+
+If the later pages do not tell it clearly, the build stops there. Open the step and press **Set the angle**: a slider turns the half in the model, **Next square angle** goes through the likely angles, and **Save this angle** writes the step. The angle can be changed that way until a later step of the build has a model. If a piece of an earlier step is corrected by hand, the steps after the movement get the correction too, turned along.
+
+An export has its pieces in their own steps, with the half where it ends up from the start, as LDraw files have no movements. So far this works for hinge bricks (3831 with 3830) only, not for a dump bed that tips, a tailgate, or an axle that is pushed in.
 
 ## Credits
 

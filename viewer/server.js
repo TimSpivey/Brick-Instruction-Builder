@@ -27,7 +27,8 @@ import { changeSteps, readPages, savePageCheck, stepsList } from './step-list.js
 import { isFirst } from './public/step-name.js';
 import { handCheck, handSession, joinsHere, saveByHand } from './by-hand.js';
 import { canTakeBack, optionsView, outlook, placementsNow, saveOption, unlockAhead } from './options.js';
-import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
+import { canMove, moveView, saveMove } from './movement.js';
+import { HINTS, compare, judge, movedIn, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -238,8 +239,8 @@ async function readModel(file) {
   const { mtimeMs } = await fsp.stat(file);
   const known = modelCache.get(file);
   if (known?.modified === mtimeMs) return known;
-  const around = (await fsp.readFile(file, 'utf8')).match(/^0 !PRINTED \S+ (\S+)/m)?.[1];
-  const model = { modified: mtimeMs, pieces: await readPlacements(file), around: around === undefined ? null : Number(around) };
+  const text = await fsp.readFile(file, 'utf8'), around = text.match(/^0 !PRINTED \S+ (\S+)/m)?.[1];
+  const model = { modified: mtimeMs, pieces: await readPlacements(file), around: around === undefined ? null : Number(around), moved: !!movedIn(text) };
   modelCache.set(file, model);
   return model;
 }
@@ -251,7 +252,7 @@ async function readBooklet(set, booklet) {
   }
   return models;
 }
-const addedIn = (models, step) => compare(models.get(step - 1)?.pieces ?? [], models.get(step).pieces).fresh;
+const addedIn = (models, step) => (models.get(step).moved ? [] : compare(models.get(step - 1)?.pieces ?? [], models.get(step).pieces).fresh); // what only moved is not new
 
 // Everything the viewer shows about the checks of a booklet: { step: { state, wrong, worth, ... } }.
 async function readChecks(set, booklet) {
@@ -266,6 +267,7 @@ async function readChecks(set, booklet) {
       const added = addedIn(models, step), small = (await Promise.all(added.map(isSmall))).filter(Boolean).length;
       if (small) worth.push(small > 1 ? `${small} small pieces` : 'a small piece');
       if (added.length > 2) worth.push(`${added.length} pieces at once`);
+      if (model.moved) worth.push('a part of the model that moved');
       if (before && before.around !== null && model.around !== null) {
         const turn = Math.abs(((model.around - before.around) % 360 + 540) % 360 - 180);
         if (turn > 5) worth.push('the model is turned');
@@ -366,6 +368,13 @@ async function saveHand(folder, body) {
   learnSoon();
   return body.check && !body.small ? { ...done, ...await checkNow(folder, body) } : done;
 }
+// The angle of a part that moves, set with the slider.
+async function saveAngle(folder, body) {
+  if ((await buildStatus(body.set)).running) throw bad('This set is being built. Stop the build first');
+  const done = await saveMove(body);
+  placedByHand(body.set, body.booklet, body.step);
+  return done;
+}
 // Locking in is how the user says that a step is right, so it is marked Checked as well.
 async function checkNow(folder, { set, booklet, step }) {
   try { await saveCheck(folder, { set, booklet, step, action: 'check', seen: await placementsNow(set, booklet, step) }); return { checked: true }; }
@@ -397,7 +406,7 @@ async function changeStepsList(folder, body) {
   if ((await buildStatus(body.set)).running) throw bad('this set is being built. Stop the build first');
   for (const step of await changeSteps(folder, body, changeJson)) placedByHand(body.set, body.booklet, step); // a stop there may no longer hold
 }
-const SAVE = { '/api/steps': changeStepsList, '/api/step-check': (folder, body) => savePageCheck(folder, body, changeJson), '/api/start': changeStart, '/api/hand': saveHand, '/api/options': changeOption, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+const SAVE = { '/api/steps': changeStepsList, '/api/step-check': (folder, body) => savePageCheck(folder, body, changeJson), '/api/start': changeStart, '/api/hand': saveHand, '/api/move': saveAngle, '/api/options': changeOption, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
@@ -521,7 +530,11 @@ async function handle(req, res) {
     const packed = await packModel(await fsp.readFile(full, 'utf8'), full), pieces = await readPlacements(full);
     return sendJson(res, { ...packed, pieces: await Promise.all(pieces.map(async (piece) => ({ piece, name: await pieceName(piece) }))), decals: await readDecals(full) });
   }
-  if (pathname === '/api/join') { const q = url.searchParams; return sendJson(res, { join: await joinsHere(q.get('set'), q.get('booklet'), Number(q.get('step'))) }); }
+  if (pathname === '/api/join') { const q = url.searchParams, at = [q.get('set'), q.get('booklet'), Number(q.get('step'))]; return sendJson(res, { join: await joinsHere(...at), move: await canMove(...at) }); }
+  if (pathname === '/api/move') { // the model before a step in which a part of it moves
+    const q = url.searchParams, { lines, printed, ...rest } = await moveView({ set: q.get('set'), booklet: q.get('booklet'), step: Number(q.get('step')) });
+    return sendJson(res, { ...rest, ...await packModel([printed ?? '0 Model', ...lines.map((l) => `1 ${l}`)].join('\n'), path.join(MODELS, 'hand.ldr')), pieces: lines.map((piece) => ({ piece })) });
+  }
   if (pathname === '/api/hand') { // everything needed to place the pieces of a step by hand
     const q = url.searchParams, alone = q.get('alone');
     return sendJson(res, await handSession({ set: q.get('set'), booklet: q.get('booklet'), step: Number(q.get('step')), alone: alone === null ? undefined : alone === 'yes', split: q.has('split'), small: Number(q.get('small')) || null, join: q.has('join') }, (text) => packModel(text, path.join(MODELS, 'hand.ldr')), pieceName));

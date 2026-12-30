@@ -75,7 +75,7 @@ export function createBuildBar(source) {
     $('build-start').hidden = running || !(['missing', 'failed'].includes(stopped?.kind) && /Point out step 1/.test(stopped.advice));
     $('build-guess').hidden = running || source.busy || !!stopped?.step && source.hasOptions(stopped.booklet, stopped.step) || stopped?.kind !== 'unsure';
     $('build-back').hidden = running || source.busy || stopped?.kind !== 'guess';
-    $('build-hand').hidden = running || !Number.isInteger(stopped?.step) || source.busy || ['part', 'marked', 'ghost'].includes(stopped.kind) || /booklets before it/.test(stopped.reason);
+    $('build-hand').hidden = running || !Number.isInteger(stopped?.step) || source.busy || ['part', 'marked', 'ghost', 'moves'].includes(stopped.kind) || /booklets before it/.test(stopped.reason);
     $('build-paint').hidden = $('build-hand').hidden || isFirst(stopped.step) || !['unsure', 'failed', 'late', 'guess', 'refused'].includes(stopped.kind);
     $('build-paint').disabled = $('build-guess').disabled = $('build-back').disabled = !!busy;
   }

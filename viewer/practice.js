@@ -24,7 +24,7 @@ const pieceOf = (line) => { const { colour, place, part } = readPlacement(line);
 // What a step added: { hand, alone, before, fresh, file }, or null when that cannot be told, as the step before has no model.
 export async function addedBy(files, step) {
   const file = files.get(step), text = fs.readFileSync(file, 'utf8'), prior = files.get(step - 1), old = prior ? fs.readFileSync(prior, 'utf8') : null;
-  if (/^0 !ONTO /m.test(text)) return null;
+  if (/^0 !(ONTO|MOVED) /m.test(text)) return null; // it adds no pieces
   const now = await readPlacements(file, text), waits = apartOf(text), waited = old ? apartOf(old) : [], hand = HAND.test(text);
   const alone = isFirst(step) || waits.length > waited.length || !old && waits.length > 0, joins = !alone && waits.length < waited.length;
   if (!alone && !old) return null;

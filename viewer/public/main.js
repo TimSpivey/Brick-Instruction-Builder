@@ -12,6 +12,7 @@ import { createPaintStep } from './paint-step.js';
 import { createStartStep } from './start-step.js';
 import { createStepTree, mark, STATES } from './step-tree.js';
 import { createChoices } from './choices.js';
+import { createMovePart } from './move-part.js';
 import { buildOf, numberOf, stepName } from './step-name.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,7 +53,7 @@ const buildBar = createBuildBar({
   hasOptions: (booklet, step) => !!outlook[booklet]?.[step]?.options,
   hand: async (step, booklet, options) => { if (state.step !== step || fileName() !== booklet) await goTo(booklet, step); if (state.step === step) placeByHand(options); },
   paint: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await goTo(booklet, step); if (state.step === step && !byHand.open) { choices.close(); peek = ''; showPeek(); painter.begin(); } },
-  get busy() { return byHand.open || painter.open; },
+  get busy() { return byHand.open || painter.open || mover.open; },
   nameOf: (booklet) => bookletName(`${setName()}/${booklet}`).toLowerCase(),
   scanned(read) { if (set?.set === setName() && !byHand.open && !pointer.open && !painter.open && read !== undefined && (set.read ?? null) !== read) reread(state.page, state.step); },
   async point({ booklet } = {}) { if (booklet && booklet !== fileName()) await openBooklet(`${setName()}/${booklet}`); pointer.begin(); },
@@ -72,6 +73,20 @@ const byHand = createByHand({
     if (saved) await afterLock({ booklet: fileName(), step: state.step, ...saved });
   },
 }, modelView);
+// A step in which a part of the model moves: how far, with a slider.
+const mover = createMovePart({
+  load: async () => { const response = await fetch('/api/move?' + new URLSearchParams({ set: setName(), booklet: fileName(), step: state.step })); if (!response.ok) throw new Error(await response.text()); return response.json(); },
+  save: (degrees) => post('/api/move', { booklet: fileName(), step: state.step, degrees }),
+  async leave(saved) { shown = null; if (saved) await reload().catch(() => {}); showTree(); await showModel(); if (saved) await buildBar.load().catch(() => {}); },
+}, modelView);
+$('move').onclick = () => {
+  if (byHand.open || !painter.leave()) return;
+  closePieces(); choices.close(); checks.show(null);
+  for (const id of ['compare-tools', 'model-empty', 'hand', 'join', 'move', 'export-step', 'export-all', 'export-format']) $(id).hidden = true;
+  $('view-reset').hidden = false;
+  $('model-message').textContent = '';
+  mover.start();
+};
 // What a saved step changed besides itself.
 function alsoChanged(saved) {
     const list = (n) => { // [3, 4, 5, 8] is "steps 3 to 5, 8"
@@ -108,7 +123,7 @@ async function showBefore() {
   shown = 'before';
   choices.close();
   checks.show(null);
-  $('compare-tools').hidden = $('hand').hidden = $('join').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
+  $('compare-tools').hidden = $('hand').hidden = $('join').hidden = $('move').hidden = $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
   $('view-reset').hidden = !file; $('model-empty').hidden = !!file;
   $('model-title').textContent = `${stepName(state.step - 1).replace(/^s/, 'S')}, before the new pieces`;
   $('model-message').textContent = '';
@@ -117,10 +132,11 @@ async function showBefore() {
 }
 function placeByHand(options) {
   if (!Number.isInteger(state.step) || byHand.open || !painter.leave()) return;
+  mover.close();
   closePieces();
   choices.close();
   checks.show(null);
-  $('compare-tools').hidden = $('model-empty').hidden = $('view-reset').hidden = $('hand').hidden = $('join').hidden = true;
+  $('compare-tools').hidden = $('model-empty').hidden = $('view-reset').hidden = $('hand').hidden = $('join').hidden = $('move').hidden = true;
   $('export-step').hidden = $('export-all').hidden = $('export-format').hidden = true;
   $('view-reset').hidden = false;
   $('model-message').textContent = $('model-about').textContent = '';
@@ -132,9 +148,9 @@ $('hand').onclick = () => placeByHand();
 $('join').onclick = () => placeByHand({ join: 'yes' });
 // Whether the part of this step is still built apart and may go on the rest of the model here.
 async function offerJoin() {
-  $('join').hidden = true;
+  $('join').hidden = $('move').hidden = true;
   const { step } = state, booklet = fileName(), answer = await fetch('/api/join?' + new URLSearchParams({ set: setName(), booklet, step })).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (state.step === step && fileName() === booklet && !byHand.open) $('join').hidden = !answer?.join || $('hand').hidden;
+  if (state.step === step && fileName() === booklet && !byHand.open && !mover.open) { $('join').hidden = !answer?.join || $('hand').hidden; if (answer?.move) { $('move').hidden = false; $('hand').hidden = true; } }
 }
 const report = createReport({
   get booklet() { return fileName(); },
@@ -211,7 +227,7 @@ function showOptions() {
   if (key === shown) return true;
   shown = key;
   checks.show(null);
-  for (const id of ['compare-tools', 'model-empty', 'hand', 'join', 'export-step', 'export-all', 'export-format']) $(id).hidden = true;
+  for (const id of ['compare-tools', 'model-empty', 'hand', 'join', 'move', 'export-step', 'export-all', 'export-format']) $(id).hidden = true;
   $('view-reset').hidden = false;
   $('print-mix').value = 0;
   $('model-message').textContent = '';
@@ -386,7 +402,7 @@ async function openStep(n, page) {
   if (state.step !== n) { redo = false; peek = ''; if (!keepDone) done = null; }
   const step = steps.find((s) => s.step === n);
   if (!step || state.step !== n && !(byHand.leave() && painter.leave())) return;
-  if (state.step !== n) closePieces();
+  if (state.step !== n) { closePieces(); mover.close(); }
   state.step = n;
   showTree(); showDone();
   showModel();
@@ -396,6 +412,7 @@ function closeStep() {
   if (!state.step || !byHand.leave() || !painter.leave()) return;
   state.step = null;
   shown = null;
+  mover.close();
   closePieces();
   modelView.clear();
   choices.close();
@@ -439,7 +456,7 @@ $('rect-reset').onclick = async () => {
 // ---- Model of the open step: models/<set>/<booklet>/step-001.ldr (or .mpd) ----
 let shown = null; // "path|step|modified" of the model on screen
 async function showModel() {
-  if (!state.step || byHand.open || painter.open || locking) return;
+  if (!state.step || byHand.open || painter.open || mover.open || locking) return;
   if (showOptions()) return;
   choices.close();
   const from = buildBar.modelStep(fileName(), state.step); // another step when this one only shows the finished model
@@ -471,6 +488,8 @@ async function showModel() {
     if (!answer) return;
     checks.show(answer.pieces, again);
     await showCompare(again);
+    const turned = answer.text.match(/^0 !MOVED \S+ \S+ (\S+)\s*$/m)?.[1];
+    if (turned) $('model-message').textContent = `This step adds no pieces. A part of the model turns ${Math.abs(Math.round(turned))}° here, and you see it where it ends up. The page can show it on its way.`;
     const m = answer.missing;
     if (m.length) $('model-message').textContent = `${m.length} part file${m.length > 1 ? 's' : ''} not found: ${m.slice(0, 8).join(', ')}${m.length > 8 ? '…' : ''}`;
   } catch (e) { console.error(e); if (shown === key) $('model-message').textContent = `The model could not be loaded: ${e.message}`; }
@@ -596,7 +615,7 @@ $('view-reset').onclick = () => modelView.resetView();
 addEventListener('keydown', (e) => {
   if (painter.open && (e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); painter.undo(); return; }
   if (e.ctrlKey || e.altKey || e.metaKey || $('export-dialog').open || $('add-dialog').open || e.target.closest?.('input, select, textarea, #divider')) return;
-  const action = (painter.open ? { Escape: painter.leave } : pointer.open ? { Escape: pointer.close } : { Escape: () => byHand.stop() || checks.stop() })[e.key];
+  const action = (painter.open ? { Escape: painter.leave } : pointer.open ? { Escape: pointer.close } : { Escape: () => mover.stop() || byHand.stop() || checks.stop() })[e.key];
   if (action) { e.preventDefault(); action(); }
 });
 

@@ -12,6 +12,9 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { buildOf } from './public/step-name.js';
 
+// A step in which a part of the model turned (see movement.js): { axis: [x, z], degrees }, or null.
+export function movedIn(text) { const m = text.match(/^0 !MOVED (\S+) (\S+) (\S+)\s*$/m)?.slice(1).map(Number); return m ? { axis: m.slice(0, 2), degrees: m[2] } : null; }
+
 export const normalize = (name) => name.trim().replaceAll('\\', '/').toLowerCase();
 
 // Splits an MPD into its "0 FILE" sections. A plain LDR becomes one section.

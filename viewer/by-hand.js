@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { combine, inverse, middle, project } from './ldraw-shape.js';
 import { connectors, corners } from './connectors.js';
 import { overlap } from './overlaps.js';
-import { compare, readPlacement, readPlacements, stepFiles } from './placements.js';
+import { compare, movedIn, readPlacement, readPlacements, stepFiles } from './placements.js';
+import { turnAbout } from './hinge-pose.js';
 import { stampOf } from './report.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
 import { submodelsOf } from './submodels.js';
@@ -50,7 +51,7 @@ const shut = (rows, inner) => {
   walk(rows);
   return [...rows, ...[...inner].filter(([name]) => used.has(name)).map(([, t]) => t.trimEnd()), ''].join('\n');
 };
-const HEAD = /^0 (FILE |Step \d+ of |Name: |\/\/ (Placed |Settled |!PRINTED |!APART |Left out: )|!PRINTED |!APART )/;
+const HEAD = /^0 (FILE |Step \d+ of |Name: |\/\/ (Placed |Settled |Moved |!PRINTED |!APART |!MOVED |Left out: )|!PRINTED |!APART |!MOVED )/;
 
 // What is there before this step's pieces, and which pieces those are. "alone": the step starts a model of its own, beside the one before.
 // "join": the part that was built apart goes on the rest of the model in this step, besides the pieces that the step adds.
@@ -65,6 +66,7 @@ async function look(set, booklet, step, alone, split, join, small) {
   else if (!isFirst(step) && !prior && small) alone = true; // so does a small part
   else if (!isFirst(step) && !prior) throw bad(`S${stepName(step - 1).slice(1)} has no model yet, and this step stands on it`);
   if ([now, prior].some((m) => m && /^0 !ONTO /m.test(m.text))) throw bad('In this step a whole booklet is joined to the others. That cannot be changed by hand yet');
+  if (now && movedIn(now.text)) throw bad('This step adds no pieces: a part of the model moves in it. Press Set the angle to change how far');
   const regions = json(path.join(data, 'step-rectangles.json'))[`${booklet}/${step}`]?.regions ?? own.regions;
   const lies = (p, { page, rect: [l, t, r, b] }) => { const x = (p.rect[0] + p.rect[2]) / 2, y = (p.rect[1] + p.rect[3]) / 2; return p.page === page && x > l && x < r && y > t && y < b; };
   const elementOf = (p) => fixed.elements?.[p.picture] ?? p.element, listed = scan.pieces.filter((p) => lies(p, regions[0])), unknown = [];
@@ -217,7 +219,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
   if (places.every((p) => p === null)) throw bad('No piece is placed yet');
   const put = (i, at) => i.pieces.map((p) => ({ ...p, at: combine(at, p.at) }));
   const stays = (i, k) => !!i.at && !!places[k] && i.at.every((v, n) => Math.abs(v - places[k][n]) < 0.001);
-  const fresh = items.flatMap((i, k) => (places[k] ? put(i, places[k]) : [])), moved = items.map((i, k) => ({ i, k })).filter(({ i, k }) => !stays(i, k)), old = moved.flatMap(({ i }) => (now && i.at ? put(i, i.at) : [])), anew = (inner) => moved.flatMap(({ i, k }) => rowsOf(i, k, inner));
+  const fresh = items.flatMap((i, k) => (places[k] ? put(i, places[k]) : [])), moved = items.map((i, k) => ({ i, k })).filter(({ i, k }) => !stays(i, k)), swaps = moved.map(({ i, k }) => ({ old: now && i.at ? put(i, i.at) : [], fresh: (inner) => rowsOf(i, k, inner) })), old = swaps.flatMap((s) => s.old);
   const file = now?.file ?? path.join(folderOf(set, booklet), `step-${number(step)}.ldr`), name = path.basename(file), left = items.filter((_, k) => !places[k]);
   // An assembly stays one row when it is moved, as long as the file has it. Rows that did not move are left as they are.
   const rowsOf = (i, k, inner) => {
@@ -237,7 +239,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
 
   const together = mine.joins && mine.joinsApart, guess = guessView(together ? { ...mine, now: null } : mine, pieces); // joined, it stands as the rest of the model does, not as the part did
   await change(file, text(guess, ''));
-  const later = old.length ? await carryOn(files, step, old, anew, change) : { changed: [], stale: [] };
+  const later = old.length ? await carryOn(files, step, swaps, change) : { changed: [], stale: [] };
   if (!old.length && moved.some(({ k }) => places[k])) later.stale = laterOf(files, step);
   // A step that had a model already knows how it stands on the page.
   const known = now && !together && /^0 !PRINTED /m.test(now.text) && !/ is a guess$/m.test(now.text), seen = known ? guess : await viewOf(set, booklet, step);
@@ -263,14 +265,20 @@ async function saveSmall({ set, booklet, step, small, stamp, places }) {
 }
 
 // The steps after this one show its pieces too: there they go to their new place. "stale" are the steps where that did not work.
-async function carryOn(files, step, old, fresh, change) {
-  const changed = [], stale = [], was = old.map((p) => lineOf(p).slice(2));
+// Where a part of the model moved in between (see movement.js), what is on that part goes along.
+async function carryOn(files, step, swaps, change) {
+  const changed = [], stale = [], turns = [], turnRow = (row, t) => row.replace(/^(\s*1\s+\S+\s+)((?:\S+\s+){12})/, (_, head, at) => `${head}${combine(t, at.trim().split(/\s+/).map(Number)).map((v) => Math.round(v * 1e4) / 1e4 || 0).join(' ')} `);
   for (const [n, file] of files) {
     if (!after(step, n)) continue;
-    const text = await fsp.readFile(file, 'utf8');
+    const text = await fsp.readFile(file, 'utf8'), move = movedIn(text);
+    if (move) turns.push(turnAbout(move.axis, move.degrees));
     if (apartOf(text).some((s) => s >= step)) continue; // this model waits there, and is not in it
-    const { rows, inner } = await open(file, text).catch(() => ({ rows: [], inner: new Map() }));
-    const left = [...was], out = [];
+    const { rows, inner, all } = await open(file, text).catch(() => ({ rows: [], inner: new Map(), all: [] }));
+    // Each piece is there as it was, or turned along in one or more of the moves.
+    const ways = turns.reduce((list, t) => [...list, ...list.map((w) => combine(t, w))], [EYE]);
+    const here = swaps.map(({ old, fresh }) => { const way = !old.length ? turns.length ? null : EYE : ways.find((w) => !compare(old.map((p) => lineOf({ ...p, at: combine(w, p.at) }).slice(2)), all).gone.length); return way && { was: old.map((p) => lineOf({ ...p, at: combine(way, p.at) }).slice(2)), fresh: () => fresh(inner).map((r) => (way === EYE ? r : turnRow(r, way))) }; });
+    if (here.some((h) => !h)) { stale.push(n); continue; }
+    const left = here.flatMap((h) => h.was), out = [];
     let first = -1, broken = false;
     rows.forEach((r) => {
       const after = compare(left, r.pieces), hits = r.pieces.length - after.fresh.length;
@@ -278,7 +286,7 @@ async function carryOn(files, step, old, fresh, change) {
       else { if (hits && r.pieces.length > 1) broken = true; out.push(/^0 STEP/.test(r.row) && out.at(-1) === null ? null : r.row); }
     });
     if (left.length || broken || first < 0) { stale.push(n); continue; }
-    out[first] = fresh(inner);
+    out[first] = here.flatMap((h) => h.fresh());
     await change(file, shut(out.filter((r) => r !== null).flat(), inner));
     changed.push(n);
   }

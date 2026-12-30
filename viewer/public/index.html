@@ -132,6 +132,12 @@
       <div id="option-list"></div>
       <label id="go-on"><input type="checkbox" id="go-on-check" checked> After locking in, open the next pending step</label>
     </div>
+    <div class="tools" id="move-tools" hidden>
+      <span id="move-text" role="status"></span>
+      <label>Angle <input id="move-angle" type="range" min="-180" max="180" step="1"> <output id="move-now" for="move-angle"></output></label>
+      <button id="move-square" title="Turns it to the next angle where the two halves stand square to each other">Next square angle</button>
+      <button id="move-save" class="main">Save this angle</button><button id="move-cancel">Cancel</button>
+    </div>
     <div id="hand-tools" hidden>
       <div id="hand-piece" hidden><div id="hand-stage"></div><button id="hand-stage-below" title="Look at the piece from the other side">From below</button></div>
       <div class="tools" id="hand-body">
@@ -192,6 +198,7 @@
     <div class="tools" id="by-hand-row">
       <button id="hand" title="Put the pieces of this step on the model yourself">Place by hand</button>
       <button id="join" title="The part of this step is still built apart. If the page shows it on the rest of the model, put it on" hidden>Join the parts</button>
+      <button id="move" title="A part of the model moves in this step. Set how far it goes" hidden>Set the angle</button>
     </div>
     </div>
   </div>

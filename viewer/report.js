@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { compare, describeMark, readPlacements, stepFiles } from './placements.js';
+import { compare, describeMark, movedIn, readPlacements, stepFiles } from './placements.js';
 import { isFirst, stepName } from './public/step-name.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +59,7 @@ export async function saveReport(folder, body, nameOf) {
     if (copy !== null) models.push({ step: n, file: path.basename(file), text: copy, saved: (await fsp.stat(file)).mtime.toISOString(), pieces: await readPlacements(file, copy) });
   }
   const now = models.find((m) => m.step === step), before = models.find((m) => m.step === step - 1);
-  const change = now && (before || isFirst(step)) ? compare(before?.pieces ?? [], now.pieces) : null;
+  const moves = now ? movedIn(now.text) : null, change = now && !moves && (before || isFirst(step)) ? compare(before?.pieces ?? [], now.pieces) : null;
   const expected = await Promise.all((own?.pieces ?? []).filter((p) => regions.some((r) => inBox(p, r))).map(async (p) => {
     const element = fixed.elements?.[p.picture] ?? p.element, { part, colour } = parts[element] ?? {};
     return `${p.quantity} x ${part ? `${await name(`${colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${part}.dat`)} (LEGO ID ${element}, part ${part}, color ${colour})` : `LEGO ID ${element ?? 'not recognized'}, no LDraw part`}${p.sure || fixed.elements?.[p.picture] ? '' : ', ID read from the picture, not sure'}`;
@@ -87,7 +87,7 @@ export async function saveReport(folder, body, nameOf) {
     `**Version:** ${app.commit}${app.changed.length ? `. Changed since: ${app.changed.join(', ')}` : ''}. The viewer's server was started ${started}.`,
     step !== null && [
       '## Pieces', `In the step's parts box:\n\n${list(expected, 'None found on the page.')}`,
-      now ? change ? `Placed in this step:\n\n${await placed(change.fresh, 'None.')}` : 'The step before has no model, so what this step placed is not known.' : 'This step has no model.',
+      moves ? `It adds no pieces: a part of the model turned ${moves.degrees.toFixed(1)} degrees about the upright axis at ${moves.axis.join(', ')}.` : now ? change ? `Placed in this step:\n\n${await placed(change.fresh, 'None.')}` : 'The step before has no model, so what this step placed is not known.' : 'This step has no model.',
       change?.gone.length && `In the step before, but no longer there:\n\n${await placed(change.gone)}`,
       marks?.checked && `Tim marked this step as checked on ${marks.checked.at}.`,
       marks?.wrong?.length && `Marked wrong by Tim:\n\n${await placed(marks.wrong.map((m) => m.piece))}\n\n${list(marks.wrong.map((m) => describeMark(m) || 'no note'))}`,

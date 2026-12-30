@@ -31,6 +31,11 @@ export function halves(model) {
   const swings = model.flatMap((_, i) => (side.get(top(i)) === 1 ? [i] : []));
   return swings.length < 2 || swings.length > model.length - 2 ? null : { swings: new Set(swings), axis: [x, z] };
 }
+// How far the hinge stands open: the upper half against the lower one, in degrees.
+export function hingeAngle(model, { swings }) {
+  const base = model.find((p, i) => p.part === BASE && !swings.has(i)), top = model.find((p, i) => p.part === TOP && swings.has(i)), a = combine(inverse(base.at), top.at);
+  return Math.atan2(a[5], a[3]) * 180 / Math.PI;
+}
 export const turnAbout = ([x, z], degrees) => { const r = degrees * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return combine(combine([x, 0, z, 1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0, c, 0, s, 0, 1, 0, -s, 0, c]), [-x, 0, -z, 1, 0, 0, 0, 1, 0, 0, 0, 1]); };
 
 // Points along the long lines of some of the pieces, where nothing hides them when the model stands like this.

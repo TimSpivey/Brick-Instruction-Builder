@@ -15,6 +15,7 @@ import { bookletsOf } from './booklets.js';
 import { paintFile } from './paint.js';
 import { readSubsteps } from './substeps.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
+import { canMove } from './movement.js';
 import { LAYOUT } from './step-layout.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
 import { canSettle, knownAhead, writeLocked } from './ahead.js';
@@ -125,6 +126,7 @@ function startOf(set, steps, open) {
 function adviceFor({ kind, step, advice }) {
   return advice ?? {
     unsure: 'Open the step and lock in the option that matches the page. If none does, press Place by hand, or Paint the new pieces to show me where they are.',
+    moves: 'Open the step and press Set the angle. The pages after it show how far it goes.',
     ghost: 'Compare it with the faded picture. If it is right, press Carry on building. If a piece is wrong, open the step that adds it and press Place by hand there.',
     guess: `Compare it with the page. If it is right, press Carry on building. If not, press Place by hand to put it right, Paint the new pieces to show me where they are, or Take the guess back.`,
     failed: 'Press Paint the new pieces to show me where they are, or Place by hand to put its pieces on yourself. The steps before it are kept.',
@@ -368,6 +370,18 @@ async function run(mine) {
         mine.tell(`S${stepName(step).slice(1)} of ${booklet}: as it was locked in, ${seconds(mine.note.now.since)} s`);
         continue;
       }
+      // It adds no pieces, and a part of the model moves instead. From here on the models have it where the pages after it show it.
+      if (await canMove(set, booklet, step)) {
+        const result = await program(mine, ['movement.js', set, booklet, String(step)], mine.minutes), file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`);
+        await keepLog(set, booklet, step, result, seconds(mine.note.now.since), file);
+        if (fs.existsSync(file)) {
+          mine.note.steps.push({ booklet, step, seconds: seconds(mine.note.now.since) });
+          mine.tell(`S${stepName(step).slice(1)} of ${booklet}: a part of the model moved, ${seconds(mine.note.now.since)} s`);
+          continue;
+        }
+        if (mine.stopping) return user();
+        return halt('moves', `It adds no pieces. A part of the model seems to move here, and ${/as it was$/m.test(result.output) ? 'the pages after it look as if it stays where it is' : 'I cannot tell from the pages after it how far'}.`, result);
+      }
       const painted = fs.existsSync(paintFile(ROOT, set, booklet, step)), guess = painted || !!mine.guess && same(mine.guess, { booklet, step });
       // A later step was locked in: that can settle this one.
       if (!guess && !painted && files.has(step - 1) && canSettle(set, booklet, step, files.get(step - 1))) {
@@ -498,7 +512,7 @@ function plainly({ output, errors, code }, step, index) {
       : /this picture does not show/.test(r) ? `S${stepName(step - 1).slice(1)} looks wrong: this picture does not show ${r.match(/show (\S+)/)[1]} where that step has it. Look at that step first.` : r)).join(' ');
   const [, type, text] = errors.match(/^(?:Uncaught )?(\w*Error)(?: \[\w+\])?: (.*)$/m) ?? [];
   if (type !== 'Error') return `The program broke down on this step${text ? ` (${text})` : ` (it ended with code ${code})`}. That is a fault in the program, not in the booklet.`;
-  if (/no new pieces, and no model waits/.test(text)) return index > 0 ? 'It adds no pieces. It probably joins this booklet\'s model to that of the booklets before it, and I could not tell how.' : 'It adds no pieces, and I do not know what it changes.';
+  if (/no new pieces, and no model waits/.test(text)) return index > 0 ? 'It adds no pieces. It probably joins this booklet\'s model to that of the booklets before it, and I could not tell how.' : 'It adds no pieces, and I do not know what it changes. If its red arrows show a part that moves: so far I can only turn parts that are on hinge bricks.';
   const many = text.match(/^Step \d+ has (\d+) new pieces/);
   if (many) return many[1] === '0' ? 'I found no new pieces for it on the page.' : `It starts with ${many[1]} pieces at once, and I can only start from one or two.`;
   if (/No red line/.test(text)) return 'I cannot see which pieces are new in this picture: there is no red line around them.';

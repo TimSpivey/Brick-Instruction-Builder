@@ -350,6 +350,18 @@ export function createModelView(stage, onView) {
       });
       return at;
     },
+    // Turns some pieces, by their number in the list the server gave, about an upright axis [x, z] in LDraw's space. Always from where they were loaded.
+    turnPieces(which, [x, z], degrees) {
+      const r = THREE.MathUtils.degToRad(degrees), c = Math.cos(r), s = Math.sin(r), by = matrixOf([x - c * x - s * z, 0, z + s * x - c * z, c, 0, s, 0, 1, 0, -s, 0, c]);
+      for (const i of which) {
+        const group = parts[i]?.group;
+        if (!group) continue;
+        if (!group.userData.loaded) { group.updateMatrix(); group.userData.loaded = group.matrix.clone(); group.matrixAutoUpdate = false; }
+        group.matrix.multiplyMatrices(by, group.userData.loaded);
+        group.matrixWorldNeedsUpdate = true;
+      }
+      render();
+    },
     // Shows only some pieces, by their number in the list the server gave, and draws the lines of some of those in red as the booklet does.
     showOnly(shown, red = () => false) {
       for (const l of framed) { l.removeFromParent(); l.geometry.dispose(); }
