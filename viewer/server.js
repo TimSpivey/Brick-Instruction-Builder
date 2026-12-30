@@ -24,7 +24,7 @@ import { saveReport } from './report.js';
 import { saveStart } from './start-step.js';
 import { isFirst } from './public/step-name.js';
 import { handCheck, handSession, joinsHere, saveByHand } from './by-hand.js';
-import { canTakeBack, optionsView, outlook, placementsNow, saveOption } from './options.js';
+import { canTakeBack, optionsView, outlook, placementsNow, saveOption, unlockAhead } from './options.js';
 import { HINTS, compare, judge, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -372,6 +372,7 @@ async function checkNow(folder, { set, booklet, step }) {
 async function changeOption(folder, body) {
   if ((await buildStatus(body.set)).running) throw bad('This set is being built. Stop the build first');
   const { set, booklet, step } = body;
+  if (body.undo === 'ahead') { await unlockAhead(body); return { step }; } // it is in no model yet
   if ('undo' in body) {
     const file = await canTakeBack(body);
     await saveCheck(folder, { set, booklet, step, action: 'uncheck', seen: await placementsNow(set, booklet, step) });
@@ -379,6 +380,7 @@ async function changeOption(folder, body) {
     return { step };
   }
   const done = await saveOption(body);
+  if (done.ahead) return done;
   placedByHand(set, booklet, step);
   learnSoon();
   return { ...done, ...await checkNow(folder, body) };

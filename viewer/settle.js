@@ -86,13 +86,23 @@ export async function settle(set, booklet, step, { dry = false, minutes = 15, te
     fs.mkdirSync(path.dirname(file), { recursive: true });
     if (useful.length) fs.writeFileSync(file, JSON.stringify({ before: stampOf(text), places: result.options.slice(0, 8).map((pieces) => ({ pieces })), ...(!settled && { looked: inputs(set, booklet, step) }) }));
     if (!settled) return result;
-    const mine = await handOptions({ set, booklet, step }), [best] = mine.options, a = best?.pieces.map(rowOf), d = best && compare(a, result.options[0].map(rowOf));
-    if (!best || d.gone.length || d.fresh.length) return { ...result, settled: false, why: 'the answer does not use all pieces' };
-    await saveByHand({ set, booklet, step, stamp: mine.stamp, places: best.places }, 'Settled by the step after it');
+    if (!await saveAs(set, booklet, step, null, 'Settled by the step after it', result.options[0])) return { ...result, settled: false, why: 'the answer does not use all pieces' };
     return result;
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }
 
+// Writes a step's model from the first of its likely places. "list" are those places when they are not in their file yet.
+export async function saveAs(set, booklet, step, list, by, first = list[0]) {
+  if (list) {
+    const file = placesOf(set, booklet, step), prior = (await stepFiles(path.join(ROOT, 'models', set, path.basename(booklet, '.pdf')))).get(step - 1);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ before: stampOf(fs.readFileSync(prior, 'utf8')), places: list.map((pieces) => ({ pieces })) }));
+  }
+  const mine = await handOptions({ set, booklet, step }), [best] = mine.options, d = best && compare(best.pieces.map(rowOf), first.map(rowOf));
+  if (!best || d.gone.length || d.fresh.length) return false;
+  await saveByHand({ set, booklet, step, stamp: mine.stamp, places: best.places }, by);
+  return true;
+}
 export function place(args, minutes) {
   return new Promise((done) => {
     const child = spawn(process.execPath, ['place-step.js', ...args], { cwd: HERE, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore'] }), timer = setTimeout(() => child.kill(), minutes * 60_000);

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lockAhead, pastPending } from './ahead.js';
 import { handOptions, saveByHand } from './by-hand.js';
 import { bookletsOf } from './booklets.js';
 import { compare, readPlacements, stepFiles } from './placements.js';
@@ -46,22 +47,31 @@ export async function outlook(set) {
         if (states.length) (own[step] ??= {}).pictures = states;
       } catch { /* the same */ }
     }
+    for (const [step, s] of Object.entries(await pastPending(set, booklet, files))) if (!own[step]?.options) own[step] = { ...own[step], options: s.options.length, key: s.key, ahead: s.state, first: s.first };
   }
   return answer;
 }
+// A step past a pending one, that has no model to stand on yet.
+const aheadAt = async ({ set, booklet, step }) => { const files = await stepFiles(folder(set, booklet)); return files.has(step - 1) ? null : (await pastPending(set, booklet, files))[step] ?? null; };
 
 // One model that holds the step before and the pieces of every option after it, so that the page can show one or another at once.
 // pack(text) gives a model with its parts in one text, nameOf(line) a piece's name.
 export async function optionsView({ set, booklet, step }, pack, nameOf) {
-  const { base, options, printed, now } = await handOptions({ set, booklet, step }), rows = [...base], starts = [];
-  const line = (p) => `${p.colour} ${p.at.join(' ')} ${p.part}.dat`;
+  const line = (p) => `${p.colour} ${p.at.join(' ')} ${p.part}.dat`, far = await aheadAt({ set, booklet, step });
+  const { base, options, printed, now } = far ? { base: [...await readPlacements(far.before), ...far.rows], options: far.options.map((pieces) => ({ pieces })), printed: far.printed, now: null } : await handOptions({ set, booklet, step }), rows = [...base], starts = [];
   for (const o of options) { starts.push([rows.length, o.pieces.length]); rows.push(...o.pieces.map(line)); }
-  const current = now ? options.findIndex((o) => { const d = compare(now, [...base, ...o.pieces.map(line)]); return !d.gone.length && !d.fresh.length; }) : -1;
-  return { ...await pack([printed, ...rows.map((r) => `1 ${r}`)].join('\n')), pieces: await Promise.all(rows.map(async (piece) => ({ piece, name: await nameOf(piece) }))), base: base.length, options: starts, current };
+  const current = now ? options.findIndex((o) => { const d = compare(now, [...base, ...o.pieces.map(line)]); return !d.gone.length && !d.fresh.length; }) : far?.locked ? options.findIndex((o) => { const d = compare(far.locked.map(line), o.pieces.map(line)); return !d.gone.length && !d.fresh.length; }) : -1;
+  return { ...await pack([printed, ...rows.map((r) => `1 ${r}`)].join('\n')), pieces: await Promise.all(rows.map(async (piece) => ({ piece, name: await nameOf(piece) }))), base: base.length, options: starts, current, ahead: far?.state ?? null };
 }
 
 // Writes the option that was chosen. "undo" is then what takeOption needs to take it back: only for a step that had no model.
 export async function saveOption({ set, booklet, step, n, key }) {
+  const far = await aheadAt({ set, booklet, step });
+  if (far) {
+    if (key !== far.key || !far.options[n]) throw bad('The options have just changed. Look at them again first');
+    lockAhead(far.file, step, far.options[n]);
+    return { step, ahead: far.first, changed: [], stale: [], undo: 'ahead' };
+  }
   const mine = await handOptions({ set, booklet, step }), chosen = mine.options[n];
   if (!chosen || key !== (await outlook(set))[booklet]?.[step]?.key) throw bad('The options have just changed. Look at them again first');
   const all = [...mine.base, ...chosen.pieces.map((p) => `${p.colour} ${p.at.join(' ')} ${p.part}.dat`)];
@@ -71,6 +81,11 @@ export async function saveOption({ set, booklet, step, n, key }) {
 }
 const folder = (set, booklet) => path.join(ROOT, 'models', set, path.basename(booklet, '.pdf'));
 async function fileOf(set, booklet, step) { return (await stepFiles(folder(set, booklet))).get(step) ?? null; }
+export async function unlockAhead(body) {
+  const far = await aheadAt(body);
+  if (!far?.locked) throw bad('it is not locked in any more');
+  lockAhead(far.file, body.step, null);
+}
 // The model of a step as it was just locked in, if nothing has changed since and no later step stands on it.
 export async function canTakeBack({ set, booklet, step, undo }) {
   if (!/^\w+$/.test(set ?? '') || !/^[\w-]+\.pdf$/i.test(booklet ?? '') || !Number.isInteger(step)) throw bad('Unknown step');

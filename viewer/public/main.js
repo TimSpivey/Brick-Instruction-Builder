@@ -165,7 +165,7 @@ function stateOf(booklet, step) {
   if (before !== step) return stateOf(booklet, before) === 'checked' ? 'checked' : 'solved'; // it only shows the finished model
   if (known?.state) return known.state;
   if (known) return stop?.kind === 'guess' ? 'pending' : stop?.kind === 'ghost' ? 'again' : 'solved';
-  if (outlook[booklet]?.[step]?.options) return 'pending';
+  if (outlook[booklet]?.[step]?.options) return ['clear', 'locked'].includes(outlook[booklet][step].ahead) ? 'solved' : 'pending'; // past a pending step, there is an answer before there is a model
   return stop && !['stopped', 'cut off', 'waits', 'part', 'error'].includes(stop.kind) ? 'none' : 'empty';
 }
 const tree = createStepTree({
@@ -205,7 +205,7 @@ const choices = createChoices({
 // Shows the options of the open step if it is pending, or if they were asked for. Gives false for any other step.
 function showOptions() {
   const own = outlook[fileName()]?.[state.step];
-  if (!own?.options || !(redo || stateOf(fileName(), state.step) === 'pending')) return false;
+  if (!own?.options || !(redo || own.ahead || stateOf(fileName(), state.step) === 'pending')) return false;
   const key = `options|${fileName()}/${state.step}|${own.key}|${redo}`;
   if (key === shown) return true;
   shown = key;
@@ -214,7 +214,8 @@ function showOptions() {
   $('view-reset').hidden = false;
   $('print-mix').value = 0;
   $('model-message').textContent = '';
-  $('options-text').textContent = redo ? 'Nothing changes unless you lock in an option.' : 'Which one matches the booklet?';
+  const first = own.ahead && stepName(own.first), later = `The build places it once ${first} has its model.`;
+  $('options-text').textContent = own.ahead ? `${{ clear: 'There is one clear answer here', locked: 'You locked this in', pending: 'Which one matches the booklet?' }[own.ahead]}${own.ahead === 'pending' ? '' : '.'} The pieces of ${first} are not shown, as that step is still pending. ${later}` : redo ? 'Nothing changes unless you lock in an option.' : 'Which one matches the booklet?';
   choices.open(redo).catch((e) => { console.error(e); if (shown === key) $('model-message').textContent = `The options could not be shown: ${e.message}`; });
   return true;
 }
@@ -222,7 +223,7 @@ async function lockIn(n) {
   const booklet = fileName(), { step } = state, { key } = outlook[booklet][step];
   locking = true;
   choices.busy(true);
-  $('options-text').textContent = 'Saving, and finding how the model stands on the page. This can take a minute…';
+  $('options-text').textContent = outlook[booklet][step].ahead ? 'Saving…' : 'Saving, and finding how the model stands on the page. This can take a minute…';
   try {
     const saved = await post('/api/options', { booklet, step, n, key });
     locking = false; redo = false; shown = null;
@@ -234,8 +235,8 @@ async function lockIn(n) {
 // Tells what was locked in, and opens the next pending step if that is wanted.
 async function afterLock(saved) {
   const { booklet, step } = saved, more = alsoChanged(saved), rest = set.booklets.find((b) => b.booklet === booklet).steps.some((s) => buildOf(s.step) === buildOf(step) && s.step > step && !checks.of(booklet, s.step));
-  done = { booklet, step, undo: saved.undo, more: rest, text: `${stepName(step).replace(/^s/, 'S')} is ${saved.checked ? 'checked' : 'saved'}.${saved.unchecked ? ` It is not marked as checked, because ${saved.unchecked}.` : ''}${more ? ` ${more}` : ''}` };
-  if (saved.checked && $('go-on-check').checked && fileName() === booklet && state.step === step) { keepDone = true; try { showTree(); tree.openPending(); } finally { keepDone = false; } }
+  done = { booklet, step, undo: saved.undo, more: rest, text: saved.ahead ? `${stepName(step).replace(/^s/, 'S')} is locked in. The build places it once ${stepName(saved.ahead)} has its model.` : `${stepName(step).replace(/^s/, 'S')} is ${saved.checked ? 'checked' : 'saved'}.${saved.unchecked ? ` It is not marked as checked, because ${saved.unchecked}.` : ''}${more ? ` ${more}` : ''}` };
+  if ((saved.checked || saved.ahead) && $('go-on-check').checked && fileName() === booklet && state.step === step) { keepDone = true; try { showTree(); tree.openPending(); } finally { keepDone = false; } }
   showDone();
 }
 function showDone() {

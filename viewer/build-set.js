@@ -17,7 +17,7 @@ import { readSubsteps } from './substeps.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
-import { knownAhead } from './ahead.js';
+import { knownAhead, writeLocked } from './ahead.js';
 import { lookedAt } from './settle.js';
 import { lookedFor, submodelsOf } from './submodels.js';
 
@@ -362,6 +362,12 @@ async function run(mine) {
       const unlike = await unlikeGhost(mine, found, booklet, step, files);
       if (mine.stopping) return user();
       if (unlike) { at({ booklet, step: step - 1 }); return halt('ghost', `The part that is built apart is finished here, but it does not look like the faded picture in ${stepName(unlike)}, where it starts.`); }
+      // Locked in by the user before the build got here.
+      if (await writeLocked(set, booklet, step).catch(() => false)) {
+        mine.note.steps.push({ booklet, step, seconds: seconds(mine.note.now.since) });
+        mine.tell(`S${stepName(step).slice(1)} of ${booklet}: as it was locked in, ${seconds(mine.note.now.since)} s`);
+        continue;
+      }
       const painted = fs.existsSync(paintFile(ROOT, set, booklet, step)), guess = painted || !!mine.guess && same(mine.guess, { booklet, step });
       // The steps after it did not settle this one before, and nothing it depends on has changed. Trying again would take minutes and end the same.
       if (!guess && !painted && files.has(step - 1) && lookedAt(set, booklet, step, files.get(step - 1))) { const more = await goOn(booklet, step, files.get(step - 1)); return mine.stopping ? user() : halt('unsure', `Several places fit, and the steps after it do not tell which is right.${more}`); }

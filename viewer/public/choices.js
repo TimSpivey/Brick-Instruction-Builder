@@ -42,7 +42,7 @@ export function createChoices(source, view) {
       card.dataset.n = n;
       look.setAttribute('aria-label', `Show option ${n + 1}`);
       return card;
-    }), other());
+    }), ...(answer.ahead ? [] : [other()])); // by hand it needs a model to stand on
     const area = view.whereabouts((i) => i >= base);
     options.forEach((_, n) => { show(n); thumb($('option-list').children[n].querySelector('canvas'), area); });
     show(chosen);
