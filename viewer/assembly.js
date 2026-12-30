@@ -219,7 +219,8 @@ export function buildAssembly(pictures, pieces, views, clear = new Set(), log = 
     // The sign of a sticker with its number points at this picture, so it adds no piece, unless one is left and something in the picture is marked in red.
     if (picture.sticker && built.length && !(left.length && shapes(picture, (v) => v === RED, 12).some((s) => s.dots.length >= Math.max(picture.w * picture.h * 0.0005, 40)))) { log(`Box ${n + 1}: shows where sticker ${picture.sticker} goes`); return; }
     // One piece and nothing left to add: this picture shows a sticker going on it (step 88).
-    if ((built.length === 1 || door) && !left.length) { if (built.length > 1) log(`Box ${n + 1}: nothing left to add, so this shows a sticker`); return; }
+    // Or it shows from close by what is there, such as a cold bottle (67.2 of build 2 of booklet 1 of 60494).
+    if (built.length && !left.length) { if (built.length > 1) log(`Box ${n + 1}: nothing left to add, so this shows ${door ? 'a sticker' : 'it finished'}`); return; }
     const least = picture.w * picture.h * 0.004;
     const strokes = shapes(picture, (v) => v === RED, 12), least0 = Math.max(least / 8, 40), heads = strokes.filter((s) => s.dots.length >= least0);
     // The shaft can be cut off from its head by a pixel or two (step 34 of booklet 4).

@@ -199,7 +199,7 @@ const tree = createStepTree({
     const same = booklet === fileName() && step === state.step;
     if (same && byHand.open && (byHand.small === small || !byHand.leave())) return;
     if (!same) { await goTo(booklet, step); if (state.step !== step || fileName() !== booklet) return; }
-    if (small && outlook[booklet]?.[step]?.pictures?.[small - 1] !== 'printed') placeByHand({ small }); // one that was not built yet is only seen on the page
+    if (small > 0) placeByHand({ small }); // one that was not built yet is only seen on the page
   },
 });
 function showTree() {

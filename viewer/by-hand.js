@@ -18,7 +18,7 @@ import { stampOf } from './report.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
 import { submodelsOf } from './submodels.js';
 import { finished, readSubsteps, writeSubsteps } from './substeps.js';
-import { smallNamesOf } from './step-list.js';
+import { namesOf, shownOf } from './step-list.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -150,7 +150,7 @@ async function lookSmall(set, booklet, step, small) {
   items.push(...omitted(wanted.map((w) => ({ ...w, at: null })), all.left));
   return { ...mine, all, own, base, items, stamp: stampOf(JSON.stringify(all)) };
 }
-const smallNames = (set, booklet, step, all) => { const names = smallNamesOf(set, booklet, step, all?.pictures ?? []); return (all?.pictures ?? []).map((p, k) => ({ name: names[k].name, image: p.image, state: p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : p.nothing ? 'missed' : 'none' })); };
+const smallNames = (set, booklet, step, all) => { const list = all?.pictures ?? [], names = namesOf(step, null, list), shown = shownOf(set, path.basename(booklet), step, list); return list.map((p, k) => { const own = shown.find((o) => o.at === k); return { name: (own ?? names[k]).name, ...(!own && { hidden: true }), image: p.image, state: p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : p.nothing ? 'missed' : 'none' }; }); }; // hidden: it is no small picture in the steps list
 
 // The places the builder found likely (place-step.js keeps them), if they still go with the step before.
 function likely(set, booklet, step, { prior }) {

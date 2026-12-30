@@ -10,7 +10,7 @@ import { bookletsOf } from './booklets.js';
 import { compare, readPlacements, stepFiles } from './placements.js';
 import { buildOf, isFirst, smallName } from './public/step-name.js';
 import { stampOf } from './report.js';
-import { namesOf, smallLists } from './step-list.js';
+import { shownOf, smallLists } from './step-list.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -24,7 +24,8 @@ function cached(file, read) {
 }
 const namesIn = (folder) => { try { return fs.readdirSync(folder); } catch { return []; } };
 
-// What the step tree needs besides the checks: { booklet: { step: { options, key, pictures: [state], names: [{ name, sticker }] } } }, only for steps that have any of it.
+// What the step tree needs besides the checks: { booklet: { step: { options, key, pictures: [state], names: [{ name, sticker, small }] } } }, only for steps that have any of it.
+// "small" is the number that "Place by hand" knows a small picture by, or null when it was not made yet.
 // "options" is how many there are, "key" changes when they do, and "pictures" are the small pictures of the step (12.1, 12.2).
 export async function outlook(set) {
   const data = path.join(ROOT, 'data', set), places = namesIn(path.join(data, 'places')), small = namesIn(path.join(data, 'substeps')), printed = smallLists(set) ?? {}, answer = {};
@@ -45,11 +46,12 @@ export async function outlook(set) {
       if (!Number.isInteger(step)) continue;
       try {
         const pictures = cached(path.join(data, 'substeps', file), (text) => JSON.parse(text).pictures ?? []);
-        if (pictures.length) Object.assign(own[step] ??= {}, { pictures: pictures.map((p) => (p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : 'missed')), names: namesOf(step, printed[booklet]?.[step], pictures) });
+        const rows = pictures.length ? shownOf(set, booklet, step, pictures) : [];
+        if (rows.length) Object.assign(own[step] ??= {}, { pictures: rows.map(({ at }) => { const p = pictures[at]; return !p ? 'printed' : p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : 'missed'; }), names: rows.map(({ at, ...o }) => ({ ...o, small: at === null ? null : at + 1 })) });
       } catch { /* the same */ }
     }
     // Those that were not built yet are known from the page.
-    for (const [step, list] of Object.entries(printed[booklet] ?? {})) if (!own[step]?.pictures) Object.assign(own[step] ??= {}, { pictures: list.map(() => 'printed'), names: list.map((o) => ({ name: smallName(Number(step), o.n), sticker: o.sticker ?? null })) });
+    for (const [step, list] of Object.entries(printed[booklet] ?? {})) if (!own[step]?.pictures) Object.assign(own[step] ??= {}, { pictures: list.map(() => 'printed'), names: list.map((o) => ({ name: smallName(Number(step), o.n), sticker: o.sticker ?? null, small: null })) });
     for (const [step, s] of Object.entries(await pastPending(set, booklet, files))) if (!own[step]?.options) own[step] = { ...own[step], options: s.options.length, key: s.key, ahead: s.state, first: s.first };
   }
   return answer;

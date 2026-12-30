@@ -1,7 +1,8 @@
 // Reads the printed numbers of every page and the small pictures beside the smaller ones (12.1, 12.2, 12.3), without building anything, for the steps list.
-// ../data/<set>/substeps-found.json: { read, booklets: { "<booklet>": [{ page, width, height, bag, numbers: [{ n, x, y }], small: [{ n, box, rect, sticker, turned }], boxes: [{ box, rect }], signs: [{ rect, sticker }] }] } }
+// ../data/<set>/substeps-found.json: { read, booklets: { "<booklet>": [{ page, width, height, bag, numbers: [{ n, x, y }], small: [{ n, box, rect, sticker, turned }], boxes: [{ box, rect }], single: [box], signs: [{ rect, sticker }] }] } }
 // "numbers" are as large as step numbers, "small" are those of the small pictures: "rect" is the picture, "box" the frame around it, both null if not found.
 // "boxes" are frames without numbers where pieces are put together, as the red or green arrows in them show (step 25 of build 2 of booklet 1 of 60494).
+// "single" are the other frames without numbers: they show one piece larger, or from its other side.
 // "sticker" is the number in the sign of a sticker that goes on in that picture, which is then part of "rect". "turned": seen from another side than the one before.
 // Usage: node find-substeps.js <set>
 import fs from 'node:fs';
@@ -11,7 +12,7 @@ import { createCanvas } from '@napi-rs/canvas';
 import { bookletsOf } from './booklets.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = 3; // goes up when this program finds them in another way
+const VERSION = 4; // goes up when this program finds them in another way
 const fileOf = (set) => path.join(ROOT, 'data', set, 'substeps-found.json');
 const stampOf = (set) => `${VERSION} ${bookletsOf(ROOT, set).map((b) => `${b} ${fs.statSync(path.join(ROOT, 'booklets', set, b)).size}`).join(' ')}`;
 const known = new Map(); // set -> { modified, value }
@@ -91,6 +92,11 @@ export function smallPictures(texts, { images, frames, signs }, width, height) {
     list = list.filter((r) => !list.some((o) => o !== r && holds(r, o) && size(o) > (o[2] - o[0] < r[2] - r[0] - 4 ? 0.25 : 0.4) * size(r) && size(o) < size(r))).filter((r, _, all) => !all.some((o) => o !== r && holds(o, r) && size(o) > size(r)));
     own.sort((a, b) => a.s - b.s);
     const found = own.length < 9 ? pair(own, list) : own.map(() => null);
+    // Drops of water right above a bottle are nearer to the number than the bottle, and belong to its picture (67.2 of build 2 of booklet 1 of 60494).
+    found.forEach((r, i) => {
+      const under = r && box && list.find((o) => !found.includes(o) && size(o) > size(r) && Math.max(o[1] - r[3], r[1] - o[3]) < 2 && Math.min(o[2], r[2]) - Math.max(o[0], r[0]) > 0.5 * Math.min(r[2] - r[0], o[2] - o[0]));
+      if (under) found[i] = together(r, under);
+    });
     return own.map((t, i) => ({ n: Number(t.s), x: Math.round(t.x), y: Math.round(t.y), box: round(box), rect: round(found[i]) }));
   });
   const beside = signsBy(signs, texts, all, frames);
@@ -122,16 +128,16 @@ async function read(set) {
       const page = await openPage(doc, n), { width, height } = page.getViewport({ scale: 1 });
       const texts = (await page.getTextContent()).items.filter((t) => t.str.trim()).map((t) => ({ s: t.str.trim(), size: t.height, x: t.transform[4], y: height - t.transform[5] }));
       const digits = texts.filter((t) => /^\d+$/.test(t.s));
-      const found = await pictures(page, height, pdfjs.OPS), boxes = [];
+      const found = await pictures(page, height, pdfjs.OPS), boxes = [], single = [];
       for (const o of plainBoxes(texts, found, width, height)) {
         const [l, t, r, b] = o.box, canvas = createCanvas(Math.round((r - l) * FINE), Math.round((b - t) * FINE));
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: page.getViewport({ scale: FINE, offsetX: -l * FINE, offsetY: -t * FINE }) }).promise;
-        if (arrowDots(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)) > 20) boxes.push(o);
+        if (arrowDots(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)) > 20) boxes.push(o); else single.push(o.box);
       }
       list.push({
         page: n, width, height, bag: digits.some((t) => t.size > 35),
         numbers: digits.filter((t) => t.size >= 25 && t.size <= 26.6).map((t) => ({ n: Number(t.s), x: Math.round(t.x), y: Math.round(t.y) })), // on the cover, the numbers of the bags are a bit larger
-        small: digits.some((t) => t.size > 15.5 && t.size < 25) ? smallPictures(texts, found, width, height) : [], boxes,
+        small: digits.some((t) => t.size > 15.5 && t.size < 25) ? smallPictures(texts, found, width, height) : [], boxes, single,
         signs: found.signs.map((r) => ({ rect: round(r), sticker: Number(texts.find((t) => isSticker(t) && over(r, t.x + 2, t.y - 3))?.s) || null })),
       });
       page.cleanup();

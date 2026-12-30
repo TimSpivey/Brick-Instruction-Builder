@@ -181,6 +181,7 @@ async function saveRectangles(folder, { booklet, step, regions }) {
     const key = `${booklet}/${step}`;
     if (regions === null) delete all[key];
     // The detected rectangle is kept next to the correction so the two can be compared later.
+    else if (regions.length === found.regions.length && regions.every((r, i) => r.page === found.regions[i].page && r.rect.every((v, k) => Math.abs(v - found.regions[i].rect[k]) <= 1))) delete all[key]; // as it was found
     else all[key] = { regions: regions.map(({ page, rect }) => ({ page, rect })), detected: found.regions, changed: new Date().toISOString() };
   });
 }

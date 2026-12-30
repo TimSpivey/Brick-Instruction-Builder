@@ -19,7 +19,7 @@ const isOpen = (state) => state === 'pending' || state === 'none';
 const FILTERS = [['all', 'All steps', null], ['pending', 'Pending', isOpen], ['solved', 'Solved', (s) => s === 'solved'], ['checked', 'Checked', (s) => s === 'checked'], ['again', 'Look again', (s) => s === 'again' || s === 'wrong'], ['empty', 'Not built yet', (s) => s === 'empty']];
 
 // source: { set, booklets: [{ name, steps }], booklet, step, small, stateOf(booklet, step), pictures(booklet, step), names(booklet, step), open(booklet, step, small) }
-// "pictures" are the states of a step's small pictures (12.1, 12.2), and "small" the number of the one that is open.
+// "pictures" are the states of a step's small pictures (12.1, 12.2), and "small" the number of the one that is open. One that was not made yet has a number below 0.
 export function createStepTree(source) {
   let filter = 'all', folded = new Set(), unfolded = new Set(), drawn = '', at = '', shownSet = null, rows = [];
 
@@ -28,7 +28,7 @@ export function createStepTree(source) {
     rows = source.booklets.flatMap((b) => b.steps.flatMap((step) => {
       const state = source.stateOf(b.name, step);
       return [{ booklet: b.name, step, small: null, label: `${numberOf(step)}`, state },
-        ...source.pictures(b.name, step).map((own, k) => { const { name = `${numberOf(step)}.${k + 1}`, sticker = null } = source.names(b.name, step)[k] ?? {}; return { booklet: b.name, step, small: k + 1, label: name, sticker, state: own }; })
+        ...source.pictures(b.name, step).map((own, k) => { const { name = `${numberOf(step)}.${k + 1}`, sticker = null, small = k + 1 } = source.names(b.name, step)[k] ?? {}; return { booklet: b.name, step, small: small ?? -k - 1, label: name, sticker, state: own }; })
           .sort((a, b) => (letter(a) < letter(b) ? -1 : letter(a) > letter(b) ? 1 : 0))];
     }));
   }

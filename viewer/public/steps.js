@@ -95,7 +95,8 @@ function drag(row, item, e, sides) {
     drawFrames(row);
   }, (cancelled) => {
     if (cancelled) target.rect = start;
-    if (target.rect.every((v, k) => v === start[k])) return drawFrames(row);
+    const dot = row.p.width / row.q('svg').clientWidth;
+    if (target.rect.every((v, k) => Math.abs(v - start[k]) < 3 * dot)) { target.rect = start; return drawFrames(row); } // a click with an unsteady hand
     if (item.small === null) save(row, '/api/rectangles', { step: item.step, regions: step.pages.map((page) => ({ page, rect: page === row.p.page ? target.rect : rectOf(item.step, page) })) }, 'Frame saved.');
     else saveSmall(row, item.step, step.small, 'Frame saved.');
   });

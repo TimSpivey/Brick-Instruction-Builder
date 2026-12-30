@@ -325,14 +325,14 @@ export function createByHand(source, view) {
   const STATE = { built: 'Built', hand: 'Placed by hand', missed: 'Piece not found', none: 'Not built' };
   function pictures() {
     const s = session, list = s?.pictures ?? [], src = (p) => `/data/${encodeURIComponent(source.set)}/substeps/${encodeURIComponent(p.image)}`;
-    $('hand-small').hidden = !list.length;
-    if (!list.length) return;
+    $('hand-small').hidden = !list.some((p) => !p.hidden);
+    if (!list.some((p) => !p.hidden)) return;
     const chip = (name, n, state, ok, image) => {
       const button = make('button', { type: 'button', disabled: s.saving, onclick: () => { if ((s.small ?? null) !== n && sureToDrop()) start(n ? { small: n } : {}); } }, ...(image ? [make('img', { src: image, alt: '' })] : []), make('span', { textContent: name }), ...(state ? [make('span', { className: ok ? 'state checked' : 'state', textContent: state })] : []));
       button.setAttribute('aria-pressed', (s.small ?? null) === n);
       return button;
     };
-    $('hand-small').replaceChildren(...list.map((p, k) => chip(p.name, k + 1, STATE[p.state], p.state === 'built' || p.state === 'hand', src(p))), chip('Whole step', null, '', false), ...(s.small ? [make('img', { src: src(list[s.small - 1]), alt: `Small picture ${list[s.small - 1].name}` })] : []));
+    $('hand-small').replaceChildren(...list.flatMap((p, k) => (p.hidden && s.small !== k + 1 ? [] : [chip(p.name, k + 1, STATE[p.state], p.state === 'built' || p.state === 'hand', src(p))])), chip('Whole step', null, '', false), ...(s.small ? [make('img', { src: src(list[s.small - 1]), alt: `Small picture ${list[s.small - 1].name}` })] : []));
   }
   const sureToDrop = () => !session?.dirty || confirm('The pieces you placed in this step are not saved. Leave them?');
   function close(saved = null) {

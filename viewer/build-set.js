@@ -14,6 +14,7 @@ import { logOf, stampOf, version } from './report.js';
 import { bookletsOf } from './booklets.js';
 import { paintFile } from './paint.js';
 import { readSubsteps } from './substeps.js';
+import { shownOf } from './step-list.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { canMove } from './movement.js';
 import { LAYOUT } from './step-layout.js';
@@ -110,8 +111,8 @@ export async function buildStatus(set, open = null) {
 // The small parts of the steps that have no model yet: how many are ready, and the picture of each other one that needs the user first.
 function smallParts(set, steps) {
   const list = steps.filter((s) => !s.built).flatMap(({ booklet, step }) => {
-    const pictures = readSubsteps(ROOT, set, booklet, step)?.pictures ?? [], missing = pictures.findIndex((p, k) => !p.pieces || p.nothing || p.pieces.length < 2 && !p.sticker && pictures[k + 1]?.box !== p.box);
-    return pictures.length ? [{ booklet, step, small: missing < 0 ? null : missing + 1 }] : [];
+    const pictures = readSubsteps(ROOT, set, booklet, step)?.pictures ?? [], shown = pictures.length ? shownOf(set, booklet, step, pictures).filter((o) => o.at !== null).map((o) => o.at) : [], missing = pictures.findIndex((p, k) => shown.includes(k) && (!p.pieces || p.nothing || p.pieces.length < 2 && !p.sticker && pictures[k + 1]?.box !== p.box));
+    return shown.length ? [{ booklet, step, small: missing < 0 ? null : missing + 1 }] : [];
   });
   return { ready: list.filter((s) => !s.small).length, total: list.length, open: list.filter((s) => s.small) };
 }

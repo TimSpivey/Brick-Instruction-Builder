@@ -25,7 +25,8 @@ import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, redGla
 import { paintedOver, readPaint, ringed, snapped } from './paint.js';
 import { learned, lessonsLearned, refused, sureness } from './judge.js';
 import { openPage, pictures as findPictures } from './page-pictures.js';
-import { signsBy, smallPictures } from './find-substeps.js';
+import { pagesOf, signsBy, smallPictures } from './find-substeps.js';
+import { smallLists } from './step-list.js';
 import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
 import { tilted as swungGlass, windowOf } from './windows.js';
 import { buildAssembly, swingDoor, windowIn } from './assembly.js';
@@ -77,6 +78,9 @@ const regions = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${
 let [region] = regions;
 const given = flags.includes('--base') && Number(flags[flags.indexOf('--base') + 1]) === step; // the whole model of this step is there already, as after placing it by hand
 const ownSmall = json(path.join(data, 'step-fixes.json'), {})[booklet]?.small?.[step] ?? null; // the small pictures as the user framed them in the steps list
+// The steps list tells which boxes are small pictures. One that is none shows a piece by itself.
+const listed = smallLists(set)?.[booklet]?.[step] ?? ownSmall ?? [], holding = ([l, t, r, b], [L, T, R, B]) => (L + R) / 2 > l && (L + R) / 2 < r && (T + B) / 2 > t && (T + B) / 2 < b;
+const onePiece = (n, box) => (ownSmall ? !listed.some((o) => o.page === n && o.rect && holding(box, o.rect)) : (pagesOf(set)?.[booklet]?.[n - 1]?.single ?? []).some((r) => holding(box, r) && holding(r, box)));
 for (const o of ownSmall ?? []) if (typeof o.n === 'string') o.box ??= o.rect.map((v, k) => (k < 2 ? v - 6 : v + 6)); // one with a letter is a box by itself
 // On a step of one page they belong to a box. Without one around them, what holds them all counts as that.
 if (ownSmall && regions.length === 1 && ownSmall.some((o) => !o.box)) { const bare = ownSmall.filter((o) => !o.box), all = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min(...bare.map((o) => o.rect[k])) - 6 : Math.max(...bare.map((o) => o.rect[k])) + 6)); for (const o of bare) o.box = all; }
@@ -298,8 +302,13 @@ if (joins) {
 // A step can take a page of its own for numbered pictures of an assembly, and show on the next page where it goes (step 86).
 // The small pictures of this step, one box after another. What each leads to is kept, also when a later one does not work out.
 const smallOnes = [], keptOnes = flags.includes('--answer') && !many && !trying || flags.includes('--blind') ? null : readSubsteps(ROOT, set, booklet, step);
+// What was kept before of a box: the one that was at the same place, as their order can be another one by now.
+const keptBoxes = [...Map.groupBy(keptOnes?.pictures ?? [], (p) => p.box).values()], keptUsed = new Set();
+const keptAt = (box, where) => keptBoxes.find((g) => !keptUsed.has(g) && (g[0].where && where ? g[0].where[0] === where[0] && g[0].where.length === where.length && (where.length === 1 || holding(where.slice(1), g[0].where.slice(1))) : g[0].box === box)) ?? null;
+const keptFor = (box, where, count) => { const g = keptAt(box, where), all = { pictures: (g ?? []).map((p) => ({ ...p, box })) }; return g && (g.length === count || !g.some((p) => p.by === 'hand')) ? { g, all } : { g: null, all: { pictures: [] } }; };
 function keepingEach(photos, pieces, build) {
-  const box = new Set(smallOnes.map((p) => p.box)).size, first = smallOnes.length, stages = [], start = handStart(keptOnes, box, pieces);
+  const box = new Set(smallOnes.map((p) => p.box)).size, first = smallOnes.length, stages = [], { g: mineKept, all: keptHere } = keptFor(box, photos[0]?.where, photos.length), start = handStart(keptHere, box, pieces);
+  if (mineKept) keptUsed.add(mineKept);
   if (start) console.log(`Picture ${start.from} was placed by hand, so that stays`);
   photos.forEach((image, i) => smallOnes.push({ image: imageName(booklet, step, first + i), box, ...(image.where && { where: image.where }), ...(image.sticker && { sticker: image.sticker }), pieces: null }));
   let made;
@@ -307,7 +316,7 @@ function keepingEach(photos, pieces, build) {
   try { return made = build(start, stages); }
   catch (error) {
     // It was put together before, from another angle or by itself (see --parts).
-    const kept = keptOnes?.pictures.filter((p) => p.box === box) ?? [], last = kept.at(-1), whole = !start && kept.length === photos.length && last.pieces?.length > 1 && !last.nothing && handStart({ pictures: [{ ...last, by: 'hand' }] }, box, pieces);
+    const kept = keptHere.pictures, last = kept.at(-1), whole = !start && kept.length === photos.length && last.pieces?.length > 1 && !last.nothing && handStart({ pictures: [{ ...last, by: 'hand' }] }, box, pieces);
     if (!whole) throw error;
     console.log(`  ${error.message}. It was put together before, so that is used`);
     kept.forEach((p, i) => { const { image, where, sticker } = smallOnes[first + i]; Object.assign(smallOnes[first + i], p, { image, ...(where && { where }), ...(sticker && { sticker }) }); });
@@ -315,14 +324,16 @@ function keepingEach(photos, pieces, build) {
     for (const p of whole.built) left.splice(left.findIndex((o) => o.element === p.element), 1);
     return { built: whole.built, left };
   } finally {
-    const own = smallOnes.slice(first), had = start ? keptOnes.pictures.filter((p) => p.box === box) : [];
+    const own = smallOnes.slice(first), had = start ? keptHere.pictures : [];
     for (let i = 0; i < (start?.from ?? 0); i++) { const { image, where, sticker } = own[i]; Object.assign(own[i], had[i], { image, ...(where && { where }), ...(sticker && { sticker }) }); }
     for (const s of stages) Object.assign(own[s.n], { pieces: s.pieces, by: 'app', ...(s.nothing && { nothing: true }) });
     if (made && own.at(-1).by !== 'hand') Object.assign(own.at(-1), { pieces: made.built.map(plain), by: 'app' }); // with what goes there without a picture of its own
     const missed = own.findIndex((p) => p.nothing);
     if (made?.left.length && missed >= 0) console.log(`Picture ${first + missed + 1} adds a piece, and none was found`);
+    // Those of the boxes after it stay as they were, but for a box that is no small picture any more. What was placed by hand always stays.
+    const later = keptBoxes.filter((g) => !keptUsed.has(g) && (g.some((p) => p.by === 'hand') || !(g[0].where?.length === 5 && onePiece(g[0].where[0], g[0].where.slice(1))) && !(g[0].where?.length === 1 && listed.length && !listed.some((o) => !o.box)))).flatMap((g, i) => g.map((p) => ({ ...p, box: box + 1 + i })));
     if (!dry && (photos.length > 1 || partsOnly || keptOnes)) {
-      writeSubsteps(ROOT, set, booklet, step, { ...(keptOnes?.left?.length && { left: keptOnes.left }), pictures: [...smallOnes, ...(keptOnes?.pictures.filter((p) => p.box > box) ?? [])] }); // those of the boxes after it stay as they were
+      writeSubsteps(ROOT, set, booklet, step, { ...(keptOnes?.left?.length && { left: keptOnes.left }), pictures: [...smallOnes, ...later] });
       photos.forEach((image, i) => { const c = createCanvas(image.width, image.height); c.getContext('2d').putImageData(image, 0, 0); fs.writeFileSync(imageFile(ROOT, set, own[i].image), c.toBuffer('image/png')); });
     }
   }
@@ -391,7 +402,7 @@ if (!opening && !joins && regions.length > 1) {
       await open();
     }
     // The numbers can go on there, left of a line, and "2x" says how often it is built (step 16 of booklet 3).
-    const more = await numbered(), { lines } = await findPictures(page, height, pdfjs.OPS), all = more.shown.length > 1 && more.shown.every(Boolean), beside = lines.find((o) => o[2] - o[0] < 3 && o[3] - o[1] > 0.6 * height && all && more.shown.every((r) => r[2] < o[0]));
+    const more = await numbered(), { lines } = await findPictures(page, height, pdfjs.OPS), all = (more.shown.length > 1 || more.numbers.length === 1 && listed.some((o) => o.page === region.page && !o.box && o.n === more.numbers[0][0])) && more.shown.every(Boolean), beside = lines.find((o) => o[2] - o[0] < 3 && o[3] - o[1] > 0.6 * height && all && more.shown.every((r) => r[2] < o[0]));
     // Or above a line across the page (step 34 of booklet 4).
     const across = !beside && lines.find((o) => o[3] - o[1] < 3 && o[2] - o[0] > 0.6 * page.getViewport({ scale: 1 }).width && all && more.shown.every((r) => r[3] < o[1])), line = beside ?? across;
     if (line && more.numbers.every(([n], i) => n === numbers.length + i + 1)) {
@@ -511,7 +522,8 @@ if (!opening) {
     console.log(`  ${units.length} wheels of ${units[0].length} pieces, for the pins at ${wheels.rests.map((r) => r.move.join(',')).join('; ')}`);
   }
   // Each box shows an assembly of its own, such as step 84's two branches with a flower in different places.
-  for (const box of check || viewing ? [] : framed.filter((r, i) => !framed.slice(0, i).some((o) => holds(o, r)))) {
+  const alone = []; // the pieces that a box shows by themselves, which are in no other box
+  for (const box of check || viewing ? [] : framed.filter((r, i) => !framed.slice(0, i).some((o) => holds(o, r))).sort((a, b) => onePiece(region.page, b) - onePiece(region.page, a))) {
     if (!loose.length) break;
     boxes.push(box);
     let small = others.filter((r) => inBox(box, r)).sort((a, b) => (Math.abs(a[3] - b[3]) > 60 && a[1] > b[3] ? 1 : b[1] > a[3] ? -1 : a[0] - b[0]));
@@ -568,6 +580,12 @@ if (!opening) {
       return picture;
     });
     if (redLabel && pieces.some((p) => paletteOf.get(p.colour) === redLabel) && crops.some((c, i) => paintedArrows(c, photos[i].data, SCALE))) crops.forEach((c, i) => redFaces(c, redLabel, photos[i].data));
+    if ((!plain || ownSmall) && crops.length && onePiece(region.page, box)) {
+      const best = pictured(crops.reduce((a, c) => (c.w * c.h > a.w * a.h ? c : a)), loose.map((p) => ({ ...p, label: paletteOf.get(p.colour) })), { around: PARTS_VIEW[0], up: PARTS_VIEW[1] })[0];
+      console.log(`  A box that shows one piece by itself${best ? `, ${best.piece.element} (${best.piece.part}) fits ${best.score.toFixed(3)}` : ''}`);
+      if (best?.score > 0.6 && loose.length > 1) alone.push(...loose.splice(loose.findIndex((p) => p.element === best.piece.element), 1));
+      continue;
+    }
     // One piece and how many of it there are: that says nothing about where they go (step 10 of booklet 2 of 60494).
     if (!plain && crops.length === 1 && loose.length > 1 && loose.every((p) => p.element === loose[0].element) && (await page.getTextContent()).items.some((t) => t.str.trim() === `${loose.length}x` && over(box, [t.transform[4], height - t.transform[5]]))) { console.log(`  A box that only shows ${loose[0].element} (${loose[0].part})`); continue; }
     // A box can show one piece by itself: from its other side, or how a sticker goes on it.
@@ -590,7 +608,7 @@ if (!opening) {
     if (plain && !byHand && !(quick?.score > 0.7)) { const other = from(before); if (other?.score > (quick?.score ?? 0)) quick = other; }
     if (quick) console.log(`  Box${times > 1 ? `, ${times} times` : ''}: ${quick.made.map((p) => `${p.part} ${p.at.slice(0, 3).join(',')}`).join('; ')}, explains ${quick.score.toFixed(3)} of its picture`);
     if (quick?.score > 0.7) { const all = [...loose]; for (const p of quick.made) all.splice(all.findIndex((o) => o.element === p.element), 1); quick.left = all; }
-    const labelled = (times > 1 ? share : loose).map((p) => ({ ...p, label: paletteOf.get(p.colour) })), quickly = quick?.score > 0.7 && !handStart(keptOnes, new Set(smallOnes.map((p) => p.box)).size, labelled);
+    const labelled = (times > 1 ? share : loose).map((p) => ({ ...p, label: paletteOf.get(p.colour) })), quickly = quick?.score > 0.7 && !handStart(keptFor(new Set(smallOnes.map((p) => p.box)).size, photos[0]?.where, photos.length).all, new Set(smallOnes.map((p) => p.box)).size, labelled);
     let assembled;
     try { assembled = keepingEach(photos, labelled, (start, stages) => {
       if (quickly) return { built: quick.made, left: quick.left };
@@ -635,6 +653,8 @@ if (!opening) {
     loose = left;
     units = [...assemblies, ...left.map((p) => [{ ...p, at: turned(0) }])];
   }
+  // They were left out of what the other boxes used, and go on the model one by one.
+  for (const p of alone) if (units.flat().filter((o) => o.element === p.element).length < pieces.filter((o) => o.element === p.element).length) units.push([{ ...p, at: turned(0) }]);
   if (partsOnly) { report(boxes.length ? units.filter((u) => u.length > 1) : assemblies, benched ? 1 : boxes.length); }
   if (box && (check || viewing)) { boxes.push(box); others.splice(0, others.length, ...others.filter((r) => r !== box && !holds(box, r))); }
   // The model stands below the parts box. What is above that only shows what is about to be built.
