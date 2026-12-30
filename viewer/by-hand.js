@@ -10,6 +10,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { combine, inverse, middle, project } from './ldraw-shape.js';
 import { connectors, corners } from './connectors.js';
+import { mirroredPlaces } from './mirror.js';
 import { overlap } from './overlaps.js';
 import { compare, movedIn, readPlacement, readPlacements, stepFiles } from './placements.js';
 import { turnAbout } from './hinge-pose.js';
@@ -198,9 +199,14 @@ export async function handOptions({ set, booklet, step }) {
   return { base: mine.base.all, options, stamp: mine.stamp, now: mine.now && await readPlacements(mine.now.file, mine.now.text), printed: (mine.now ?? mine.before ?? mine.prior)?.text.match(/^0 !PRINTED \S+ .*$/m)?.[0] ?? '' };
 }
 
+const ok = (l) => Array.isArray(l) && l.length < 3000 && l.every((p) => /^[\w-]+$/.test(p?.part) && Number.isInteger(p.colour) && isAt(p.at));
+// Where the piece in hand would mirror one that stands on the other side of the model, as placements. "others" are in the order they were placed.
+export function handMirror({ mine, others }) {
+  if (!ok(mine) || !ok(others)) throw bad('Bad pieces');
+  return { places: mirroredPlaces(mine, others).map((p) => p.at) };
+}
 // Whether a piece goes into others: { depth, part } of the deepest one, or null.
 export function handCheck({ mine, others }) {
-  const ok = (l) => Array.isArray(l) && l.length < 3000 && l.every((p) => /^[\w-]+$/.test(p?.part) && isAt(p.at));
   if (!ok(mine) || !ok(others)) throw bad('Bad pieces');
   let worst = null;
   for (const a of mine) for (const b of others) { const glass = [[a, b], [b, a]].some(([f, g]) => windowOf(f.part, g.part) && Math.hypot(...f.at.slice(0, 3).map((v, k) => v - g.at[k])) < 1), o = overlap(a, b, 1); if (!glass && o.count && o.depth > (worst?.depth ?? 1.5)) worst = { depth: o.depth, part: b.part, colour: b.colour }; }

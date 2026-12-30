@@ -11,7 +11,7 @@ const inClip = (p) => p.met.some((c) => c.kind === 'clip'), round = (p) => p.met
 // How far a bar can go on from where it was clicked: through a clip up to its other end, into a hole until its foot or the bottom is reached. An axle is 10 in already when it is clicked, a bar 4.
 const roomOf = ({ met }) => { const [bar, other] = met[0].kind === 'peg' ? met : met.toReversed(); return bar.reach === undefined ? 0 : other.kind === 'clip' ? bar.reach : other.kind === 'hole' ? Math.min(bar.reach + 4, Math.max(0, (other.reach ?? 0) - (bar.axle && other.reach < 1000 ? 6 : 0))) : 0; };
 
-// source: { set, booklet, step, title, save(body), check(body), changed(), leave(saved) }; view: the big model view.
+// source: { set, booklet, step, title, save(body), check(body), mirror(body), changed(), leave(saved) }; view: the big model view.
 export function createByHand(source, view) {
   let session = null, small = null, turn = 0, told = ''; // told: said when the next picture opens
 
@@ -78,7 +78,7 @@ export function createByHand(source, view) {
       small.lookFrom(belowSmall);
       render();
     }
-    if (session === s) { dots(); check(); }
+    if (session === s) { dots(); check(); offer(); }
   }
   const standing = (i, which = 'dots') => i[which].map((d) => ({ ...moveConnector(i.at, d), host: combine(i.at, d.host) }));
   const others = (which = 'dots') => [...(which === 'dots' ? session.baseDots : session.baseCorners), ...session.items.filter((i) => i !== session.current && i.at).flatMap((i) => standing(i, which))];
@@ -161,6 +161,7 @@ export function createByHand(source, view) {
     session.dirty = true;
     view.setUnit(current.id, current.text, at, true);
     check();
+    offer();
   }
   // Tells what it is on, and asks the server whether it goes into another piece.
   let asked = 0, timer = 0;
@@ -170,13 +171,40 @@ export function createByHand(source, view) {
     clearTimeout(timer);
     if (!current?.at) return;
     timer = setTimeout(async () => {
-      const put = (i) => i.pieces.map((p) => ({ part: p.part, colour: p.colour, at: combine(i.at, p.at) })), s = session;
+      const s = session;
       try {
         const { into } = await source.check({ mine: put(current), others: [...s.base.pieces, ...s.items.filter((i) => i !== current && i.at).flatMap(put)].map(({ part, colour, at }) => ({ part, colour, at })) });
         if (mine === asked && s === session) { s.into = into; render(); }
       } catch { /* it is only a hint */ }
     }, 250);
   }
+
+  // ---- The other side ----
+  // What was built on one side often comes back on the other, such as wheels. The server says where this piece would mirror one that stands there
+  // already. It is only offered: nothing goes there until the button is pressed.
+  let sought = 0;
+  const put = (i) => i.pieces.map((p) => ({ part: p.part, colour: p.colour, at: combine(i.at, p.at) }));
+  async function offer() {
+    const mine = ++sought, s = session, item = s?.current;
+    if (!item || item.at || item.omit || item.mirror === null || s.joins) return render();
+    item.mirror = [];
+    render();
+    const others = [...s.base.pieces.map(({ part, colour, at }) => ({ part, colour, at })), ...s.items.filter((i) => i !== item && i.at).flatMap(put)];
+    if (!others.length) return;
+    try {
+      const { places } = await source.mirror({ mine: item.pieces.map(({ part, colour, at }) => ({ part, colour, at })), others });
+      if (mine !== sought || s !== session || item.at || item.mirror === null) return;
+      item.mirror = places;
+      render();
+    } catch { /* it is only an offer */ }
+  }
+  // The place that is offered now. Once the piece stands in one of them, the next one.
+  const opposite = () => { const { at, mirror } = session.current, n = mirror?.length ? mirror.findIndex((m) => at && m.every((v, k) => Math.abs(v - at[k]) < 0.01)) : -1; return !mirror?.length || at && (n < 0 || mirror.length < 2) ? null : mirror[(n + 1) % mirror.length]; };
+  const preview = (on) => { if (!session || session.saving) return; const { current } = session, at = on && opposite(); view.setUnit(current.id, current.text, at || current.at, true); };
+  $('hand-mirror-put').onpointerenter = $('hand-mirror-put').onfocus = () => preview(true);
+  $('hand-mirror-put').onpointerleave = $('hand-mirror-put').onblur = () => preview(false);
+  $('hand-mirror-put').onclick = () => { const at = opposite(); if (!at) return; session.chosen = null; move(at); redo(); };
+  $('hand-mirror-no').onclick = () => { session.current.mirror = null; preview(false); redo(); };
 
   // ---- Buttons ----
   const redo = () => { say(''); render(); dots(); };
@@ -229,6 +257,7 @@ export function createByHand(source, view) {
     if (!pairs.length) { current.pairs = []; current.at = null; view.setUnit(current.id, current.text, null, true); session.dirty = true; session.into = null; asked++; }
     else move(pairs.some((p) => p.mine.kind === 'corner') ? fromCorners(pairs.map((p) => p.met), current.at, pairs[0].theirs.host).at : pairs.length === 1 ? fromOne(pairs[0].met, current.at, pairs[0].theirs.host) : fromMany(pairs.map((p) => p.met)).at, pairs);
     redo();
+    if (!current.at) offer();
   };
   $('hand-omit').onclick = () => {
     const { current } = session, omit = !current.omit;
@@ -240,7 +269,7 @@ export function createByHand(source, view) {
     const next = omit && session.items.find(toDo);
     if (next) hold(next); else redo();
   };
-  $('hand-off').onclick = () => { const { current } = session; Object.assign(current, { at: null, pairs: [] }); view.setUnit(current.id, current.text, null, true); session.dirty = true; session.into = null; session.chosen = null; asked++; redo(); };
+  $('hand-off').onclick = () => { const { current } = session; Object.assign(current, { at: null, pairs: [] }); view.setUnit(current.id, current.text, null, true); session.dirty = true; session.into = null; session.chosen = null; asked++; redo(); offer(); };
   for (const [id, by] of [['hand-place-before', -1], ['hand-place-next', 1]]) $(id).onclick = () => show((session.showing + by + session.places.length) % session.places.length);
   // One of the likely places: it says where every piece of the step goes.
   function show(n) {
@@ -339,7 +368,7 @@ export function createByHand(source, view) {
   function render() {
     source.changed();
     const s = session, item = s?.current;
-    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-turn', 'hand-over', 'hand-little', 'hand-slot', 'hand-slide', 'hand-back', 'hand-off', 'hand-omit', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
+    for (const id of ['hand-begin', 'hand-items', 'hand-place', 'hand-mirror', 'hand-turn', 'hand-over', 'hand-little', 'hand-slot', 'hand-slide', 'hand-back', 'hand-off', 'hand-omit', 'hand-corners', 'hand-below', 'hand-move', 'hand-save']) $(id).hidden = !item;
     pictures();
     $('hand-piece').hidden = !item;
     $('hand-piece').classList.toggle('wide', item?.pieces.length > 6); // a whole part of the model needs room for its studs
@@ -371,7 +400,7 @@ export function createByHand(source, view) {
       : nothingYet() ? 'Nothing stands here yet. Choose the piece to begin with, then press Start with this piece. The others go on that one.'
       : item.byCorner && item.corners.length ? !item.at || !item.pairs.length ? `Click a corner on the piece at the left, then the corner of the model it should touch.${where}` : `${item.pairs.length === 1 ? 'Is it turned the wrong way? Press Turn a quarter, or click a second pair of corners to set the turn.' : `${item.pairs.length} pairs agree.`}${where}`
       : !item.dots.length ? `This piece has no studs or recesses. Press Use corners, or use Move and turn.${where}`
-        : !item.at ? `Click a stud or a recess on the piece at the left, then the one it goes with on the model. Or the other way round.${item.dots.some((d) => ['peg', 'hole', 'clip'].includes(d.kind)) ? ' Pins, bars, clips and holes are purple. A bar can go into a clip from either end.' : ''}`
+        : !item.at ? `Click a stud or a recess on the piece at the left, then the one it goes with on the model. Or the other way round.${item.dots.some((d) => ['peg', 'hole', 'clip'].includes(d.kind)) ? ' Pins, bars, clips and holes are purple. A bar can go into a clip from either end.' : ''}${item.mirror?.length ? ' Does it go opposite the same piece on the other side? Press Mirror the other side.' : ''}`
           : item.pairs.length === 1 && inClip(item.pairs[0]) ? `The clip holds it. Is it upside down? Press Turn over. ${reach ? 'Slide moves it along. ' : ''}Turn a quarter and Turn 15° turn it round.${where}`
           : item.pairs.length === 1 ? `${over ? 'Is it upside down? Press Turn over. ' : ''}Is it turned the wrong way? Press Turn a quarter, or click a second pair to set the turn.${where}`
             : item.pairs.length > 1 ? `${item.pairs.length} pairs agree.${where}` : `Click a new pair to put it elsewhere, or use the buttons.${where}`;
@@ -379,6 +408,11 @@ export function createByHand(source, view) {
     $('hand-corners').hidden = !item.corners.length || nothingYet();
     $('hand-corners').textContent = item.byCorner ? 'Use studs' : 'Use corners';
     $('hand-corners').disabled = s.saving;
+    const across = !nothingYet() && opposite();
+    $('hand-mirror').hidden = !across;
+    $('hand-mirror-put').textContent = item.at ? 'Another mirrored place' : 'Mirror the other side';
+    $('hand-mirror-no').hidden = !!item.at;
+    $('hand-mirror-put').disabled = $('hand-mirror-no').disabled = s.saving;
     $('hand-begin').hidden = !nothingYet();
     $('hand-begin').disabled = s.saving;
     $('hand-turn').disabled = $('hand-off').disabled = !item.at || s.saving;

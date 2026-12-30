@@ -25,7 +25,7 @@ import { saveReport } from './report.js';
 import { saveStart } from './start-step.js';
 import { changeSteps, readPages, savePageCheck, stepsList } from './step-list.js';
 import { isFirst } from './public/step-name.js';
-import { handCheck, handSession, joinsHere, saveByHand } from './by-hand.js';
+import { handCheck, handMirror, handSession, joinsHere, saveByHand } from './by-hand.js';
 import { canTakeBack, optionsView, outlook, placementsNow, saveOption, unlockAhead } from './options.js';
 import { canMove, moveView, saveMove } from './movement.js';
 import { HINTS, compare, judge, movedIn, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
@@ -406,7 +406,7 @@ async function changeStepsList(folder, body) {
   if ((await buildStatus(body.set)).running) throw bad('this set is being built. Stop the build first');
   for (const step of await changeSteps(folder, body, changeJson)) placedByHand(body.set, body.booklet, step); // a stop there may no longer hold
 }
-const SAVE = { '/api/steps': changeStepsList, '/api/step-check': (folder, body) => savePageCheck(folder, body, changeJson), '/api/start': changeStart, '/api/hand': saveHand, '/api/move': saveAngle, '/api/options': changeOption, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+const SAVE = { '/api/steps': changeStepsList, '/api/step-check': (folder, body) => savePageCheck(folder, body, changeJson), '/api/start': changeStart, '/api/hand': saveHand, '/api/move': saveAngle, '/api/options': changeOption, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/hand-mirror': async (folder, body) => handMirror(body), '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.

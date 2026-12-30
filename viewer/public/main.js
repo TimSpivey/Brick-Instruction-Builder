@@ -64,6 +64,7 @@ const byHand = createByHand({
   get step() { return state.step; },
   save: (body) => post('/api/hand', { booklet: fileName(), step: state.step, ...body }),
   check: (body) => post('/api/hand-check', body),
+  mirror: (body) => post('/api/hand-mirror', body),
   changed: () => showTree(),
   async leave(saved) {
     shown = null;

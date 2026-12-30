@@ -27,11 +27,26 @@ function solid(part) {
   }
   return known.get(part);
 }
+// The faces that a line in one of those ways can meet: seen along it, each face lies over a few squares of a grid.
+const CELL = 4, grids = new Map();
+function facesAlong(part, n, point) {
+  const key = `${part} ${n}`;
+  if (!grids.has(key)) {
+    const d = ways[n], u = cross(d, Math.abs(d[0]) < 0.7 ? [1, 0, 0] : [0, 1, 0]), v = cross(d, u), cells = new Map();
+    for (const f of solid(part).faces) {
+      const a = f.v.map((p) => dot(p, u)), b = f.v.map((p) => dot(p, v)), at = (c) => Math.floor(c / CELL);
+      for (let i = at(Math.min(...a) - 0.01); i <= at(Math.max(...a) + 0.01); i++) for (let j = at(Math.min(...b) - 0.01); j <= at(Math.max(...b) + 0.01); j++) { const k = i * 65536 + j; if (cells.has(k)) cells.get(k).push(f); else cells.set(k, [f]); }
+    }
+    grids.set(key, { u, v, cells });
+  }
+  const { u, v, cells } = grids.get(key);
+  return cells.get(Math.floor(dot(point, u) / CELL) * 65536 + Math.floor(dot(point, v) / CELL)) ?? [];
+}
 function inside(part, point, least) {
   let near = Infinity;
-  for (const d of ways) {
+  for (const [n, d] of ways.entries()) {
     let first = Infinity;
-    for (const { a, p, q } of solid(part).faces) {
+    for (const { a, p, q } of facesAlong(part, n, point)) {
       const h = cross(d, q), det = dot(p, h); if (Math.abs(det) < 1e-9) continue;
       const s = less(point, a), u = dot(s, h) / det; if (u < -1e-6 || u > 1 + 1e-6) continue;
       const w = cross(s, p), v = dot(d, w) / det; if (v < -1e-6 || u + v > 1 + 1e-6) continue;
