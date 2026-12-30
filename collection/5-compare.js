@@ -21,6 +21,8 @@ export const mold = (part) => { const n = part.match(/^\D?(\d+)/)?.[1] ?? part; 
 const FIGURE = /^(97[0-3]|98[1-3]|381[4-9]|3820|3626|76382|73200|24312|92198|92240|92241)/;
 
 // The best run of booklet steps beside a run of the file's steps, over and over, so that parts built in another order count too.
+// The molds that a step of a fan's file adds.
+export const molds = (step) => { const m = new Map(); for (const p of step) if (!FIGURE.test(p)) m.set(mold(p), (m.get(mold(p)) ?? 0) + 1); return m; };
 const overlap = (a, b) => { let both = 0, all = 0; for (const k of new Set([...a.keys(), ...b.keys()])) { const [p, q] = [a.get(k) ?? 0, b.get(k) ?? 0]; both += Math.min(p, q); all += Math.max(p, q); } return all ? both / all : 0; };
 const hash = (m) => [...m].join().split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7); // to mix up the steps, the same way each time
 const total = (m) => [...m.values()].reduce((a, b) => a + b, 0);
@@ -54,40 +56,49 @@ export function align(book, fan) {
   return best;
 }
 
+// What each step of a set's booklets adds: book has the molds, shown the LEGO IDs and where the step is.
+export async function bookletSteps(number, list) {
+  const folder = path.join(HERE, 'pieces', number), callouts = [], inventory = [], where = [];
+  for (const { file, gone, unreadable } of list) {
+    if (gone || unreadable) continue;
+    const kept = path.join(HERE, 'scans', number, `${file}.pieces.json.gz`);
+    if (!fs.existsSync(kept)) fs.writeFileSync(kept, zlib.gzipSync((await run(process.execPath, ['scan-booklet.js', path.join(HERE, 'booklets', number, file), folder], { cwd: path.join(ROOT, 'viewer'), maxBuffer: 1 << 29, timeout: 600_000 })).stdout));
+    const { pages } = JSON.parse(zlib.gunzipSync(fs.readFileSync(kept))), start = startOf(pages);
+    where.push({ file, steps: layoutSteps(pages, start ? [start] : []) });
+    for (const page of pages) for (const p of page.pieces) if (p.rect) (p.element ? inventory : callouts).push({ ...p, file, page: page.page });
+  }
+  if (!inventory.length || !callouts.length) return null;
+  const { matches } = await matchPieces(callouts, inventory, folder), parts = identify(inventory);
+  const key = (element) => { const p = parts[element]; return p ? mold(p.part ?? p.number) : null; };
+  const book = [], names = [], shown = [];
+  let unknown = 0;
+  for (const { file, steps } of where) for (const s of steps) {
+    const add = new Map(), own = [];
+    for (const r of s.regions) for (const [i, c] of callouts.entries()) {
+      const x = (c.rect[0] + c.rect[2]) / 2, y = (c.rect[1] + c.rect[3]) / 2;
+      if (c.file !== file || c.page !== r.page || x < r.rect[0] || x > r.rect[2] || y < r.rect[1] || y > r.rect[3]) continue;
+      const k = key(matches[i].element);
+      own.push({ element: matches[i].element, quantity: c.quantity });
+      if (!k) { unknown += c.quantity; continue; }
+      const p = parts[matches[i].element];
+      if (!FIGURE.test(p.part ?? p.number)) add.set(k, (add.get(k) ?? 0) + c.quantity);
+    }
+    if (add.size && Number.isInteger(s.step)) { book.push(add); names.push(`${file}/${s.step}`); shown.push({ file, step: s.step, regions: s.regions, own }); }
+  }
+  return { book, names, shown, matches, callouts, inventory, parts, key, unknown, folder };
+}
+
 const numbers = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const main = process.argv[1]?.endsWith('5-compare.js');
 if (main) {
   const found = read('compare.json', {}), list = read('readable.json');
   await each(numbers.filter((n) => !found[n] || process.argv.includes('--show')), 6, async (number) => {
     try {
-      const folder = path.join(HERE, 'pieces', number), callouts = [], inventory = [], where = [];
-      for (const { file, gone, unreadable } of list[number]) {
-        if (gone || unreadable) continue;
-        const kept = path.join(HERE, 'scans', number, `${file}.pieces.json.gz`);
-        if (!fs.existsSync(kept)) fs.writeFileSync(kept, zlib.gzipSync((await run(process.execPath, ['scan-booklet.js', path.join(HERE, 'booklets', number, file), folder], { cwd: path.join(ROOT, 'viewer'), maxBuffer: 1 << 29, timeout: 600_000 })).stdout));
-        const { pages } = JSON.parse(zlib.gunzipSync(fs.readFileSync(kept))), start = startOf(pages);
-        where.push({ file, steps: layoutSteps(pages, start ? [start] : []) });
-        for (const page of pages) for (const p of page.pieces) if (p.rect) (p.element ? inventory : callouts).push({ ...p, file, page: page.page });
-      }
-      if (!inventory.length || !callouts.length) { found[number] = { none: 'no parts list or no parts boxes' }; write('compare.json', found); return; }
-      const { matches } = await matchPieces(callouts, inventory, folder), parts = identify(inventory);
-      const key = (element) => { const p = parts[element]; return p ? mold(p.part ?? p.number) : null; };
-      const book = [], names = [];
-      let unknown = 0;
-      for (const { file, steps } of where) for (const s of steps) {
-        const add = new Map();
-        for (const r of s.regions) for (const [i, c] of callouts.entries()) {
-          const x = (c.rect[0] + c.rect[2]) / 2, y = (c.rect[1] + c.rect[3]) / 2;
-          if (c.file !== file || c.page !== r.page || x < r.rect[0] || x > r.rect[2] || y < r.rect[1] || y > r.rect[3]) continue;
-          const k = key(matches[i].element);
-          if (!k) { unknown += c.quantity; continue; }
-          const p = parts[matches[i].element];
-          if (!FIGURE.test(p.part ?? p.number)) add.set(k, (add.get(k) ?? 0) + c.quantity);
-        }
-        if (add.size && Number.isInteger(s.step)) { book.push(add); names.push(`${file}/${s.step}`); }
-      }
+      const read = await bookletSteps(number, list[number]);
+      if (!read) { found[number] = { none: 'no parts list or no parts boxes' }; write('compare.json', found); return; }
+      const { book, names, matches, callouts, inventory, parts, key, unknown } = read;
       const results = fs.readdirSync(path.join(HERE, 'files', number)).filter((f) => f.endsWith('.mpd')).map((f) => {
-        const steps = fanSteps(fs.readFileSync(path.join(HERE, 'files', number, f), 'utf8')).map((s) => { const m = new Map(); for (const p of s) if (!FIGURE.test(p)) m.set(mold(p), (m.get(mold(p)) ?? 0) + 1); return m; }).filter((m) => m.size);
+        const steps = fanSteps(fs.readFileSync(path.join(HERE, 'files', number, f), 'utf8')).map(molds).filter((m) => m.size);
         const best = align(book, steps), mixed = align(book, [...steps].sort((a, b) => hash(a) - hash(b))), at = (v) => best.filter((b) => b && b.like >= v).length;
         const have = new Map(), want = new Map();
         for (const s of steps) for (const [k, n] of s) have.set(k, (have.get(k) ?? 0) + n);

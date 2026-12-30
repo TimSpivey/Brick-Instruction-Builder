@@ -6,8 +6,8 @@ import { ROOT, each, fetchOnce, read, write } from './fetch.js';
 
 const folders = ['ldraw', 'ldraw-unofficial', 'ldraw-own'].map((f) => path.join(ROOT, f)), known = new Map();
 const lies = (i, name) => { const key = `${i}|${name}`; if (!known.has(key)) known.set(key, ['parts', 'p'].some((d) => fs.existsSync(path.join(folders[i], d, name)))); return known.get(key); };
-const cleaned = (name) => name.trim().replaceAll('\\', '/').toLowerCase();
-function parse(text) {
+export const cleaned = (name) => name.trim().replaceAll('\\', '/').toLowerCase();
+export function parse(text) {
   const files = new Map();
   let main = null, current = null;
   for (const line of text.split(/\r?\n/)) {

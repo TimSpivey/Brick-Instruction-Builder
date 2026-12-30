@@ -7,6 +7,7 @@ Pairs LEGO sets that fans have already built as LDraw files with LEGO's own book
 | `catalog.csv` | Every set that was looked at, with the stage where it dropped out and why, and links to the fan file and LEGO's page |
 | `shortlist.csv` | The sets that are left, best match first |
 | `funnel.json` | How many sets dropped out at each stage |
+| `positions.json` | Colors and places checked against the pages, for the suggested sets |
 | `sets.json`, `booklets.json` | The two lists this starts from |
 
 The booklets, the pictures from them and the fan files are on Tim's PC only (`booklets\`, `pieces\`, `scans\`, `files\`). The booklets are LEGO's copyright. The fan files come from the [LDraw Official Model Repository](https://library.ldraw.org/omr/sets) and belong to their authors, under the license named in each file (CC BY 2.0 or 4.0). The catalog lists both for each set.
@@ -21,6 +22,7 @@ Run these in order, inside `collection\`. Everything that was fetched is kept, s
 4. `node 4-readable.js <set> ...` downloads booklets and lets the app's step finder read them. Nothing is built.
 5. `node 5-compare.js <set> ...` matches the pictures in each parts box to the parts list, and lays the order in which the fan file adds parts beside it. `--show` prints it step by step.
 6. `node 6-catalog.js` writes the lists above.
+7. `node 7-positions.js <set>` compares colors, draws the fan's model over the booklet picture of each step, and tries each new piece in 13 other places. `--spoil` moves one piece per step on purpose, to see whether that is noticed. Run stage 6 again afterwards to put the results in the lists.
 
 The rules for dropping a set are in `select.js`.
 
@@ -28,5 +30,6 @@ The rules for dropping a set are in `select.js`.
 
 - **same pieces %**: booklet steps where the fan file adds exactly the same pieces, in a run of steps in the same order. With the steps of a file mixed up, this comes out at or near 0, so it is not chance.
 - **about the same %**: the same, but at least 60% of the pieces agree. The app sometimes takes a piece in the parts box for another one, so this is closer to the truth for older booklets.
-- **What is not compared**: colors, minifigures, and where a piece is placed. A mold variant or a print counts as the same part.
+- **same color %** and **place confirmed %**: only for the sets that stage 7 was run on. *Place confirmed* counts the new pieces, in steps that could be laid over the page, that fit the picture better where the fan put them than in the other places. The rest is not proof of a mistake: ten steps with pieces called wrong were looked at, and none showed a piece clearly in a wrong place. The causes were dark pieces on black pages, a drawing slightly off, parts turned or tilted differently, and pieces added a step earlier or later.
+- **What is not compared**: minifigures. In the piece columns, colors and places do not count either. A mold variant or a print counts as the same part.
 - **step 1 to be pointed out**: the booklet prints its step numbers in a size that the app does not look for by itself. In the app, **Point out step 1** solves that.

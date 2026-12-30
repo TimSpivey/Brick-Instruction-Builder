@@ -1,0 +1,170 @@
+{
+ "10315-1": {
+  "steps": 133,
+  "laidOverThePage": 110,
+  "right": 730,
+  "wrong": 55,
+  "unclear": 143,
+  "sameColor": 1172,
+  "colorsCompared": 1222,
+  "movedOnPurpose": {
+   "noticed": 82,
+   "missed": 8,
+   "unclear": 16
+  }
+ },
+ "21052-1": {
+  "steps": 124,
+  "laidOverThePage": 113,
+  "right": 282,
+  "wrong": 203,
+  "unclear": 205,
+  "sameColor": 718,
+  "colorsCompared": 737,
+  "movedOnPurpose": {
+   "noticed": 65,
+   "missed": 9,
+   "unclear": 36
+  }
+ },
+ "21319-1": {
+  "steps": 191,
+  "laidOverThePage": 180,
+  "right": 715,
+  "wrong": 101,
+  "unclear": 119,
+  "sameColor": 966,
+  "colorsCompared": 1025,
+  "movedOnPurpose": {
+   "noticed": 144,
+   "missed": 13,
+   "unclear": 16
+  }
+ },
+ "31092-1": {
+  "steps": 114,
+  "laidOverThePage": 111,
+  "right": 205,
+  "wrong": 6,
+  "unclear": 20,
+  "sameColor": 225,
+  "colorsCompared": 229,
+  "movedOnPurpose": {
+   "noticed": 73,
+   "missed": 18,
+   "unclear": 8
+  }
+ },
+ "40433-1": {
+  "steps": 90,
+  "laidOverThePage": 88,
+  "right": 227,
+  "wrong": 21,
+  "unclear": 126,
+  "sameColor": 325,
+  "colorsCompared": 346,
+  "movedOnPurpose": {
+   "noticed": 62,
+   "missed": 5,
+   "unclear": 19
+  }
+ },
+ "40448-1": {
+  "steps": 39,
+  "laidOverThePage": 39,
+  "right": 156,
+  "wrong": 5,
+  "unclear": 19,
+  "sameColor": 174,
+  "colorsCompared": 178,
+  "movedOnPurpose": {
+   "noticed": 35,
+   "missed": 0,
+   "unclear": 4
+  }
+ },
+ "40783-1": {
+  "steps": 69,
+  "laidOverThePage": 67,
+  "right": 207,
+  "wrong": 13,
+  "unclear": 15,
+  "sameColor": 239,
+  "colorsCompared": 255,
+  "movedOnPurpose": {
+   "noticed": 59,
+   "missed": 1,
+   "unclear": 6
+  }
+ },
+ "41617-1": {
+  "steps": 50,
+  "laidOverThePage": 48,
+  "right": 116,
+  "wrong": 0,
+  "unclear": 11,
+  "sameColor": 125,
+  "colorsCompared": 127,
+  "movedOnPurpose": {
+   "noticed": 37,
+   "missed": 2,
+   "unclear": 9
+  }
+ },
+ "42088-1": {
+  "steps": 34,
+  "laidOverThePage": 28,
+  "right": 67,
+  "wrong": 20,
+  "unclear": 34,
+  "sameColor": 150,
+  "colorsCompared": 155,
+  "movedOnPurpose": {
+   "noticed": 22,
+   "missed": 1,
+   "unclear": 5
+  }
+ },
+ "75277-1": {
+  "steps": 143,
+  "laidOverThePage": 122,
+  "right": 493,
+  "wrong": 14,
+  "unclear": 43,
+  "sameColor": 605,
+  "colorsCompared": 619,
+  "movedOnPurpose": {
+   "noticed": 97,
+   "missed": 13,
+   "unclear": 10
+  }
+ },
+ "75895-1": {
+  "steps": 49,
+  "laidOverThePage": 41,
+  "right": 107,
+  "wrong": 5,
+  "unclear": 30,
+  "sameColor": 155,
+  "colorsCompared": 173,
+  "movedOnPurpose": {
+   "noticed": 29,
+   "missed": 5,
+   "unclear": 4
+  }
+ },
+ "75953-1": {
+  "steps": 131,
+  "laidOverThePage": 124,
+  "right": 347,
+  "wrong": 21,
+  "unclear": 31,
+  "sameColor": 387,
+  "colorsCompared": 403,
+  "movedOnPurpose": {
+   "noticed": 104,
+   "missed": 5,
+   "unclear": 7
+  }
+ }
+}

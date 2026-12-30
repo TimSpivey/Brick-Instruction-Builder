@@ -74,6 +74,7 @@ __pycache__/
 /collection/scans/
 /collection/files/
 /collection/pages/
+/collection/positions/
 /collection/readable.json
 /collection/fanfiles.json
 /collection/compare.json
