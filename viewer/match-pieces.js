@@ -111,3 +111,23 @@ export async function matchPieces(callouts, inventory, folder) {
   for (const m of matches) delete m.all;
   return { scale, matches };
 }
+
+// The booklets of a 3-in-1 set are for several models that are built from the same pieces, one at a time. Added up they call for clearly more than
+// the parts list has, and then every model may use the whole list. builds: for each callout, the build it belongs to, in the order of the booklets.
+// Builds that the list has enough for together stay together, as they may be parts of one model; that makes no difference to the matches.
+export async function matchModels(callouts, inventory, folder, builds) {
+  const total = (list) => list.reduce((n, p) => n + p.quantity, 0);
+  if (total(callouts) <= 1.15 * total(inventory)) return matchPieces(callouts, inventory, folder);
+  const count = new Map(inventory.map((p) => [p.element, p.quantity])), models = [], matches = [];
+  const match = async (own) => (await matchPieces(own.map((i) => callouts[i]), inventory, folder)).matches;
+  for (const own of Map.groupBy(callouts.keys(), (i) => builds[i]).values()) {
+    const found = await match(own), used = new Map(), last = models.at(-1);
+    own.forEach((i, k) => used.set(found[k].element, (used.get(found[k].element) ?? 0) + callouts[i].quantity));
+    if (last && [...used].every(([element, n]) => n + (last.used.get(element) ?? 0) <= count.get(element))) {
+      last.own.push(...own);
+      for (const [element, n] of used) last.used.set(element, n + (last.used.get(element) ?? 0));
+    } else models.push({ own: [...own], used });
+  }
+  for (const { own } of models) (await match(own)).forEach((m, k) => { matches[own[k]] = m; });
+  return { matches, models: models.length };
+}

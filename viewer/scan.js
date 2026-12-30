@@ -10,7 +10,7 @@ import { LAYOUT, layoutSteps } from './step-layout.js';
 import { stepFiles } from './placements.js';
 import { applyFixes, putSteps } from './step-list.js';
 import { stepName } from './public/step-name.js';
-import { matchPieces } from './match-pieces.js';
+import { matchModels } from './match-pieces.js';
 import { identify } from './identify.js';
 import { bookletsOf } from './booklets.js';
 
@@ -66,12 +66,16 @@ for (const { booklet, pages } of scans) for (const page of pages) for (const p o
   if (!p.rect) continue;
   (p.element ? inventory : callouts).push({ ...p, booklet, page: page.page });
 }
-const { matches } = inventory.length ? await matchPieces(callouts, inventory, pictures) : { matches: [] };
+// The build that each piece is for: that of the last step that begins on its page or before it. Step numbers of a booklet's second build are over 10000.
+const found = new Map(scans.map(({ booklet, pages }) => [booklet, layoutSteps(pages, starts[booklet])]));
+const inside = (c, r) => { const x = (c.rect[0] + c.rect[2]) / 2, y = (c.rect[1] + c.rect[3]) / 2; return r.page === c.page && x >= r.rect[0] && x <= r.rect[2] && y >= r.rect[1] && y <= r.rect[3]; };
+const builds = callouts.map((c) => { const all = found.get(c.booklet), s = all.find((o) => o.regions.some((r) => inside(c, r))) ?? all.findLast((o) => o.regions[0].page <= c.page); return `${c.booklet}/${Math.floor((s?.step ?? 0) / 10000)}`; });
+const { matches } = inventory.length ? await matchModels(callouts, inventory, pictures, builds) : { matches: [] };
 const result = {
   set, layout: LAYOUT,
   booklets: scans.map(({ booklet, pages }) => ({
     booklet,
-    steps: layoutSteps(pages, starts[booklet]),
+    steps: found.get(booklet),
     pieces: callouts.flatMap((c, i) => (c.booklet !== booklet ? [] : [{
       page: c.page, quantity: c.quantity, rect: round(union(c.rect, c.label)), picture: c.crop,
       element: matches[i]?.element ?? null, sure: !!matches[i] && matches[i].score < UNSURE && !matches[i].over, // over: used more often than the parts list has
