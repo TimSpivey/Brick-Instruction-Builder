@@ -1060,12 +1060,12 @@ const judge = (o, camera) => {
 // With a red line, how much of it follows the edges of the new pieces counts as much as the colors.
 let tries = 0;
 function followLine(camera) {
-  let { list, tried } = placeUnits({ target: large, camera, built, units, line: Math.round(1.4 * SCALE * large.f) });
+  let { list, tried } = placeUnits({ target: large, camera, built, units, line: Math.round(1.4 * SCALE * large.f), many });
   tries = tried;
   if (!list.length || list[0].score < GOOD || list[0].follows < 0.75) {
     // Perhaps a piece stands between two studs, on a jumper.
     useHalves(true);
-    const again = placeUnits({ target: large, camera, built, units, line: Math.round(1.4 * SCALE * large.f) });
+    const again = placeUnits({ target: large, camera, built, units, line: Math.round(1.4 * SCALE * large.f), many });
     tries += again.tried;
     if (again.list.length && again.list[0].score > (list[0]?.score ?? 0) + 0.05) { list = again.list; console.log('Half a stud over, on a jumper, fits better'); } else useHalves(false);
   }
@@ -1073,7 +1073,7 @@ function followLine(camera) {
   const aim = list.length ? middle(list[0].model) : camera.aim;
   if (Math.hypot(...aim.map((v, k) => v - camera.aim[k])) > 15) {
     camera = settled(camera, built, aim);
-    ({ list, tried } = placeUnits({ target: large, camera, built, units, line: Math.round(1.4 * SCALE * large.f) }));
+    ({ list, tried } = placeUnits({ target: large, camera, built, units, line: Math.round(1.4 * SCALE * large.f), many }));
     tries += tried;
   }
   return list.map((o) => ({ ...o, camera }));

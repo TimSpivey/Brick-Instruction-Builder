@@ -14,7 +14,7 @@ export const landing = (q, move, frame) => (frame ? combine(frame, turned(q, mov
 export const moved = (unit, q, move, frame) => unit.map((p) => ({ ...p, at: combine(landing(q, move, frame), p.at) }));
 
 // units: lists of pieces ({part, at, label}) that move together. `line` is how thick the red line is in pixels.
-export function placeUnits({ target, camera, built, units, line }) {
+export function placeUnits({ target, camera, built, units, line, many = false }) {
   const { w, h } = target, dots = [];
   target.labels.forEach((v, i) => { if (v === RED) dots.push([i % w, Math.floor(i / w)]); });
   const level = { ...camera, flat: 0 }, aim = camera.aim ? project(camera.aim, level)[2] : 0;
@@ -74,7 +74,7 @@ export function placeUnits({ target, camera, built, units, line }) {
     return `${p.label}|${b.bottom}|${b.studs.concat(b.cells).map((s) => place(p.at, s).map((v) => Math.round(v * 2) || 0).join()).sort().join(' ')}`;
   };
   for (let round = 0; round < units.length; round++) {
-    const next = [];
+    const next = [], keep = many ? KEEP * (round === units.length - 1 ? 16 : 3) : KEEP; // a long list, for settle.js
     for (const state of states) {
       const kinds = new Set();
       for (const u of state.left) {
@@ -93,18 +93,18 @@ export function placeUnits({ target, camera, built, units, line }) {
     if (!next.length) return { list: [], tried };
     next.sort((a, b) => b.rank - a.rank);
     const seen = new Set(), kept = [];
-    for (const n of next.slice(0, 400)) {
+    for (const n of next.slice(0, many ? 2000 : 400)) {
       const pieces = moved(units[n.u], n.q, n.o.move, n.o.frame), placed = [...n.from.placed, { unit: n.u, q: n.q, ...n.o, pieces }];
       // The same pieces in the same places, in another order or turned about a symmetric shape, is the same answer.
       const key = placed.flatMap((p) => p.pieces.map(studKey)).sort().join('\n');
       const twin = kept.find((k) => k.key === key);
-      if (!twin && kept.length >= 4 * KEEP) break;
+      if (!twin && kept.length >= 4 * keep) break;
       const gain = n.from.gain + colours(n.s, n.ox, n.oy, n.z, n.from, 1), red = n.from.red + n.f.gain, state = { ...n, key, placed, gain, red, rank: worth(gain, red) };
       if (!twin) kept.push(state);
       else if (state.rank > twin.rank + 0.002) kept[kept.indexOf(twin)] = state;
     }
     kept.sort((a, b) => b.rank - a.rank);
-    states = kept.slice(0, KEEP).map((n) => {
+    states = kept.slice(0, keep).map((n) => {
       const labels = n.from.labels.slice(), depth = n.from.depth.slice(), known = n.from.known.slice();
       for (const [m, v] of n.f.marks) known[m] = v;
       for (const [dx, dy, v, d] of n.s.own) {
