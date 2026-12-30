@@ -106,6 +106,11 @@ export function createBuildBar(source) {
   // The last step of a booklet can show the finished model and add nothing: then it is the step before that has the model.
   const modelStep = (booklet, step) => (status?.set === source.set && status.finished && key(status.finished) === key({ booklet, step }) ? step - 1 : step);
   return { load, modelStep,
+    // The step that the open one is waiting for: the first of its build without a model. "stopped": the build needs the user there.
+    waitsFor(booklet, step) {
+      const from = status?.set === source.set && looked === key({ booklet, step }) ? status.from : null;
+      return from && from.booklet === booklet && from.step < step ? { step: from.step, stopped: status.stops.some((s) => key(s) === key(from)) } : null;
+    },
     // Where a build of this set stopped at a step, or null. Not while it is only looked at once more.
     stopAt: (booklet, step) => (status?.set === source.set ? status.stops.find((s) => key(s) === key({ booklet, step })) ?? null : null),
     get running() { return !!status?.running; },

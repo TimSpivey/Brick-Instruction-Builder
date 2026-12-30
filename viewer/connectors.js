@@ -107,7 +107,7 @@ export function connectors(part) {
   for (const { x, y, z, long, whole } of hangs(part).filter((h) => h.group === 'door')) for (const way of [up, minus(up)]) {
     const at = [x, y + way[1] * long / 2, z], near = (o) => (o.kind === 'peg' || o.kind === 'hole') && Math.hypot(o.at[0] - x, o.at[2] - z) < 2 && Math.abs(dot(o.way, up)) > 0.99 && Math.abs(o.at[1] - at[1]) < long / 3;
     for (let i = list.length - 1; i >= 0; i--) if (near(list[i])) list.splice(i, 1); // not found as well as this
-    list.push({ kind: whole ? 'peg' : 'hole', at, way, show: along(at, way, whole ? 0.4 : -0.4) });
+    list.push({ kind: whole ? 'peg' : 'hole', at, way, show: along(at, way, whole ? 0.4 : -0.4), ...(whole && { free: true }) }); // "free": its dot shows, and can be clicked, from every side
   }
   // The pins of the glass of a window, and the holes for them in its frame.
   for (const pin of windowPins(part)) {

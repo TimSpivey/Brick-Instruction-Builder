@@ -49,7 +49,7 @@ const buildBar = createBuildBar({
   get step() { return state.step; },
   save: (body) => post('/api/build', body),
   open: (step, booklet) => goTo(booklet, step),
-  changed: () => showTree(),
+  changed: () => { showTree(); if (state.step && !$('model-empty').hidden && shown && !shown.includes('|') && !byHand.open && !painter.open) sayEmpty(); },
   hasOptions: (booklet, step) => !!outlook[booklet]?.[step]?.options,
   hand: async (step, booklet, options) => { if (state.step !== step || fileName() !== booklet) await goTo(booklet, step); if (state.step === step) placeByHand(options); },
   paint: async (step, booklet) => { if (state.step !== step || fileName() !== booklet) await goTo(booklet, step); if (state.step === step && !byHand.open) { choices.close(); peek = ''; showPeek(); painter.begin(); } },
@@ -455,6 +455,14 @@ $('rect-reset').onclick = async () => {
 
 // ---- Model of the open step: models/<set>/<booklet>/step-001.ldr (or .mpd) ----
 let shown = null; // "path|step|modified" of the model on screen
+// Why there is no model: a step goes on the ones before it, so the first of those without a model is what it waits for.
+function sayEmpty() {
+  const waits = buildBar.waitsFor(fileName(), state.step), text = 'This step is not built yet.';
+  if (!waits) { $('model-empty').textContent = text; return; }
+  const name = stepName(waits.step), open = Object.assign(document.createElement('button'), { type: 'button', textContent: `Open ${name}` });
+  open.onclick = () => goTo(fileName(), waits.step);
+  $('model-empty').replaceChildren(`${text} It goes on the model of the steps before it, and ${name} has no model yet${waits.stopped ? '. The build stopped there and needs you' : ''}.`, document.createElement('br'), open);
+}
 async function showModel() {
   if (!state.step || byHand.open || painter.open || mover.open || locking) return;
   if (showOptions()) return;
@@ -480,7 +488,7 @@ async function showModel() {
   if (!again) { $('compare-tools').hidden = true; $('print-mix').value = 0; }
   if (!file) {
     modelView.clear();
-    $('model-empty').textContent = 'This step is not built yet.';
+    sayEmpty();
     return;
   }
   try {

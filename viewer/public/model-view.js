@@ -235,8 +235,10 @@ export function createModelView(stage, onView) {
     for (const { d } of near.sort((a, b) => a.away - b.away).slice(0, 12)) {
       const spot = new THREE.Vector3(...spotOf(d)).applyMatrix4(extras.matrixWorld), flat = spot.clone().project(camera);
       const from = new THREE.Vector3(flat.x, flat.y, -1).unproject(camera), ray = new THREE.Raycaster(from, spot.clone().sub(from).normalize(), 0, spot.distanceTo(from) - (d.axle || d.free || isBar(d) ? 14 : 0.2)); // the end of an axle can be clicked from behind as well
-      // The piece in hand is see-through, so that the studs under it can still be clicked.
-      if (![model, ...[...units.values()].filter((u) => !u.held).map((u) => u.group)].filter(Boolean).some((o) => ray.intersectObject(o).some((h) => h.object.isMesh && shownAt(h.object)))) return d;
+      // The piece in hand is see-through, so that the studs under it can still be clicked. Clear pieces hide nothing either: the dots in them and behind them show
+      // (the hinge pins of a clear door, step 63 of build 2 of booklet 1 of 60494).
+      const hides = (h) => { const m = Array.isArray(h.object.material) ? h.object.material[h.face?.materialIndex ?? 0] : h.object.material; return !(m?.transparent && m.opacity < 0.95); };
+      if (![model, ...[...units.values()].filter((u) => !u.held).map((u) => u.group)].filter(Boolean).some((o) => ray.intersectObject(o).some((h) => h.object.isMesh && shownAt(h.object) && hides(h)))) return d;
     }
     return null;
   }
