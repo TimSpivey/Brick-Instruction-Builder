@@ -85,7 +85,7 @@ export async function bookletSteps(number, list, units = null) {
     for (const r of s.regions) for (const [i, c] of callouts.entries()) {
       if (!inside(c, file, r)) continue;
       const k = key(matches[i].element);
-      own.push({ element: matches[i].element, quantity: c.quantity });
+      own.push({ element: matches[i].element, quantity: c.quantity, callout: i });
       if (!k) { unknown += c.quantity; continue; }
       const p = parts[matches[i].element];
       if (!FIGURE.test(p.part ?? p.number)) add.set(k, (add.get(k) ?? 0) + c.quantity);
