@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steps list</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/steps.css">
+<script type="module" src="/steps.js"></script>
+</head>
+<body>
+<header>
+  <a class="button" id="home" href="/">Back to the steps</a>
+  <h1 id="title">Steps list</h1>
+  <label>Booklet <select id="booklet"></select></label>
+  <label>Show <select id="filter">
+    <option value="all">All pages</option>
+    <option value="doubt">Only doubtful pages</option>
+    <option value="open">Only pages not looked at yet</option>
+    <option value="wrong">Only pages that look wrong</option>
+    <option value="fixed">Only pages I corrected</option>
+  </select></label>
+</header>
+<p id="count" role="status">Reading the pages…</p>
+<p class="message" id="message" role="status"></p>
+<ol id="rows"></ol>
+<template id="row">
+  <li>
+    <div class="sheet"><canvas></canvas><svg></svg></div>
+    <div class="side">
+      <h2></h2>
+      <span class="state"></span>
+      <ul class="doubts"></ul>
+      <ul class="found"></ul>
+      <div class="marks">
+        <button class="ok">Looks right</button><button class="wrong">Looks wrong</button><button class="fix">Correct this page</button>
+        <input class="note" maxlength="500" autocomplete="off" aria-label="What looks wrong" placeholder="What looks wrong? (optional)" hidden>
+      </div>
+      <div class="editor" hidden>
+        <p class="hint"></p>
+        <form class="number"><label>Number <input class="to" inputmode="numeric" autocomplete="off" maxlength="3"></label><label class="build">of build <input class="of" type="number" min="1" max="20"></label><button class="set"></button></form>
+        <div class="tools-row"><button class="take"></button><button class="reset"></button></div>
+        <div class="tools-row"><button class="add-step" aria-pressed="false">Draw a step</button><button class="add-small" aria-pressed="false">Draw a sub step</button><button class="done">Done</button></div>
+      </div>
+      <p class="saved" role="status"></p>
+    </div>
+  </li>
+</template>
+</body>
+</html>

@@ -56,6 +56,7 @@ If the app missed where building starts, press **Point out step 1**, go to the p
 | `data\<set>\parts.json` | LEGO ID to LDraw part and color | Yes |
 | `data\<set>\starts.json` | Where step 1 was pointed out by hand | Yes |
 | `data\<set>\step-rectangles.json`, `pieces.json` | Corrections made by hand in the viewer | Yes |
+| `data\<set>\step-fixes.json`, `step-checks.json` | Steps and sub steps corrected, and pages marked right or wrong, in the steps list | Yes |
 | `data\<set>\checks.json` | Steps confirmed as right and pieces marked wrong, with their exact placements | Yes |
 | `data\<set>\pieces\` | Piece pictures cut out of the booklets | No, LEGO's artwork |
 | `data\<set>\booklets.json` | The set's name and the building order of its booklets, for a set added in the viewer | Yes |
@@ -195,6 +196,12 @@ Every export is read back and compared with the step's model before it is saved.
 ## Checking the parts list
 
 **Parts list** in the viewer shows every entry of the booklet's parts list beside the LDraw part it was matched to, doubtful ones first. Mark each as **Looks right** or **Looks wrong**, or click the 3D part to turn it and correct it. Marks are saved in `data\<set>\part-checks.json`, corrections in `pieces.json`.
+
+## Checking the steps
+
+**Steps list** in the viewer shows every booklet page with the steps and sub steps that were found on it, each in a frame with its number. Pages where the numbers do not add up are marked as doubtful, and say why. Mark each page as **Looks right** or **Looks wrong**. If a step changes after that, its page asks to be looked at again.
+
+**Correct this page** lets you drag a frame, change a number, take out what is no step, and draw a step or sub step that was missed. A step goes on over two pages when you draw it on the second page with the same number. The build uses these corrections, and reading the booklet again keeps them. A step that has a model, a check, paint or pieces placed by hand cannot be renumbered or taken out, because that would lose them. Its frame can still be changed.
 
 ## How a piece is placed
 

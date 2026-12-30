@@ -75,6 +75,9 @@ if (!found) throw new Error('Unknown step');
 const regions = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${step}`]?.regions ?? found.regions;
 let [region] = regions;
 const given = flags.includes('--base') && Number(flags[flags.indexOf('--base') + 1]) === step; // the whole model of this step is there already, as after placing it by hand
+const ownSmall = json(path.join(data, 'step-fixes.json'), {})[booklet]?.small?.[step] ?? null; // the small pictures as the user framed them in the steps list
+// On a step of one page they belong to a box. Without one around them, what holds them all counts as that.
+if (ownSmall && regions.length === 1 && ownSmall.some((o) => !o.box)) { const bare = ownSmall.filter((o) => !o.box), all = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min(...bare.map((o) => o.rect[k])) - 6 : Math.max(...bare.map((o) => o.rect[k])) + 6)); for (const o of bare) o.box = all; }
 const inRegion = ([l, t, r, b]) => (l + r) / 2 > region.rect[0] && (l + r) / 2 < region.rect[2] && (t + b) / 2 > region.rect[1] && (t + b) / 2 < region.rect[3];
 let callouts = scan.pieces.filter((p) => p.page === region.page && inRegion(p.rect));
 // --without <element,element>: goes on without pieces that the parts library does not have, or that hang from those.
@@ -330,6 +333,7 @@ let benched = null, twice = 1, wheels = null;
 if (!opening && !joins && regions.length > 1) {
   const height = page.getViewport({ scale: 1 }).height;
   const numbered = async () => {
+    if (ownSmall) { const mine = ownSmall.filter((o) => o.page === region.page && !o.box); return { numbers: mine.map((o) => [o.n, [o.rect[0], o.rect[1]]]), shown: mine.map((o) => o.rect) }; }
     const images = (await findPictures(page, height, pdfjs.OPS)).images.filter((r) => inRegion(r) && (r[2] - r[0]) * (r[3] - r[1]) > 900);
     const numbers = [...new Map((await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 18).map((t) => [Number(t.str), [t.transform[4], height - t.transform[5]]])).entries()].sort((a, b) => a[0] - b[0]);
     // Each number stands to the left of its picture. A glow around the last one is a larger picture that reaches back past the number.
@@ -458,7 +462,10 @@ if (!opening) {
   if (!joins && !given && !benched && regions.length === 1) ghost = ghostAbove(found.images, canvas.getContext('2d'), SCALE, callouts.map((c) => c.rect), inRegion);
   const top = Math.min(...callouts.map((c) => c.rect[1])), preview = others.filter((r) => partsBoxes.some((b) => r[3] < b[1] + 2 && Math.abs(r[0] - b[0]) < 5 && Math.abs(r[2] - b[2]) < 5) && r[3] < top);
   for (const p of preview) { console.log('  A preview of what comes next, above the parts, left alone'); others.splice(0, others.length, ...others.filter((r) => r !== p && !holds(p, r))); }
-  const framed = others.filter((r) => fill(r) > 0.15 && (drawnBoxes.includes(r) || lined(r))).sort((a, b) => size(b) - size(a)), box = framed[0], assemblies = benched ? units.slice(0, twice) : [];
+  // Boxes with small pictures that the user framed count as they were framed.
+  const mineIn = (box) => (ownSmall ?? []).filter((o) => o.page === region.page && o.box && over(box, centre(o)));
+  for (const box of new Map((ownSmall ?? []).filter((o) => o.page === region.page && o.box).map((o) => [o.box.join(), o.box])).values()) if (!others.some((r) => similar(r, box))) others.push(box);
+  const framed = others.filter((r) => mineIn(r).length && ownSmall.some((o) => o.box && similar(o.box, r)) || fill(r) > 0.15 && (drawnBoxes.includes(r) || lined(r))).sort((a, b) => size(b) - size(a)), box = framed[0], assemblies = benched ? units.slice(0, twice) : [];
   // What was built on a page of its own is used up; a box on the next page takes the rest (step 79 of booklet 2).
   let loose = benched ? units.slice(twice).flat() : pieces;
   // Wheels go on pins, which the parts themselves tell.
@@ -483,6 +490,8 @@ if (!opening) {
     }
     // Slices can stand side by side as well, exactly as high as each other (step 35 of booklet 2).
     for (let a, b; ([a, b] = small.flatMap((o) => small.filter((r) => r !== o && r[0] > o[0] && Math.abs(o[2] - r[0]) < 1.5 && Math.abs(o[1] - r[1]) < 0.1 && Math.abs(o[3] - r[3]) < 0.1).map((r) => [o, r]))[0] ?? []) && a;) small = [...small.filter((r) => r !== a && r !== b), [a[0], a[1], b[2], a[3]]];
+    const mine = mineIn(box);
+    if (mine.length) small = mine.map((o) => o.rect);
     // The printed numbers give the order, whichever way the pictures are arranged. Each stands beside or above its picture's top left.
     const numbers = (await page.getTextContent()).items.filter((t) => /^\d$/.test(t.str.trim()) && t.height > 9 && over(box, [t.transform[4], height - t.transform[5]])).map((t) => ({ n: Number(t.str), x: t.transform[4], y: height - t.transform[5] }));
     const pairs = small.flatMap((r) => numbers.map((t) => ({ r, n: t.n, far: Math.hypot(Math.max(0, r[0] - t.x), Math.max(0, r[1] - t.y, t.y - r[3])) + (t.x > r[0] + 15 ? 1000 : 0) }))).sort((a, b) => a.far - b.far), given = new Map();
@@ -493,7 +502,7 @@ if (!opening) {
       const go = (k, used, sum) => { if (sum >= least - 1) return; if (k === small.length) { least = sum; small.forEach((r, i) => given.set(r, used[i])); return; } for (const o of pairs) if (o.r === small[k] && !used.includes(o.n)) go(k + 1, [...used, o.n], sum + o.far); };
       go(0, [], 0);
     }
-    if (given.size === small.length && small.length > 1) small = small.sort((a, b) => given.get(a) - given.get(b));
+    if (!mine.length && given.size === small.length && small.length > 1) small = small.sort((a, b) => given.get(a) - given.get(b));
     others.splice(0, others.length, ...others.filter((r) => r !== box && !holds(box, r)));
     // Boxes are drawn from the parts list's angle, or from the step's own angle or a bit beside it. Quarter turns come with the pieces.
     const views = [PARTS_VIEW, ...Array.from({ length: 8 }, (_, i) => [before[0] + i * 11.25, before[1]])].map(([around, up]) => ({ around, up, scale: before[2] * SCALE }));

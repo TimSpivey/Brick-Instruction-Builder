@@ -5,6 +5,7 @@
 // The "Add a set" button puts booklets in ../booklets (see add-set.js).
 // The "Report a problem" button writes a folder in ../reports (see report.js).
 // "Point out step 1" writes ../data/<set>/starts.json and finds the steps of that booklet again (see start-step.js).
+// The steps list writes step-checks.json and step-fixes.json, and the corrected steps in scan.json (see step-list.js).
 // "Place by hand" writes the model of one step, and changes the later steps that show its pieces (see by-hand.js).
 // The "Build this set" button also lets build-set.js write the models that are missing.
 import http from 'node:http';
@@ -22,6 +23,7 @@ import { bookletsOf, inOrder } from './booklets.js';
 import { checkPaint, paintFile, readPaint, savePaint } from './paint.js';
 import { saveReport } from './report.js';
 import { saveStart } from './start-step.js';
+import { changeSteps, readPages, savePageCheck, stepsList } from './step-list.js';
 import { isFirst } from './public/step-name.js';
 import { handCheck, handSession, joinsHere, saveByHand } from './by-hand.js';
 import { canTakeBack, optionsView, outlook, placementsNow, saveOption, unlockAhead } from './options.js';
@@ -158,6 +160,7 @@ async function readSet(set) {
   const folder = path.join(DATA, set);
   const scan = await readJson(path.join(folder, 'scan.json'), null);
   if (!scan) return null;
+  readPages(set).catch(() => {}); // for the sub steps in the tree
   const saved = await readJson(path.join(folder, 'pieces.json'), {});
   const parts = await readJson(path.join(folder, 'parts.json'), {}); // made by identify.js
   Object.assign(parts, saved.parts);
@@ -390,7 +393,11 @@ async function changeStart(folder, body) {
   await saveStart(folder, body);
   stepsChanged(body.set, body.booklet);
 }
-const SAVE = { '/api/start': changeStart, '/api/hand': saveHand, '/api/options': changeOption, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
+async function changeStepsList(folder, body) {
+  if ((await buildStatus(body.set)).running) throw bad('this set is being built. Stop the build first');
+  for (const step of await changeSteps(folder, body, changeJson)) placedByHand(body.set, body.booklet, step); // a stop there may no longer hold
+}
+const SAVE = { '/api/steps': changeStepsList, '/api/step-check': (folder, body) => savePageCheck(folder, body, changeJson), '/api/start': changeStart, '/api/hand': saveHand, '/api/options': changeOption, '/api/paint': changePaint, '/api/hand-check': async (folder, body) => { const into = handCheck(body); return { into: into && { ...into, name: await pieceName(`${into.colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${into.part}.dat`) } }; }, '/api/add-set': changeAdd, '/api/report': (folder, body) => saveReport(folder, body, pieceName), '/api/build': changeBuild, '/api/part-check': savePartCheck, '/api/checks': saveCheck, '/api/rectangles': saveRectangles, '/api/part': savePart, '/api/element': saveElement };
 
 async function handleSave(req, res, pathname) {
   // Only this page may save: other websites cannot send JSON here without failing these checks.
@@ -490,6 +497,12 @@ async function handle(req, res) {
   if (pathname === '/api/set') {
     const set = url.searchParams.get('set') ?? '';
     return sendJson(res, /^\w+$/.test(set) ? await readSet(set) : null);
+  }
+  if (pathname === '/api/steps-list') {
+    const set = url.searchParams.get('set') ?? '';
+    if (!/^\w+$/.test(set)) throw bad('Unknown set');
+    await readPages(set);
+    return sendJson(res, { ...stepsList(set), building: (await buildStatus(set)).running });
   }
   if (pathname === '/api/find-set') {
     const set = url.searchParams.get('set') ?? '';

@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { LAYOUT, layoutSteps } from './step-layout.js';
 import { stepFiles } from './placements.js';
+import { applyFixes, putSteps } from './step-list.js';
 import { stepName } from './public/step-name.js';
 import { matchPieces } from './match-pieces.js';
 import { identify } from './identify.js';
@@ -22,6 +23,7 @@ const UNSURE = 0.18; // picture difference above which a match was wrong more of
 
 const json = (file, fallback) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback);
 const starts = json(path.join(out, 'starts.json'), {}); // where the user said that step 1 is
+const fixes = json(path.join(out, 'step-fixes.json'), {}); // steps that the user put right in the steps list
 const only = process.argv.includes('--steps'), one = only ? process.argv[process.argv.indexOf('--steps') + 1] : null;
 const run = promisify(execFile);
 const files = bookletsOf(ROOT, set).filter((f) => !one || f === one);
@@ -36,10 +38,10 @@ if (only) {
   for (const b of old.booklets) if (found.has(b.booklet)) {
     // A model belongs to the step it was made for.
     for (const n of (await stepFiles(path.join(ROOT, 'models', set, path.basename(b.booklet, '.pdf')))).keys()) {
-      const [was, now] = [b.steps, found.get(b.booklet)].map((l) => l.find((s) => s.step === n)?.regions[0].page);
+      const [was, now] = [b.steps, applyFixes(found.get(b.booklet), fixes[b.booklet])].map((l) => l.find((s) => s.step === n)?.regions[0].page);
       if (was !== now) { console.error(`REFUSED: S${stepName(n).slice(1)} has a model already, and would ${now ? `move from page ${was} to page ${now}` : 'be gone'}`); process.exit(3); }
     }
-    b.steps = found.get(b.booklet);
+    putSteps(b, found.get(b.booklet), fixes[b.booklet]);
   }
   finish(one ? old : { ...old, layout: LAYOUT });
   process.exit(0);
@@ -77,6 +79,7 @@ const result = {
   })),
   inventory: inventory.map((p) => ({ element: p.element, quantity: p.quantity, picture: p.crop })),
 };
+for (const b of result.booklets) putSteps(b, b.steps, fixes[b.booklet]);
 finish(result);
 fs.writeFileSync(path.join(out, 'parts.json'), JSON.stringify(identify(result.inventory), null, 1));
 const steps = result.booklets.reduce((n, b) => n + b.steps.length, 0);

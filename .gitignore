@@ -38,6 +38,9 @@
 /data/*/substeps/
 /data/*/small-parts.json
 
+# The numbers and small pictures found on each page, read again when a booklet changes
+/data/*/substeps-found.json
+
 # "Report a problem" in the viewer: these hold pictures of booklet pages
 /reports/
 

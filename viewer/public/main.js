@@ -176,12 +176,12 @@ const tree = createStepTree({
   get small() { return byHand.small; },
   stateOf,
   // Once a step has its model, its small pictures are part of that.
-  pictures(booklet, step) { const whole = checks.of(booklet, step) && stateOf(booklet, step); return (outlook[booklet]?.[step]?.pictures ?? []).map((own) => (whole ? (whole === 'checked' ? 'checked' : 'solved') : own === 'missed' ? 'none' : 'solved')); },
+  pictures(booklet, step) { const whole = checks.of(booklet, step) && stateOf(booklet, step); return (outlook[booklet]?.[step]?.pictures ?? []).map((own) => (whole ? (whole === 'checked' ? 'checked' : 'solved') : own === 'missed' ? 'none' : own === 'printed' ? 'empty' : 'solved')); },
   async open(booklet, step, small) {
     const same = booklet === fileName() && step === state.step;
     if (same && byHand.open && (byHand.small === small || !byHand.leave())) return;
     if (!same) { await goTo(booklet, step); if (state.step !== step || fileName() !== booklet) return; }
-    if (small) placeByHand({ small });
+    if (small && outlook[booklet]?.[step]?.pictures?.[small - 1] !== 'printed') placeByHand({ small }); // one that was not built yet is only seen on the page
   },
 });
 function showTree() {
@@ -284,6 +284,7 @@ try { $('go-on-check').checked = localStorage.getItem('go-on') !== 'no'; } catch
 $('go-on-check').onchange = (e) => { try { localStorage.setItem('go-on', e.target.checked ? 'yes' : 'no'); } catch { /* not kept then */ } };
 
 function saveState() {
+  $('steps-link').href = `/steps.html?${new URLSearchParams({ set: setName(), booklet: fileName(), page: state.page })}`;
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(state)) if (v) p.set(k, v);
   history.replaceState(null, '', '#' + p);

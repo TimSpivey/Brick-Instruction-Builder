@@ -10,6 +10,7 @@ import { bookletsOf } from './booklets.js';
 import { compare, readPlacements, stepFiles } from './placements.js';
 import { buildOf, isFirst } from './public/step-name.js';
 import { stampOf } from './report.js';
+import { smallCounts } from './step-list.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -26,7 +27,7 @@ const namesIn = (folder) => { try { return fs.readdirSync(folder); } catch { ret
 // What the step tree needs besides the checks: { booklet: { step: { options, key, pictures: [state] } } }, only for steps that have any of it.
 // "options" is how many there are, "key" changes when they do, and "pictures" are the small pictures of the step (12.1, 12.2).
 export async function outlook(set) {
-  const data = path.join(ROOT, 'data', set), places = namesIn(path.join(data, 'places')), small = namesIn(path.join(data, 'substeps')), answer = {};
+  const data = path.join(ROOT, 'data', set), places = namesIn(path.join(data, 'places')), small = namesIn(path.join(data, 'substeps')), printed = smallCounts(set) ?? {}, answer = {};
   for (const booklet of bookletsOf(ROOT, set).map((b) => path.basename(b))) {
     const name = path.basename(booklet, '.pdf'), files = await stepFiles(path.join(ROOT, 'models', set, name)), own = answer[booklet] = {};
     const stepOf = (file) => (file.startsWith(`${name}-step-`) && file.endsWith('.json') ? Number(file.slice(name.length + 6, -5)) : NaN);
@@ -47,6 +48,8 @@ export async function outlook(set) {
         if (states.length) (own[step] ??= {}).pictures = states;
       } catch { /* the same */ }
     }
+    // Those that were not built yet are known from the page.
+    for (const [step, count] of Object.entries(printed[booklet] ?? {})) if (!own[step]?.pictures) (own[step] ??= {}).pictures = Array(count).fill('printed');
     for (const [step, s] of Object.entries(await pastPending(set, booklet, files))) if (!own[step]?.options) own[step] = { ...own[step], options: s.options.length, key: s.key, ahead: s.state, first: s.first };
   }
   return answer;
