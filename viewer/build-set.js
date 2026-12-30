@@ -17,6 +17,7 @@ import { readSubsteps } from './substeps.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { LAYOUT } from './step-layout.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
+import { lookedAt } from './settle.js';
 import { lookedFor, submodelsOf } from './submodels.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -350,6 +351,8 @@ async function run(mine) {
       if (mine.stopping) return user();
       if (unlike) { at({ booklet, step: step - 1 }); return halt('ghost', `The part that is built apart is finished here, but it does not look like the faded picture in ${stepName(unlike)}, where it starts.`); }
       const painted = fs.existsSync(paintFile(ROOT, set, booklet, step)), guess = painted || !!mine.guess && same(mine.guess, { booklet, step });
+      // The steps after it did not settle this one before, and nothing it depends on has changed. Trying again would take minutes and end the same.
+      if (!guess && !painted && files.has(step - 1) && lookedAt(set, booklet, step, files.get(step - 1))) return halt('unsure', 'Several places fit, and the steps after it do not tell which is right.');
       const result = await program(mine, painted ? ['paint-step.js', set, booklet, String(step)] : ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);
       const file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`), took = seconds(mine.note.now.since);
       await keepLog(set, booklet, step, result, took, file);
@@ -362,6 +365,18 @@ async function run(mine) {
         continue;
       }
       if (mine.stopping) return user();
+      // The backward pass: the steps after it can tell which of its likely places is right.
+      if (result.code === 2 && !guess && !/this picture does not show/.test(result.output)) {
+        mine.note.now = { ...mine.note.now, doing: `Looking at the steps after ${stepName(step)} to settle it` };
+        save(mine);
+        await program(mine, ['settle.js', set, booklet, String(step)], 4 * mine.minutes);
+        if (mine.stopping) return user();
+        if (fs.existsSync(file)) {
+          mine.note.steps.push({ booklet, step, seconds: seconds(mine.note.now.since) });
+          mine.tell(`S${stepName(step).slice(1)} of ${booklet}: settled by the step after it, ${seconds(mine.note.now.since)} s`);
+          continue;
+        }
+      }
       if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.`, result);
       const lacks = Number(result.errors.match(/^Error: step-(\d+)\.ldr does not exist yet/m)?.[1]);
       if (lacks && lacks < step - 1) return { ...halt('waits', `The part that was built apart is finished, and goes back on the model of ${stepName(lacks)} here. That one is not there yet.`), on: lacks };

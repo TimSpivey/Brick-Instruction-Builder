@@ -21,7 +21,7 @@ This is the plan. Except where it says so, it is **not built yet**; the rest of 
 Today the app works from the first step to the last. It has to settle each step before it goes on, so an unsure step stops the build it belongs to, although a later page often shows the answer. The plan is to go through the booklet twice.
 
 1. **Forward pass: find what is possible.** Before anything is placed, the app maps the whole booklet: models, submodels, sub-steps, pieces, and where parts join. The small parts are built first, which the app does already. Then every step gets a list of all its possible answers. A step with several answers does not stop the build.
-2. **Backward pass: rule out what is wrong.** A step with one obvious answer is an **anchor**. It is compared only with the options of the step before it. That settles that step, which then settles the one before it, and so on. The options of different steps are never multiplied with each other, so the work only adds up. If the anchor's piece does not touch the unsure piece, the unsure step is compared with the last step whose piece does touch it.
+2. **Backward pass: rule out what is wrong.** A first version is built, for one unsure step at a time: see "Settling an unsure step" below. A step with one obvious answer is an **anchor**. It is compared only with the options of the step before it. That settles that step, which then settles the one before it, and so on. The options of different steps are never multiplied with each other, so the work only adds up. If the anchor's piece does not touch the unsure piece, the unsure step is compared with the last step whose piece does touch it.
 3. **Relationships, not only positions.** The app records which bricks and submodels connect, and how. This starts with models and submodels, and is also what tells the backward pass which pieces touch.
 4. **Pending steps.** A step that still has several likely answers stays pending. Any pending step can be opened, in any order. It shows its options with the most likely one first, and locking in the right one makes that step an anchor too, which can settle others.
 5. **A simpler screen.** This is built: see "The step screen" below. Until the forward and backward pass are there, a build still stops at its first unsure step, so only a few steps are pending at a time, and locking one in does not settle the steps before it.
@@ -73,6 +73,7 @@ Run these inside `viewer\`:
 - `node scan.js <set>` finds the steps and pieces in the booklets. It never touches the corrections made by hand.
 - `node identify.js <set>` links each LEGO ID to an LDraw part.
 - `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving, or `--trial` to place a finished step as if its booklet did not outline new pieces and compare that with the saved model. Where the pictures are not enough, `--assembly <file.ldr>` gives how the pieces of a small assembly go together, `--rest "x,y,z,turn"` gives where a piece lies that nothing holds, and `--without <element>` leaves a piece out.
+- `node settle.js <set> <booklet.pdf> <step> [--dry]` tries to settle a step that `place-step.js` is not sure of, from the steps after it. See "Settling an unsure step" below.
 - `node build-set.js <set>` does that for every step without a model, one after the other. See "Build a whole set" below.
 - `node join-booklets.js <set> <booklet.pdf>` puts a finished booklet's model on what the booklets before it built, and writes the booklet's last steps. It tries every place where free studs meet, on level and leaning plates, compares each with the last page, turns a hinge under it a little if that fits better, and stops when two places fit about as well. Do the booklets in order. Add `--dry` to try it without saving, `--replace` to write the steps again, and `--quick` to look only from the side this set is printed from.
 - `node export-ldraw.js <set> <booklet.pdf> [step] [--all] [--zip | --io]` writes the file described under Export to `exports\<set>\`.
@@ -104,6 +105,16 @@ A pending step shows its options, the most likely one first. Point at one to see
 Press **Build this set** in the viewer. It reads the booklets first if that was not done yet, then builds every step that has no model, and shows each one as it is done. It goes on when you close the page, as long as the viewer's own window stays open. **Stop** ends it, and **Carry on building** starts again at the first step without a model. **Build from this step** begins with the build that the open step belongs to, at its first step without a model, and stays with it until it stops. Opening a step where a build stopped shows why.
 
 Building starts with the small parts: the assemblies in the boxes beside all steps that have no model yet, as those need nothing of the model (`place-step.js --parts`). The bar tells how many are ready, and **Next small part** opens the next one that has to be put together by hand. Look the finished ones over, because some come out wrong. Each is used when the building gets to its step.
+
+### Settling an unsure step
+
+When a step has several likely places, or its best one does not match well enough, the build looks at the steps after it before it stops (`settle.js`):
+
+1. It makes a long list of likely places, up to 80.
+2. It lays each of them over the step's own page and the pages of the next two steps. Options that explain those pages clearly worse than the best one are out. If even the best one explains them no better than leaving the pieces out, the right place is not in the list.
+3. It places the next step on each option that is left, once each. An option is out if the next step does not show its pieces where it has them, has no clear answer on it, or explains its page clearly worse.
+
+The step is written only if one option is left and the next step has a clear answer on it. If no place matched the step's own page well, the one left must also stand out on the pages by itself, because the right place may be missing from the list. Otherwise it stays pending, with the best option first. This takes a few minutes for each unsure step. A step that stayed pending is not looked at again until something it depends on changes. A step settled this way shows as Solved, so it is worth a look, like every other solved step.
 
 A step that it cannot do holds up only the build it belongs to: other booklets, and other builds in the same booklet, go on. At the end it lists every place where it stopped, and **Next stop** goes through them. Joining a booklet to the ones before it waits until those are finished.
 

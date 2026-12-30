@@ -52,7 +52,7 @@ import { closeup, settle, turnsOnTheSpot } from './closeup.js';
 import { wheelsFor } from './wheels.js';
 import { ghostAbove } from './ghost.js';
 import { submodelsOf } from './submodels.js';
-import { findView, evidence, placeOnPage, solid, pictured, facing, boxModel, explains } from './page-match.js';
+import { rankModels, findView, evidence, placeOnPage, solid, pictured, facing, boxModel, explains } from './page-match.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [set, booklet, stepText, ...flags] = process.argv.slice(2);
@@ -92,7 +92,9 @@ if (opening && !given && (pieces.length < 1 || pieces.length > 2)) throw new Err
 if (opening && pieces.length === 2) { const size = (p) => { const v = shape(p.part).triangles.flatMap((t) => t.v); return [0, 2].reduce((area, k) => area * (Math.max(...v.map((c) => c[k])) - Math.min(...v.map((c) => c[k]))), 1); }; if (size(pieces[1]) > size(pieces[0]) * 1.5) pieces.reverse(); }
 
 // ---- What is already built: the step before, or the first piece ----
-const stepFile = (n) => path.join(ROOT, 'models', set, path.basename(booklet, '.pdf'), `step-${String(n).padStart(3, '0')}.ldr`);
+// --on <folder>: a model of a step in that folder counts instead of the saved one. settle.js tries steps on top of an answer that way.
+const trying = flags.includes('--on') ? path.resolve(flags[flags.indexOf('--on') + 1]) : null, many = flags.includes('--many'); // --many: a long list of likely places
+const stepFile = (n) => { const name = `step-${String(n).padStart(3, '0')}.ldr`; return trying && fs.existsSync(path.join(trying, name)) ? path.join(trying, name) : path.join(ROOT, 'models', set, path.basename(booklet, '.pdf'), name); };
 // Pieces in a model, with those of its assemblies counted one by one.
 const countPieces = (file) => { const [first, ...rest] = fs.readFileSync(file, 'utf8').split(/^(?=0 FILE )/m), count = (t) => [...t.matchAll(/^1 .* (\S+)$/gm)].reduce((n, [, f]) => n + (f.endsWith('.dat') ? 1 : count(rest.find((r) => r.startsWith(`0 FILE ${f}`)))), 0); return count(first); };
 const fresh = pieces.at(-1);
@@ -207,6 +209,10 @@ for (const p of [...built, ...pieces]) {
   pictureOf.set(p.element, { pixels, back, ink });
 }
 
+// --rank <file>: { count, options }. How well the options of an earlier step go with this page. The model is that step with its first option, which is taken off
+// again here: it is only there for its colors. Writes the answer beside that file.
+const rankFile = flags.includes('--rank') ? JSON.parse(fs.readFileSync(flags[flags.indexOf('--rank') + 1], 'utf8')) : null;
+if (rankFile) built = built.slice(0, rankFile.count);
 const redLabel = palette.findIndex(isRed) + 1; // 0: no red piece so far
 
 // ---- 1. The step picture ----
@@ -283,7 +289,7 @@ if (joins) {
 }
 // A step can take a page of its own for numbered pictures of an assembly, and show on the next page where it goes (step 86).
 // The small pictures of this step, one box after another. What each leads to is kept, also when a later one does not work out.
-const smallOnes = [], keptOnes = flags.includes('--answer') || flags.includes('--blind') ? null : readSubsteps(ROOT, set, booklet, step);
+const smallOnes = [], keptOnes = flags.includes('--answer') && !many && !trying || flags.includes('--blind') ? null : readSubsteps(ROOT, set, booklet, step);
 function keepingEach(photos, pieces, build) {
   const box = new Set(smallOnes.map((p) => p.box)).size, first = smallOnes.length, stages = [], start = handStart(keptOnes, box, pieces);
   if (start) console.log(`Picture ${start.from} was placed by hand, so that stays`);
@@ -1241,7 +1247,7 @@ function matched() {
     return [{ score: fits, fresh: fits, close: false, placed: [], model: built, camera: view.camera, colours: fits, follows: null }];
   }
   let best0 = null;
-  const look = () => placeOnPage({ page: large, whole, camera: view.camera, toWhole, built, units, shown, rests });
+  const look = () => placeOnPage({ page: large, whole, camera: view.camera, toWhole, built, units, shown, rests, many });
   // --rest "x,y,z,turn" or "x,y,z" and the nine numbers of its turn: where a piece lies that is held by nothing. Written by hand; more than one can be given to choose from.
   const rests = option('--rest')?.split(' ').map((r) => { const [x, y, z, q = 0, ...more] = r.split(',').map(Number), frame = more.length ? [0, 0, 0, q, ...more] : undefined; return frame ? { q: 0, frame, move: place(inverse(frame), [x, y, z]) } : { q, move: [x, y, z] }; }) ?? wheels?.rests;
   const shown = closeups.flatMap(({ crop, element }) => {
@@ -1343,6 +1349,12 @@ if (withRing) {
   if (view.camera.over) large.labels = large.labels.map((v) => (v === DARK ? UNSURE : v));
 }
 if (!view.camera.aim) view.camera = { ...view.camera, aim: middle(built) };
+if (rankFile) {
+  if (swung) throw new Error('The model stands with its hinge at another angle here');
+  const models = rankFile.options.map((l) => [...built, ...l.map((p) => ({ ...p, label: paletteOf.get(p.colour) }))]);
+  fs.writeFileSync(`${option('--rank')}.out`, JSON.stringify({ view: view.score, ranks: rankModels(whole, models, toWhole(view.camera)) }));
+  process.exit(0);
+}
 if (viewFile) {
   fs.writeFileSync(viewFile, JSON.stringify({ page: region.page, left: L, top: T, size: SCALE, camera: toWhole(view.camera), score: view.score, w: whole.w, h: whole.h, box: whole.box, colours: [...paletteOf], labels: Buffer.from(whole.labels.buffer, whole.labels.byteOffset, whole.labels.byteLength).toString('base64') }));
   process.exit(0);
@@ -1847,7 +1859,7 @@ function byNextPicture(list) {
   if (!list.length) return list;
   if (!scan.steps.some((s) => s.step === step + 1)) return list.map((o) => ({ ...o, next: 0 })); // the last step of a build
   const file = path.join(os.tmpdir(), `step-${step + 1}-view-${process.pid}.json`);
-  execFileSync(process.execPath, [fileURLToPath(import.meta.url), set, booklet, String(step + 1), '--dry', '--base', String(joins ? apart0Before : step - 1), '--view', file], { stdio: 'ignore' });
+  execFileSync(process.execPath, [fileURLToPath(import.meta.url), set, booklet, String(step + 1), '--dry', '--base', String(joins ? apart0Before : step - 1), '--view', file, ...(trying ? ['--on', trying] : [])], { stdio: 'ignore' });
   const v = JSON.parse(fs.readFileSync(file, 'utf8')); fs.rmSync(file);
   const page = new Uint16Array(Uint8Array.from(Buffer.from(v.labels, 'base64')).buffer), label = new Map(v.colours), k = 0.5, w = Math.ceil(v.w * k), h = Math.ceil(v.h * k), camera = { ...v.camera, scale: v.camera.scale * k, x: v.camera.x * k, y: v.camera.y * k };
   const seenAt = (i) => page[Math.floor(Math.floor(i / w) / k) * v.w + Math.floor((i % w) / k)];
@@ -1875,7 +1887,7 @@ function keepPlaces(list) {
   fs.writeFileSync(file, JSON.stringify({ before: fs.existsSync(stepFile(step - 1)) && !opening ? stampOf(fs.readFileSync(stepFile(step - 1), 'utf8')) : null, places }));
 }
 answer = { places: [], done: false, refused: null };
-const others = options.slice(1, 6), placedSoFar = best.model.length;
+const others = options.slice(1, many ? 80 : 6), placedSoFar = best.model.length;
 keepPlaces([best, ...others].map((o) => o.model));
 // Pieces drawn apart from the model go on last, where their arrows point.
 for (const { blob, seen, unit } of lifted) {
@@ -2037,7 +2049,7 @@ const askew = offStuds(best.model, best.model.slice(built.length))[0];
 if (askew) console.log(`NOT WRITTEN: the best answer has ${askew.piece.element} (${askew.piece.part}) turned ${askew.turn.toFixed(1)} degrees away from the piece it sits on`);
 if (doubt) console.log(`NOT WRITTEN: the best answer ${doubt}`);
 if (wrongBefore) console.log(`NOT WRITTEN: this picture does not show ${wrongBefore.p.element} (${wrongBefore.p.part}) where step ${step - 1} has it, so look at that step first`);
-if (option('--answer')) { answer.places[0] = [...(begins || threaded || opening ? built : []), ...best.placed.flatMap((o) => eachSaved(moved(o.unit, o.q, o.move, o.frame)))].map(({ part, colour, at }) => ({ part, colour, at })); answer.done = true; answer.cover = best.cover ?? options[0]?.cover; answer.nextCover = options[1]?.cover; answer.refused = both ? 'both halves' : wrongBefore ? 'before' : askew ? 'askew' : doubt || null; tell(); }
+if (option('--answer')) { answer.places[0] = [...(begins || threaded || opening ? built : []), ...best.placed.flatMap((o) => eachSaved(moved(o.unit, o.q, o.move, o.frame)))].map(({ part, colour, at }) => ({ part, colour, at })); answer.done = true; answer.alone = Boolean(begins || threaded); answer.score = best.score; answer.fresh = best.fresh; answer.cover = best.cover ?? options[0]?.cover; answer.nextCover = options[1]?.cover; answer.refused = both ? 'both halves' : wrongBefore ? 'before' : askew ? 'askew' : doubt || null; tell(); }
 if (both && !dry || (doubt || wrongBefore || askew) && !dry && !flags.includes('--accept')) process.exit(2);
 if (swung) built = swung.saved;
 if (!dry) {

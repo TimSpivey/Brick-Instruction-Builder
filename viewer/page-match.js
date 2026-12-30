@@ -172,7 +172,7 @@ const inner = new Map(), blockOf = (p) => {
 const clear = (model, unit) => unit.every((a) => pin(a.part) || model.every((b) => pin(b.part) || blockOf(a).some(([l, h], k) => { const [l2, h2] = blockOf(b)[k]; return h <= l2 || h2 <= l; })));
 
 // All ways to add the units, best first. `whole` is the large picture for the last look, and toWhole and toSmall go between the two.
-export function placeOnPage({ page, whole, camera, toWhole, built, units, shown: closeups = [], some = false, rests }) {
+export function placeOnPage({ page, whole, camera, toWhole, built, units, shown: closeups = [], some = false, rests, many = false }) {
   const e = evidence(page, 1), { w, h } = e, level = { ...camera, flat: 0 }, aim = camera.aim ? project(camera.aim, level)[2] : 0, pointed = pointers();
   // The arrows are read from the large picture, as their thin shafts get lost in the small one.
   function pointers() {
@@ -256,7 +256,7 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
       const pieces = moved(units[n.u], n.q, n.o.move, n.o.frame), key = [...n.from.placed.flatMap((p) => p.pieces), ...pieces].map(known).sort().join('\n');
       if (kept.has(key)) continue;
       kept.set(key, { ...n, pieces });
-      if (kept.size >= (round === units.length - 1 ? 2 : units.length > 4 ? 4 : 1) * KEEP) break; // many pieces can go wrong in many ways
+      if (kept.size >= (round === units.length - 1 ? (many ? 10 : 2) : units.length > 4 ? 4 : many ? 3 : 1) * KEEP) break; // many pieces can go wrong in many ways
     }
     states = [...kept.values()].map((n) => {
       const labels = n.from.labels.slice(), depth = n.from.depth.slice(), worth = n.from.worth.slice();
@@ -331,6 +331,11 @@ export function boxModel(crops, pieces, { around, up, scale }) {
   const left = [...pieces];
   for (const p of best.made) left.splice(left.findIndex((o) => o.element === p.element), 1);
   return { ...best, left };
+}
+// How well each of these models explains the page.
+export function rankModels(page, models, camera) {
+  const big = evidence(page, 2);
+  return models.map((m) => Math.round(total(big, sketch(m, camera, page.w, page.h, 2).labels)));
 }
 // How well a model explains the page, seen by a camera.
 export const explains = (page, model, camera) => total(evidence(page, 2), sketch(model, camera, page.w, page.h, 2).labels);

@@ -49,7 +49,7 @@ const shut = (rows, inner) => {
   walk(rows);
   return [...rows, ...[...inner].filter(([name]) => used.has(name)).map(([, t]) => t.trimEnd()), ''].join('\n');
 };
-const HEAD = /^0 (FILE |Step \d+ of |Name: |\/\/ (Placed |!PRINTED |!APART |Left out: )|!PRINTED |!APART )/;
+const HEAD = /^0 (FILE |Step \d+ of |Name: |\/\/ (Placed |Settled |!PRINTED |!APART |Left out: )|!PRINTED |!APART )/;
 
 // What is there before this step's pieces, and which pieces those are. "alone": the step starts a model of its own, beside the one before.
 // "join": the part that was built apart goes on the rest of the model in this step, besides the pieces that the step adds.
@@ -207,7 +207,8 @@ const isAt = (at) => {
 const writeWhole = async (file, text) => { await fsp.mkdir(path.dirname(file), { recursive: true }); await fsp.writeFile(file + '.tmp', text); await fsp.rename(file + '.tmp', file); };
 
 // body: { set, booklet, step, alone, split, stamp, places }: where each item goes, or null for one that is left out.
-export async function saveByHand({ set, booklet, step, alone, split, stamp, places, small, join }) {
+// "by" is for a program that places them instead: how the step came to be, for its file.
+export async function saveByHand({ set, booklet, step, alone, split, stamp, places, small, join }, by = 'Placed by hand in the viewer') {
   if (small) return saveSmall({ set, booklet, step, small, stamp, places });
   const mine = await look(set, booklet, step, alone, split, join), { base, items, files, now } = mine;
   if (stamp !== mine.stamp) throw bad('The model has just changed. Close this and start again');
@@ -225,7 +226,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
     if (m && inner.has(m[3].toLowerCase())) return [`1 ${m[1]} ${combine(combine(places[k], inverse(i.at)), m[2].trim().split(/\s+/).map(Number)).map((v) => Math.round(v * 1e4) / 1e4 || 0).join(' ')} ${m[3]}`, '0 STEP'];
     return put(i, places[k]).flatMap((p) => [lineOf(p), '0 STEP']);
   };
-  const text = (printed, note) => shut([...(base.inner.size ? [`0 FILE ${name}`] : []), `0 Step ${step} of ${booklet}`, `0 Name: ${name}`, `0 // Placed by hand in the viewer${note}`,
+  const text = (printed, note) => shut([...(base.inner.size ? [`0 FILE ${name}`] : []), `0 Step ${step} of ${booklet}`, `0 Name: ${name}`, `0 // ${by}${note}`,
     '0 // !PRINTED page, degrees around and up, points per LDraw unit, x and y of the origin on the page, 1 over the distance of the camera', printed,
     ...(mine.apart.length ? ['0 // !APART steps whose models are not shown here, and are joined later', `0 !APART ${mine.apart.join(' ')}`] : []),
     ...(!base.rows.some((r) => /^0 !STICKERS/.test(r.row)) && mine.stuck ? [mine.stuck] : []),

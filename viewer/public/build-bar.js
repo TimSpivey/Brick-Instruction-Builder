@@ -65,7 +65,7 @@ export function createBuildBar(source) {
     $('build-progress').max = total || 1;
     $('build-progress').value = built;
     $('build-text').textContent = problem || (stopping ? 'Stopping…'
-      : running ? `${now.step ? `Building ${named(now)}` : now.doing ?? 'Starting'}, ${time(now.seconds)} so far. ${total ? `${built} of ${total} steps have a model.` : ''}${stops.length ? ` ${many ? `${stops.length} builds` : 'One build'} stopped at a step that needs you; I go on with the rest first.` : ''}${why ? ` I tried ${stepName(why.step)}, and it stopped: ${why.reason}` : ''}`
+      : running ? `${now.step ? now.doing ?? `Building ${named(now)}` : now.doing ?? 'Starting'}, ${time(now.seconds)} so far. ${total ? `${built} of ${total} steps have a model.` : ''}${stops.length ? ` ${many ? `${stops.length} builds` : 'One build'} stopped at a step that needs you; I go on with the rest first.` : ''}${why ? ` I tried ${stepName(why.step)}, and it stopped: ${why.reason}` : ''}`
         : stopped ? `${many ? `${stops.length} builds stopped. This is number ${stops.indexOf(stopped) + 1}. ` : ''}${stopped.step ? `${['guess', 'ghost'].includes(stopped.kind) ? 'Look at' : 'Stopped at'} ${named(stopped)}. ` : ''}${stopped.reason}${stopped.advice ? ` ${stopped.advice}` : ''}${total ? ` ${built} of ${total} steps have a model.` : ''}` : '');
     const small = !running && !done && status.small, left = small ? smallNext() : null;
     $('build-small').hidden = !left || source.busy;
