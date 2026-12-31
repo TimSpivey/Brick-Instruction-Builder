@@ -37,8 +37,8 @@ export async function pictures(page, height, OPS) {
       const [x0, y0, x1, y1] = [a[2][0] - left, a[2][1] - low, a[2][2] - left, a[2][3] - low];
       const r = [x0, height - y1, x1, height - y0];
       const w = x1 - x0, h = y1 - y0;
-      // Signs are white squares of one size: with a number in it a sticker that goes on, without one that the model is turned.
-      if (w > 43 && w < 47 && Math.abs(w - h) < 1 && /^#f[c-f]f[c-f]f[c-f]$/i.test(colour) && !signs.some((s) => s.every((v, k) => Math.abs(v - r[k]) < 2))) signs.push(r);
+      // Signs are white squares of one size, or smaller ones beside small pictures (21319): with a number in it a sticker that goes on, without one that the model is turned.
+      if ([45, 33, 26.4].some((s) => Math.abs(w - s) < (s > 40 ? 2 : 0.8)) && Math.abs(w - h) < 1 && /^#f[c-f]f[c-f]f[c-f]$/i.test(colour) && !signs.some((s) => s.every((v, k) => Math.abs(v - r[k]) < 2))) signs.push(r);
       if ((w < 2 && h > 60) || (h < 2 && w > 60)) lines.push(r);
       // A box can be drawn as a shape: a colored one, and its dark edge right on top of it. A white one is a sign.
       const pale = (c) => /^#[0-9a-f]{6}$/i.test(c) && [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));

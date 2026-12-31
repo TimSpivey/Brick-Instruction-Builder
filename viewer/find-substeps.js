@@ -32,7 +32,7 @@ const over = (r, x, y) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
 const holds = (a, b) => b[0] >= a[0] - 1 && b[1] >= a[1] - 1 && b[2] <= a[2] + 1 && b[3] <= a[3] + 1;
 const well = (a, b) => b[0] > a[0] + 4 && b[1] > a[1] + 4 && b[2] < a[2] - 4 && b[3] < a[3] - 4;
 
-const isSticker = (t) => /^\d{1,2}$/.test(t.s) && t.size > 14 && t.size < 15.6;
+const isSticker = (t) => /^\d{1,2}$/.test(t.s) && t.size > 8.5 && t.size < 15.6; // only asked for a number within a sign, and those come in several sizes (21319)
 // Which sign goes with which small picture: the nearest one, in the same box or outside all of them. shown: [{ rect, box }].
 export function signsBy(signs, texts, shown, frames) {
   const answer = shown.map(() => null);
@@ -48,9 +48,11 @@ export function signsBy(signs, texts, shown, frames) {
 export const together = (a, b) => a.map((v, k) => Math[k < 2 ? 'min' : 'max'](v, b[k]));
 
 // Gives each number its picture, so that all of them together fit best. A picture starts right of its number or right under it.
-function pair(numbers, images) {
+// between: frames of smaller boxes. A picture is often behind such a box, whose arrow points at it (step 151 of 21319).
+function pair(numbers, images, between = []) {
   const largest = Math.max(...images.map(size), 1), slight = (r) => 20 * (1 - Math.sqrt(size(r) / largest)); // drops of water beside a bottle are no picture
-  const cost = (t, r) => Math.hypot(Math.max(0, r[0] - t.x), Math.max(0, r[1] - t.y, t.y - r[3])) + Math.min(30, Math.max(0, t.x - r[0] - 15) / 3) + slight(r);
+  const skipped = (t, r) => between.filter((b) => b[0] > t.x && b[2] < r[0] + 4 && b[1] < Math.max(r[3], t.y) && b[3] > Math.min(r[1], t.y)).reduce((sum, b) => sum + b[2] - b[0], 0);
+  const cost = (t, r) => Math.hypot(Math.max(0, r[0] - t.x - skipped(t, r)), Math.max(0, r[1] - t.y, t.y - r[3])) + Math.min(30, Math.max(0, t.x - r[0] - 15) / 3) + slight(r);
   let best = null, least = Infinity;
   const near = numbers.map((t) => images.map((r, i) => ({ i, far: cost(t, r) })).filter((o) => o.far < 130).sort((a, b) => a.far - b.far).slice(0, 5));
   const go = (k, used, sum) => {
@@ -80,18 +82,19 @@ export function smallPictures(texts, { images, frames, signs }, width, height) {
   const boxes = [...frames, ...whole].filter((r) => size(r) < 0.6 * width * height && r[2] - r[0] > 60 && r[3] - r[1] > 30);
   const groups = new Map();
   for (const t of numbers) {
-    const box = t.size < 19 ? boxes.filter((r) => over(r, t.x + 2, t.y - 4) && whole.filter((o) => well(r, o) && size(o) > 300).length).sort((a, b) => size(b) - size(a))[0] : null;
+    const box = t.size < 19 ? boxes.filter((r) => over(r, t.x + 2, t.y - 4) && whole.filter((o) => well(r, o) && size(o) > 300).length).sort((a, b) => frames.includes(b) - frames.includes(a) || size(b) - size(a))[0] : null; // the picture of the model can reach behind a box (step 56 of 21319)
     const key = box ? round(box).join() : t.size < 19 ? 'loose' : 'page';
     if (!groups.has(key)) groups.set(key, { box: box ?? null, numbers: [] });
     if (!groups.get(key).numbers.some((o) => o.s === t.s && Math.abs(o.x - t.x) < 2 && Math.abs(o.y - t.y) < 2)) groups.get(key).numbers.push(t);
   }
   const all = [...groups.values()].flatMap(({ box, numbers: own }) => {
-    let list = whole.filter((r) => (box ? well(box, r) : !boxes.some((b) => size(b) > size(r) && frames.includes(b) && holds(b, r))) && size(r) > (box ? 150 : 900) && size(r) < 0.5 * width * height);
+    const inner = frames.filter((f) => (box ? well(box, f) : size(f) < 0.4 * width * height)); // a box within this one, such as the parts of 34.2 of 21319
+    let list = whole.filter((r) => (box ? well(box, r) && !inner.some((f) => holds(f, r)) : !boxes.some((b) => size(b) > size(r) && frames.includes(b) && holds(b, r))) && size(r) > (box ? 150 : 900) && size(r) < 0.5 * width * height);
     // A glow around a picture is a larger one that holds it. What is small in a picture, such as a sign, is part of it.
     // Something small that is as wide as the picture itself is only a slice of it (62.3 of build 2 of booklet 1 of 60494).
     list = list.filter((r) => !list.some((o) => o !== r && holds(r, o) && size(o) > (o[2] - o[0] < r[2] - r[0] - 4 ? 0.25 : 0.4) * size(r) && size(o) < size(r))).filter((r, _, all) => !all.some((o) => o !== r && holds(o, r) && size(o) > size(r)));
     own.sort((a, b) => a.s - b.s);
-    const found = own.length < 9 ? pair(own, list) : own.map(() => null);
+    const found = own.length < 9 ? pair(own, list, inner) : own.map(() => null);
     // Drops of water right above a bottle are nearer to the number than the bottle, and belong to its picture (67.2 of build 2 of booklet 1 of 60494).
     found.forEach((r, i) => {
       const under = r && box && list.find((o) => !found.includes(o) && size(o) > size(r) && Math.max(o[1] - r[3], r[1] - o[3]) < 2 && Math.min(o[2], r[2]) - Math.max(o[0], r[0]) > 0.5 * Math.min(r[2] - r[0], o[2] - o[0]));
@@ -132,7 +135,7 @@ async function read(set) {
       for (const o of plainBoxes(texts, found, width, height)) {
         const [l, t, r, b] = o.box, canvas = createCanvas(Math.round((r - l) * FINE), Math.round((b - t) * FINE));
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: page.getViewport({ scale: FINE, offsetX: -l * FINE, offsetY: -t * FINE }) }).promise;
-        if (arrowDots(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)) > 20) boxes.push(o); else single.push(o.box);
+        if (arrowDots(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)) > 8) boxes.push(o); else single.push(o.box);
       }
       list.push({
         page: n, width, height, bag: digits.some((t) => t.size > 35),

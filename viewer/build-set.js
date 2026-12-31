@@ -23,6 +23,7 @@ import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
 import { canSettle, knownAhead, writeLocked } from './ahead.js';
 import { lookedAt } from './settle.js';
 import { lookedFor, submodelsOf } from './submodels.js';
+import { readPages } from './step-list.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -304,18 +305,20 @@ async function run(mine) {
     if (mine.stopping) return user();
   }
 
+  await readPages(set).catch(() => {}); // where the small pictures are; without that they are looked for step by step
+
   // ---- The small parts ----
   // What the boxes beside the steps show is put together first, as it needs nothing of the model. Where that does not work out, it can be placed by hand
   // before the building gets there. It is not done again for the same step, unless the program that does it has changed. What was placed by hand stays.
   if (!mine.guess && !mine.from) {
-    const file = path.join(data, 'small-parts.json'), stamp = createHash('sha1').update(['place-step.js', 'assembly.js'].map((f) => fs.readFileSync(path.join(HERE, f), 'utf8')).join('')).digest('hex').slice(0, 12), old = json(file, {}), tried = new Set(old.stamp === stamp ? old.tried : []);
+    const file = path.join(data, 'small-parts.json'), stamp = createHash('sha1').update(['place-step.js', 'assembly.js', 'page-match.js', 'joints.js'].map((f) => fs.readFileSync(path.join(HERE, f), 'utf8')).join('')).digest('hex').slice(0, 12), old = json(file, {}), tried = new Set(old.stamp === stamp ? old.tried : []);
     const list = (await plan(set)).filter((s) => !s.built && !isFirst(s.step) && !tried.has(`${s.booklet}/${s.step}`) && !unknownPiece(set, found, s.booklet, s.step)), count = list.length;
     let done = 0;
     if (count) mine.tell(`Building the small parts of ${count} steps first`);
     const next = async () => {
       for (let s; !mine.stopping && (s = list.shift());) {
         mine.note.now = { ...mine.note.now, doing: `Building the small parts first, step ${done + 1} of ${count}` };
-        const result = await program(mine, ['place-step.js', set, s.booklet, String(s.step), '--parts'], 5);
+        const result = await program(mine, ['place-step.js', set, s.booklet, String(s.step), '--parts'], 12);
         if (mine.stopping) return;
         done++;
         tried.add(`${s.booklet}/${s.step}`);

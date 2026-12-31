@@ -15,6 +15,19 @@ const stampOf = (set) => ['scan.json', 'step-rectangles.json'].map((f) => { try 
 export const submodelsOf = (set, booklet) => json(fileOf(set), {}).starts?.[booklet] ?? [];
 export const lookedFor = (set) => json(fileOf(set), {}).stamp === stampOf(set);
 
+// Whether an arrow comes in at the left edge of a page: a thin dark line across, with nothing above and under it.
+async function arrowEnters(page) {
+  const { createCanvas } = await import('@napi-rs/canvas'), viewport = page.getViewport({ scale: 3 }), canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)), look = canvas.getContext('2d');
+  await page.render({ canvas, canvasContext: look, viewport }).promise;
+  const LONG = 60, { data } = look.getImageData(0, 0, LONG, canvas.height), sum = (x, y) => { const i = (y * LONG + x) * 4; return data[i] + data[i + 1] + data[i + 2]; };
+  for (let y = 12; y < canvas.height - 12; y++) {
+    let dark = 0, clear = 0;
+    for (let x = 2; x < LONG; x++) { if (sum(x, y) < 240) dark++; if (sum(x, y - 10) > 560 && sum(x, y + 10) > 560) clear++; }
+    if (dark > 0.95 * (LONG - 2) && clear > 0.95 * (LONG - 2)) return true;
+  }
+  return false;
+}
+
 async function look(set) {
   const { createCanvas } = await import('@napi-rs/canvas'), pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs'), { pictures } = await import('./page-pictures.js');
   const SCALE = 3, data = path.join(ROOT, 'data', set), stamp = stampOf(set), scan = json(path.join(data, 'scan.json')), fixed = json(path.join(data, 'step-rectangles.json'), {}), starts = {};
@@ -32,6 +45,22 @@ async function look(set) {
       if (!open.look) { const canvas = createCanvas(Math.ceil(open.viewport.width), Math.ceil(open.viewport.height)); open.look = canvas.getContext('2d'); await open.page.render({ canvas, canvasContext: open.look, viewport: open.viewport }).promise; }
       if (ghostAbove(open.images, open.look, SCALE, own, within)) list.push(step);
     }
+  }
+  // Not every such model has a box that says so. A step without pieces, where an arrow comes in from the page before, puts one on the main model: then it
+  // was built on the page before (steps 41 to 46 of 21319, joined by 47).
+  for (const { booklet, steps, pieces } of scan.booklets) {
+    const list = starts[booklet], whole = steps.filter((s) => Number.isInteger(s.step)), regionsOf = (s) => fixed[`${booklet}/${s.step}`]?.regions ?? s.regions;
+    const doc = await pdfjs.getDocument({ url: path.join(ROOT, 'booklets', set, booklet), verbosity: 0, standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' }).promise;
+    const joins = whole.filter((s) => !regionsOf(s).some(({ page, rect: [l, t, r, b] }) => pieces.some((p) => p.page === page && (p.rect[0] + p.rect[2]) / 2 > l && (p.rect[0] + p.rect[2]) / 2 < r && (p.rect[1] + p.rect[3]) / 2 > t && (p.rect[1] + p.rect[3]) / 2 < b)));
+    let last = 0;
+    for (const { step, regions: [{ page }] } of joins) {
+      const before = whole.filter((s) => s.step > last && s.step < step), own = before.filter((s) => regionsOf(s).length === 1 && regionsOf(s)[0].page === page - 1);
+      const told = before.some((s) => list.includes(s.step));
+      if (!await arrowEnters(await doc.getPage(page))) continue; // something else than joining, such as a turned model
+      if (!told && own.length > 1) list.push(own[0].step);
+      last = step;
+    }
+    list.sort((a, b) => a - b);
   }
   fs.writeFileSync(fileOf(set), JSON.stringify({ stamp, starts }, null, 1));
   return starts;

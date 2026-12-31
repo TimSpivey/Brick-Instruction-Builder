@@ -78,16 +78,17 @@ export function closeup(page, camera, model, index, always = false) {
 // The booklet has a slight perspective: its camera looks at the middle of the model from about 4000 units (200 studs) away.
 // `flat` = 1 over that distance.
 export const FLAT = 0.00025;
-export function settle(page, camera, model) {
+export function settle(page, camera, model, reaches = [12, 9, 7, 5, 4, 4, 3, 3]) {
   const { w, h, labels } = page, rolls = camera.roll !== undefined, keys = ['around', 'up', 'scale', 'flat', 'x', 'y', ...(rolls ? ['roll'] : [])], nudge = [0.1, 0.1, 0.002, 1e-6, 0.5, 0.5, 0.1], N = keys.length;
   const land = (p, c) => { const q = project(p, c); return [q[0] * c.scale + c.x, q[1] * c.scale + c.y, q[2]]; };
-  const dark = (x, y) => { const X = Math.floor(x), Y = Math.floor(y); return X >= 0 && Y >= 0 && X < w && Y < h && labels[Y * w + X] === DARK; };
+  // A black piece has pale lines.
+  const seen = (test) => (x, y) => { const X = Math.floor(x), Y = Math.floor(y); return X >= 0 && Y >= 0 && X < w && Y < h && test(labels[Y * w + X]); }, darkLine = seen((v) => v === DARK), paleLine = seen((v) => v && v !== DARK && v < 65530);
   camera = { ...camera, flat: camera.flat || FLAT, aim: camera.aim ?? middle(model) };
   let off = 0, share = 0;
-  for (const reach of [12, 9, 7, 5, 4, 4, 3, 3]) {
+  for (const reach of reaches) {
     const { depth } = layer(model, camera, w, h), rows = [];
     let shown = 0;
-    for (const { part, at } of model) for (const { ends, sides } of shape(part).lines) {
+    for (const { part, at, label } of model) { const dark = label === DARK ? paleLine : darkLine; for (const { ends, sides } of shape(part).lines) {
       if (sides.length) continue;
       const [a, b] = ends.map((v) => place(at, v)), [p, q] = [land(a, camera), land(b, camera)], length = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (length < 12) continue; // studs and curves, of which there are too many alike
@@ -105,7 +106,7 @@ export function settle(page, camera, model) {
         while (dark(x + (high + 0.5) * nx, y + (high + 0.5) * ny) && high - found < 6) high += 0.5;
         if (high - low < 6) rows.push({ v, x, y, nx, ny, d: (low + high) / 2 });
       }
-    }
+    } }
     if (rows.length < 30) break;
     share = rows.length / shown;
     // Least squares on how each number of the camera moves each bit of line sideways.

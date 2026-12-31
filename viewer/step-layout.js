@@ -1,7 +1,7 @@
 import { RUN } from './public/step-name.js';
 
 // First guess at the rectangle each step covers. Tim's corrections are kept separately.
-export const LAYOUT = 2; // goes up when this program finds steps in another way, so that a set without models is read again
+export const LAYOUT = 3; // goes up when this program finds steps in another way, so that a set without models is read again
 const FOOTER = 24; // height of the progress bar strip at the bottom of a page
 
 // Gives each number on a page its rectangle: side by side in columns, and above each other within one.
@@ -39,7 +39,8 @@ export function layoutSteps(pages, starts = []) {
   let size = null; // of the step numbers, where the user pointed at a number of another size
   const numbered = (t) => /^\d+$/.test(t.s) && (size ? Math.abs(t.size - size) < 0.7 : t.size >= 25 && t.size <= 28), textsOf = (page) => (size ? page.digits : page.big);
   const boxed = (page, t) => page.pieces.some((p) => !p.element && p.label[0] > t.x - 6 && p.label[3] <= t.y - t.size * 0.8 + 4 && t.y - t.size * 0.8 - p.label[3] < 40);
-  const steps = [], runs = [{ base: 0, expected: 1 }]; // a run is a build with its own numbers
+  let steps = [];
+  const runs = [{ base: 0, expected: 1 }]; // a run is a build with its own numbers
   let run = runs[0], current = null, figures = 0;
   for (const page of pages) {
     if (page.page < from) continue;
@@ -51,7 +52,9 @@ export function layoutSteps(pages, starts = []) {
     if (pointed) size = pointed.size >= 25 && pointed.size <= 28 ? null : pointed.size;
     const has = (p, s) => textsOf(p).some((t) => numbered(t) && t.s === s && boxed(p, t));
     if (start || (run.expected > 1 && has(page, '1') && pages.some((p) => p.page >= page.page && p.page <= page.page + 3 && has(p, '2')))) {
-      if (steps.some((s) => Number.isInteger(s.step))) runs.push(run = { base: runs.length * RUN, expected: 1 });
+      // Numbers before the first piece of the booklet are no steps, such as those of the page about LEGO's app (21319).
+      if (!start && runs.length === 1 && !pages.some((p) => p.page < page.page && p.pieces.some((o) => !o.element))) { steps = []; runs[0].expected = 1; }
+      else if (steps.some((s) => Number.isInteger(s.step))) runs.push(run = { base: runs.length * RUN, expected: 1 });
       current = null;
     }
     const numbers = [], own = [], fits = (r, n) => n >= r.expected && n <= r.expected + 6;
@@ -93,6 +96,9 @@ export function layoutSteps(pages, starts = []) {
       if (box) step.top = box[1];
     }
     arrange(page, numbers);
+    // The picture of the step before can be left of the first step, where an arrow comes in from the page before (step 199 of 21319).
+    const free = Math.min(...numbers.map((s) => s.rect[0]));
+    if (free > 100 && !start && current && current.regions.at(-1).page === page.page - 1 && page.arrives?.some((x) => x < free)) current.regions.push({ page: page.page, rect: [0, 0, free, page.height - FOOTER] });
     if (start) {
       // What the user drew counts, unless the rectangle found around that number has all of the same pieces.
       const first = numbers.find((s) => s.n === 1), lies = (p, [l, t, r, b]) => p.rect && (p.rect[0] + p.rect[2]) / 2 > l && (p.rect[0] + p.rect[2]) / 2 < r && (p.rect[1] + p.rect[3]) / 2 > t && (p.rect[1] + p.rect[3]) / 2 < b;

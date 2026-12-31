@@ -227,6 +227,8 @@ A model with a hinge brick (3831 with 3830) can stand at another angle on the pa
 
 Some booklets, such as the one of set 60447, draw no line around new pieces. Then the page is compared with the model so far (`page-match.js`): every way to add the pieces in the parts box is drawn with its lines, and the one that explains the page best wins, if no other comes close. Drawing something where the page is bare counts heaviest against it. The model is also tried turned whenever it does not fit, with or without a sign to turn it. A piece with a sticker or a print is compared by its outline only, because the page shows other colors on it.
 
+In such booklets, a black arrow with a white edge can run from a sub step box to the spot where the small build goes (`callout-arrows.js`). Then only places at its tip count. A hinge plate (2429 with 2430) that the page shows open is placed open, at the angle that fits best, and the same for all hinges of a step. A small build that is turned over in its box is tried on the model both ways. A page picture that is stored in tiles is put together first.
+
 What often still needs a hand there: small assemblies of round pieces, hinged lids, and pieces that just lie loose, such as the things in a crate.
 
 A hinge is attached by its base, and its other half is then swung to the angle that fits the step picture best. Whatever is put on that half later tilts with it.

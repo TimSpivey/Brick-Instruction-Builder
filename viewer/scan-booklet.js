@@ -59,12 +59,15 @@ for (let n = 1; n <= doc.numPages; n++) {
   const { images, lines, frames } = await pictures(page, height, OPS);
   const unique = new Map(texts.map((t) => [`${t.s}|${t.size.toFixed(0)}|${t.x.toFixed(0)}|${t.y.toFixed(0)}`, t]));
   const all = [...unique.values()];
-  const out = { page: n, width, height, lines, big: all.filter((t) => t.size > 20), digits: all.filter((t) => t.size > 11 && /^\d+$/.test(t.s)), pieces: [], boxes: [], substeps: 0 };
+  const out = { page: n, width, height, lines, big: all.filter((t) => t.size > 20), digits: all.filter((t) => t.size > 11 && /^\d+$/.test(t.s)), pieces: [], boxes: [], substeps: 0,
+    arrives: images.filter((r) => r[0] < 2 && r[2] - r[0] > 8 && r[3] - r[1] < 4).map((r) => r[2]) }; // arrows that come in from the page before, as far as they go to the right
 
   // A picture can be cut into slices side by side, where the page lays another one over it.
   for (let i = 0; i < images.length; i++) for (const o of images) {
     const r = images[i];
-    if (o !== r && Math.abs(o[1] - r[1]) < 0.3 && Math.abs(o[3] - r[3]) < 0.3 && Math.abs(o[0] - r[2]) < 0.9 && r[2] - r[0] > 3) images[i] = Object.assign([r[0], r[1], o[2], r[3]], { sliced: true });
+    // They can also lie over each other a little (step 143 of 21319). Two pieces side by side never do.
+    const near = (d) => Math.abs(o[1] - r[1]) < d && Math.abs(o[3] - r[3]) < d;
+    if (o !== r && (near(0.3) && Math.abs(o[0] - r[2]) < 0.9 || near(0.5) && o[0] < r[2] && o[0] > r[2] - 1.2) && r[2] - r[0] > 3) images[i] = Object.assign([r[0], r[1], o[2], r[3]], { sliced: true });
   }
   // Or into slices on top of each other (step 14 of booklet 4). Only for pictures as small as a piece, as the parts box itself comes in pieces too.
   for (let i = 0; i < images.length; i++) for (const o of images) {
