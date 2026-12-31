@@ -75,6 +75,8 @@ const fixed = json(path.join(data, 'pieces.json'), {}), parts = { ...json(path.j
 const found = scan?.steps.find((s) => s.step === step);
 if (!found) throw new Error('Unknown step');
 const regions = json(path.join(data, 'step-rectangles.json'), {})[`${booklet}/${step}`]?.regions ?? found.regions;
+let tiled = false; // the picture of the model comes in tiles
+const overPages = new Set(regions.map((r) => r.page)).size > 1; // it builds a part on the first page and shows it on the model on the next, so nothing of its own starts here
 let [region] = regions;
 const given = flags.includes('--base') && Number(flags[flags.indexOf('--base') + 1]) === step; // the whole model of this step is there already, as after placing it by hand
 const ownSmall = json(path.join(data, 'step-fixes.json'), {})[booklet]?.small?.[step] ?? null; // the small pictures as the user framed them in the steps list
@@ -672,9 +674,22 @@ if (!opening) {
   // The picture can come in overlapping parts, exactly as high as each other (step 68 of booklet 2).
   if (!joins && rect && !opening) for (const r of others) if (Math.abs(r[1] - rect[1]) < 0.1 && Math.abs(r[3] - rect[3]) < 0.1 && r[0] < rect[2] + 1.5 && r[2] > rect[0] - 1.5) rect = [Math.min(rect[0], r[0]), rect[1], Math.max(rect[2], r[2]), rect[3]];
   if (joins && rect) rect = others.filter((r) => size(r) > 0.03 * size(rect)).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], rect);
+  // On the page that shows where a part goes there can be a glow behind it, and then the model is cut into tiles (step 60 of build 2 of booklet 1 of 60494).
+  else if (rect && overPages && region.page !== regions[0].page && !callouts.length) {
+    const whole = others.filter((r) => size(r) > 0.03 * size(rect)), was = size(rect), one = rect, bare = edgeColour(pixels);
+    for (let more = true; more;) { more = false; for (const r of whole) if (r[0] < rect[2] + 1.5 && r[2] > rect[0] - 1.5 && r[1] < rect[3] + 1.5 && r[3] > rect[1] - 1.5 && !holds(rect, r)) { const next = [Math.min(rect[0], r[0]), Math.min(rect[1], r[1]), Math.max(rect[2], r[2]), Math.max(rect[3], r[3])]; if (next.some((v, k) => v !== rect[k])) { rect = next; more = true; } } }
+    // Only on a side where the model itself is cut off: a picture beside it can also be the arrow that points to it (step 72 of booklet 2 of 76467).
+    const cutAt = (k) => {
+      const [l, t, r, b] = one.map((v, i) => Math.round(v * SCALE) + (i < 2 ? 2 : -3)), [x, y, w, h] = k === 0 ? [l, t, 1, b - t] : k === 2 ? [r, t, 1, b - t] : k === 1 ? [l, t, r - l, 1] : [l, b, r - l, 1], { data } = canvas.getContext('2d').getImageData(x, y, w, h);
+      let ink = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3] && [0, 1, 2].some((c) => bare[c] - data[i + c] > 60)) ink++;
+      return ink > 0.15 * data.length / 4;
+    };
+    rect = rect.map((v, k) => (v !== one[k] && cutAt(k) ? v : one[k]));
+    if (size(rect) > was + 1) tiled = true, console.log(`  The picture of the model comes in tiles, together ${rect.map(Math.round)}`);
+  }
   if (plain && !rect) console.log('  No picture of the model found on this page');
   // Far smaller than what is already built: this step starts something of its own, which joins the rest later.
-  if (!check && !given && !joins && rect && (ghost || (pieces.length > 1 || plain && pieces.length === 1) && !box && built.length > 3)) {
+  if (!check && !given && !joins && !overPages && rect && (ghost || (pieces.length > 1 || plain && pieces.length === 1) && !box && built.length > 3)) {
     const seen = built.flatMap((p) => shape(p.part).triangles.filter((_, i) => i % 5 === 0).map((t) => project(place(p.at, t.v[0]), { around: before[0], up: before[1] })));
     const wide = (Math.max(...seen.map((s) => s[0])) - Math.min(...seen.map((s) => s[0]))) * before[2];
     // Or nothing in the picture has a color of what is built.
@@ -955,6 +970,8 @@ large.cut = Boolean(rect) && rect[3] > region.rect[3] - 1; // the picture runs o
 if (large.cut && plain) for (const p of [{ ...whole, from: Math.floor(whole.box[3]) - 2 }, { ...large, from: large.h - 6 }]) for (let i = p.from * p.w; i < p.labels.length; i++) p.labels[i] = UNSURE;
 // Or off its left or right side (step 49 of build 2 of booklet 1 of 60494). What is beyond the edge says nothing.
 large.sides = rect ? [rect[0] < region.rect[0] + 1, rect[2] > region.rect[2] - 1] : [false, false];
+// A tile of the glow can reach the edge while the model itself does not.
+if (tiled) large.sides = [large.sides[0] && whole.box[0] / SCALE < 1, large.sides[1] && whole.box[2] / SCALE > region.rect[2] - region.rect[0] - 1];
 if (large.sides.includes(true)) {
   console.log(`  The picture runs off the ${large.sides[0] ? large.sides[1] ? 'left and right sides' : 'left side' : 'right side'} of the page`);
   for (const [p, room] of [[whole, 2], [large, 1]]) p.labels.forEach((_, i) => { const x = i % p.w; if (large.sides[0] && x < p.box[0] + room || large.sides[1] && x >= p.box[2] - room) p.labels[i] = UNSURE; });

@@ -4,6 +4,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { touches } from './overlaps.js';
 import { describeMark, judge, readPlacements, stepFiles } from './placements.js';
 
 const set = process.argv[2];
@@ -14,7 +15,7 @@ let right = 0, off = 0;
 for (const booklet of new Set(Object.keys(checks).map((key) => key.split('/')[0]))) {
   const models = new Map();
   for (const [step, file] of await stepFiles(path.join(ROOT, 'models', set, booklet.replace(/\.pdf$/i, '')))) models.set(step, await readPlacements(file));
-  const now = judge(checks, booklet, models);
+  const now = judge(checks, booklet, models, touches);
   for (const key of Object.keys(checks).filter((k) => k.startsWith(booklet + '/'))) {
     const step = Number(key.split('/')[1]), found = now.get(step);
     if (!found) { off++; console.log(`${booklet} step ${step}: no model any more`); continue; }

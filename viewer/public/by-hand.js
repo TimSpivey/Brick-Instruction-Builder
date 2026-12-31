@@ -32,7 +32,7 @@ export function createByHand(source, view) {
       const read = (all) => new Map(Object.entries(all ?? {}).map(([part, list]) => [part, list.map(([kind, ...n]) => ({ kind, at: n.slice(0, 3), way: n.slice(3, 6), show: n.slice(6, 9), reach: n[9] ?? undefined, ...(n[10] && { axle: true }), ...(n[11] && { free: true }) }))])), cut = read(answer.connectors), edges = read(answer.corners);
       const dotsOf = (pieces) => openOnly(pieces.flatMap((p) => cut.get(p.part).map((c) => ({ ...moveConnector(p.at, c), host: p.at }))));
       const cornersOf = (pieces) => pieces.flatMap((p) => (edges.get(p.part) ?? []).map((c) => ({ ...moveConnector(p.at, c), host: p.at })));
-      const items = answer.items.map((i) => ({ ...i, omit: !i.at && (!!i.left || !!answer.exists), was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
+      const items = answer.items.map((i) => ({ ...i, omit: !i.at && (!!i.left || !!answer.exists && !answer.joining), /* a part that is about to be joined has no place yet */ was: i.at, pairs: [], dots: dotsOf(i.pieces), corners: cornersOf(i.pieces), byCorner: false }));
       view.clearUnits(); // loose pieces of what was open before have the same numbers
       await view.open(answer.base);
       if (mine !== turn) return;

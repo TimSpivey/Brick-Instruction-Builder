@@ -66,7 +66,9 @@ export function shape(part) {
       if (t[0] === '1') {
         const child = t.slice(14).join(' ').replaceAll('\\', '/').toLowerCase(), next = combine(m, t.slice(2, 14).map(Number));
         const stud = /^stud(2|p\d+|a|2a|6a?|9|10|13|15|17a?|26|el)?\.dat$/.test(child);
-        if (stud && !inStud) allStuds.push({ at: next.slice(0, 3), down: [next[4], next[7], next[10]], hollow: /^stud(2a?|6a?|9|10|15|17a?)\.dat$/.test(child) });
+        // Some studs are drawn taller than 4, from a floor that lies lower, as in the notch of an inverted slope (3665). What stands on one rests 4 below its top.
+        const tall = Math.hypot(next[4], next[7], next[10]), by = tall > 1.01 ? 1 / tall : 1, seat = next.slice(0, 3).map((v, k) => v - 4 * (1 - by) * next[4 + 3 * k]);
+        if (stud && !inStud) allStuds.push({ at: seat, down: [next[4] * by, next[7] * by, next[10] * by], hollow: /^stud(2a?|6a?|9|10|15|17a?)\.dat$/.test(child) });
         // Holes an axle fits in have shapes of their own, or are a plain round opening of its size, 12 across.
         // A bar as thick as a minifigure's hand holds, 8 thick: it goes into hollow studs and clips.
         if (/^(48\/)?4-4cyl/.test(child)) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long >= 7 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01) bars.push({ ends: [next.slice(0, 3), next.slice(0, 3).map((v, k) => v + by[k])], long }); }
@@ -75,7 +77,7 @@ export function shape(part) {
         if (arc && arc[2] !== arc[3]) { const by = [next[4], next[7], next[10]], long = Math.hypot(...by); if (long > 6 && long < 12 && Math.abs(Math.hypot(next[3], next[6], next[9]) - 4) < 0.01 && Math.abs(Math.hypot(next[5], next[8], next[11]) - 4) < 0.01) arcs.push({ at: next.slice(0, 3).map((v, k) => v + by[k] / 2), dir: by.map((v) => v / long), long, share: arc[2] / arc[3] }); }
         if (/^clip\d+\.dat$/.test(child)) { const b = bore(child), by = place([0, 0, 0, ...next.slice(3)], b.dir), size = Math.hypot(...by); arcs.push({ at: place(next, b.at), dir: by.map((v) => v / size), long: 8, share: 0.7, named: true }); }
         if (/^(48\/)?(axl\d?h|axleh|axleend|peghole|npegh|connhol|beamhole)/.test(child) || (/^(48\/)?4-4ndis\.dat$/.test(child) && Math.abs(Math.hypot(next[3], next[6], next[9]) - 6) < 0.01)) { const n = Math.hypot(next[4], next[7], next[10]); axes.push({ at: next.slice(0, 3), dir: [next[4] / n, next[7] / n, next[10] / n], shaft, round: /(peghole|npegh|connhol|beamhole)/.test(child) }); }
-        if (stud && next[7] > 0.99) studs.push(next.slice(0, 3).map((v) => Math.round(v * 100) / 100));
+        if (stud && next[7] > 0.99) studs.push(seat.map((v) => Math.round(v * 100) / 100));
         walk(child, next, inStud || (stud && [next[4], next[7], next[10]])); // which way the stud points
       } else if (t[0] === '2' || t[0] === '5') {
         // Type 5 lines only show where the surface turns away from the viewer; two more points tell when.

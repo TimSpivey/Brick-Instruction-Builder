@@ -28,6 +28,7 @@ import { isFirst } from './public/step-name.js';
 import { handCheck, handMirror, handSession, joinsHere, saveByHand } from './by-hand.js';
 import { canTakeBack, optionsView, outlook, placementsNow, saveOption, unlockAhead } from './options.js';
 import { canMove, moveView, saveMove } from './movement.js';
+import { touches } from './overlaps.js';
 import { HINTS, compare, judge, movedIn, normalize, readPlacement, readPlacements, splitSections, stepFiles } from './placements.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -259,7 +260,7 @@ const addedIn = (models, step) => (models.get(step).moved ? [] : compare(models.
 async function readChecks(set, booklet) {
   const checks = await readJson(path.join(DATA, set, 'checks.json'), {});
   const models = await readBooklet(set, booklet);
-  const judged = judge(checks, booklet, new Map([...models].map(([step, m]) => [step, m.pieces])));
+  const judged = judge(checks, booklet, new Map([...models].map(([step, m]) => [step, m.pieces])), touches);
   const answer = {};
   for (const [step, model] of models) {
     const { state, changed, gone, wrong, earlier, except } = judged.get(step), before = models.get(step - 1);
@@ -292,7 +293,7 @@ async function saveCheck(folder, { set, booklet, step, action, seen, piece, note
   if (d.gone.length || d.fresh.length) throw bad('the model has just changed. Look at it again first');
   const at = new Date().toISOString();
   await changeJson(path.join(folder, 'checks.json'), (all) => {
-    const now = judge(all, booklet, new Map([...models].map(([n, m]) => [n, m.pieces]))).get(step);
+    const now = judge(all, booklet, new Map([...models].map(([n, m]) => [n, m.pieces])), touches).get(step);
     const saved = all[`${booklet}/${step}`] ??= {};
     if (action === 'check') {
       if (now.wrong.length) throw bad('a piece in this step is marked wrong');

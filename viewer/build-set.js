@@ -15,6 +15,7 @@ import { bookletsOf } from './booklets.js';
 import { paintFile } from './paint.js';
 import { readSubsteps } from './substeps.js';
 import { shownOf } from './step-list.js';
+import { touches } from './overlaps.js';
 import { judge, readPlacements, stepFiles } from './placements.js';
 import { canMove } from './movement.js';
 import { LAYOUT } from './step-layout.js';
@@ -485,7 +486,7 @@ async function markedWrong(set, booklet, step, files) {
   for (const [n, file] of files) if (n < step && checks[`${booklet}/${n}`]?.wrong) models.set(n, await readPlacements(file));
   const before = files.has(step - 1) && models.size ? await readPlacements(files.get(step - 1)) : null;
   if (before) models.set(step - 1, before);
-  const judged = judge(checks, booklet, models), last = judged.get(step - 1);
+  const judged = judge(checks, booklet, models, touches), last = judged.get(step - 1);
   return last?.wrong.length ? step - 1 : last?.earlier.at(-1)?.step ?? null;
 }
 

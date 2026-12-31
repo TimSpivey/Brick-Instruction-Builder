@@ -58,6 +58,13 @@ function inside(part, point, least) {
   return near;
 }
 // How deep the surface of one goes into the other, how many of its points do, and the deepest one.
+// Whether two placements (lines of a model) are against each other, or nearly: the box of each reaches the box of the other, seen along the sides of both.
+const boxes = new Map();
+export function touches(one, other) {
+  const [a, b] = [one, other].map((line) => { const { part, place: at } = readPlacement(line), name = part.replace(/\.dat$/, ''); if (!boxes.has(name)) boxes.set(name, boxOf(shape(name).triangles.flatMap((t) => t.v))); return { at, box: boxes.get(name) }; });
+  const reaches = (p, q) => { const m = combine(inverse(p.at), q.at), c = boxOf(Array.from({ length: 8 }, (_, i) => place(m, [0, 1, 2].map((k) => q.box[k + (i >> k & 1) * 3])))); return [0, 1, 2].every((k) => c[k] < p.box[k + 3] + 0.5 && c[k + 3] > p.box[k] - 0.5); };
+  return reaches(a, b) && reaches(b, a);
+}
 export function overlap(a, b, least) {
   let most = 0, where = null, count = 0;
   for (const [one, other] of [[a, b], [b, a]]) {

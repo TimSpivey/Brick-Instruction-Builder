@@ -107,8 +107,10 @@ function findMarked(mark, pieces) {
 // What the saved checks say about a booklet's steps now. models: Map of step number -> placements.
 // "now" is where a marked piece is at present.
 // state: "wrong" (a marked piece is still there), "checked", "again" (it changed since) or null.
-export function judge(checks, booklet, models) {
-  const result = new Map();
+// A step that was checked stays so when an earlier step was corrected and that only moved pieces which this step's own ones do not touch.
+// touches(a, b) tells that of two placements; without it every change counts.
+export function judge(checks, booklet, models, touches = null) {
+  const result = new Map(), carried = (saved, d, earlier) => { const own = saved.added ?? []; return !!touches && own.length > 0 && !!earlier && d.gone.every((p) => !holds(own, p)) && d.fresh.every((p) => holds(earlier, p)) && ![...d.gone, ...d.fresh].some((p) => own.some((o) => touches(p, o))); };
   let known = [], build = 1; // wrong pieces marked in earlier steps of the same build
   for (const [step, pieces] of [...models].sort((a, b) => a[0] - b[0])) {
     if (buildOf(step) !== build) { known = []; build = buildOf(step); }
@@ -123,6 +125,7 @@ export function judge(checks, booklet, models) {
       const d = compare([...saved.checked.pieces], pieces);
       changed = d.fresh.filter((p) => !holds(except, p));
       gone = d.gone;
+      if ((changed.length || gone.length) && !except.length && carried(saved.checked, d, models.get(step - 1))) changed = gone = [];
       state = changed.length || gone.length ? 'again' : 'checked';
     } else if (marks.length) {
       state = 'again';

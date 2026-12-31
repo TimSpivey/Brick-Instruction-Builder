@@ -116,8 +116,22 @@ async function look(set, booklet, step, alone, split, join, small) {
       const left = [...fresh], own = r.pieces.length > 0 && r.pieces.every((p) => { const k = left.indexOf(p); if (k >= 0) left.splice(k, 1); return k >= 0; });
       if (own) { fresh.splice(0, fresh.length, ...left); mine.push({ row: r.row, list: r.pieces.map(pieceOf) }); } else { base.rows.push(r); base.all.push(...r.pieces); }
     }
+    // What the small pictures lead to is picked up as one, also when it was saved piece by piece: they stay as they are, only its place is this step's own.
+    for (const list of finished(readSubsteps(ROOT, set, booklet, step))) for (let more = true; more;) {
+      more = false;
+      // A tile looks the same turned half round, so it is where each piece is that counts, seen from any one of them.
+      const single = mine.filter((m) => m.list.length === 1), alike = (a, b) => a.part === b.part && a.colour === b.colour;
+      for (const [w0, { list: [p] }] of list.flatMap((w) => single.filter((m) => alike(m.list[0], w)).map((m) => [w, m]))) {
+        const at = combine(p.at, inverse(w0.at)), left = [...single], own = list.map((w) => { const to = combine(at, w.at), k = left.findIndex(({ list: [o] }) => alike(o, w) && Math.hypot(...[0, 1, 2].map((n) => o.at[n] - to[n])) < 0.3); return k < 0 ? null : left.splice(k, 1)[0]; });
+        if (!own.every(Boolean)) continue;
+        mine.splice(mine.indexOf(own.reduce((a, b) => (mine.indexOf(b) < mine.indexOf(a) ? b : a))), 1, { rows: own.map((m) => m.row), list: own.map((m) => m.list[0]) });
+        for (const m of own) if (mine.includes(m)) mine.splice(mine.indexOf(m), 1);
+        more = true;
+        break;
+      }
+    }
     // Each row is a piece or an assembly, held as it was when it was placed: its first piece at the origin.
-    const unit = ({ list, row }) => ({ row, picture: list.length === 1 ? elementFor(list[0])?.picture : null, pieces: list.map((p) => ({ ...p, at: combine(inverse(list[0].at), p.at) })), at: list[0].at });
+    const unit = ({ list, row, rows }) => ({ row, rows, picture: list.length === 1 ? elementFor(list[0])?.picture : null, pieces: list.map((p) => ({ ...p, at: combine(inverse(list[0].at), p.at) })), at: list[0].at });
     items = (joins && mine.length ? [{ list: mine.flatMap((m) => m.list) }] : mine).map(unit);
     for (const [, e] of now.text.matchAll(/^0 \/\/ Left out: (\w+)/gm)) { const w = wanted.find((o) => o.element === e); if (w) items.push({ ...w, left: true }); }
   } else {
@@ -128,7 +142,7 @@ async function look(set, booklet, step, alone, split, join, small) {
   if (split && !joins) items = items.flatMap((i) => (i.pieces.length < 2 ? [i] : i.pieces.map((p) => ({ picture: elementFor(p)?.picture ?? null, pieces: [{ ...p, at: EYE }], at: i.at && combine(i.at, p.at) }))));
   // "0 STEP" keeps the order the pieces were placed in: one after each of them.
   const kept = base.rows.filter((r, i, all) => !HEAD.test(r.row) && !(/^0 STEP/.test(r.row) && !all.slice(0, i).findLast((o) => o.pieces.length || /^0 STEP/.test(o.row))?.pieces.length));
-  return { files, wanted, joinsApart: waiting.length > 0 && !none, base: { ...base, rows: kept }, items, joins, alone, apart, unknown, now, prior, before, regions, stamp: stampOf(`${now?.text ?? ''}|${before?.text ?? ''}|${prior?.text ?? ''}`), stuck: before?.text.match(/^0 !STICKERS .*$/m)?.[0] };
+  return { files, wanted, waits: joins ? waiting.at(-1) : null, joinsApart: waiting.length > 0 && !none, base: { ...base, rows: kept }, items, joins, alone, apart, unknown, now, prior, before, regions, stamp: stampOf(`${now?.text ?? ''}|${before?.text ?? ''}|${prior?.text ?? ''}`), stuck: before?.text.match(/^0 !STICKERS .*$/m)?.[0] };
 }
 
 // The pieces that were left out on purpose, one for each time they are in the list.
@@ -152,10 +166,15 @@ async function lookSmall(set, booklet, step, small) {
 }
 const smallNames = (set, booklet, step, all) => { const list = all?.pictures ?? [], names = namesOf(step, null, list), shown = shownOf(set, path.basename(booklet), step, list); return list.map((p, k) => { const own = shown.find((o) => o.at === k); return { name: (own ?? names[k]).name, ...(!own && { hidden: true }), image: p.image, state: p.by === 'hand' ? 'hand' : p.pieces && !p.nothing ? 'built' : p.nothing ? 'missed' : 'none' }; }); }; // hidden: it is no small picture in the steps list
 
+// A step on two pages builds its part on the first and shows it on the model on the second, so that part does not start a model of its own.
+function overPages(set, booklet, step) {
+  const data = path.join(ROOT, 'data', set), regions = json(path.join(data, 'step-rectangles.json'))[`${booklet}/${step}`]?.regions ?? json(path.join(data, 'scan.json')).booklets?.find((b) => b.booklet === booklet)?.steps.find((s) => s.step === step)?.regions ?? [];
+  return new Set(regions.map((r) => r.page)).size > 1;
+}
 // The places the builder found likely (place-step.js keeps them), if they still go with the step before.
 function likely(set, booklet, step, { prior }) {
-  const saved = json(placesOf(set, booklet, step));
-  return saved.places && saved.before === (prior ? stampOf(prior.text) : null) ? saved.places : [];
+  const saved = json(placesOf(set, booklet, step)), over = overPages(set, booklet, step);
+  return saved.places && saved.before === (prior ? stampOf(prior.text) : null) ? saved.places.filter((p) => !p.alone || !over) : [];
 }
 
 // pack(text) gives a model with its parts in one text, nameOf(line) a piece's name.
@@ -179,7 +198,7 @@ export async function handSession({ set, booklet, step, alone, split, small, joi
   for (const { part } of all) if (!join[part]) { try { join[part] = tell(connectors(part)); } catch { join[part] = []; } try { edges[part] = tell(corners(part)); } catch { edges[part] = []; } }
   return {
     base: { ...await pack([printed, ...base.all.map((l) => `1 ${l}`)].join('\n') || '0 Empty'), pieces: base.all.map((piece) => ({ piece, ...pieceOf(piece) })) },
-    items: await Promise.all(items.map(async ({ row, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins && !n ? `The part that was built apart, ${i.pieces.length} pieces` : i.window ? 'Window with its glass' : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
+    items: await Promise.all(items.map(async ({ row, rows, ...i }, n) => ({ ...i, id: n, name: i.pieces.length > 1 ? mine.joins && !n ? `The part that was built apart, ${i.pieces.length} pieces` : i.window ? 'Window with its glass' : `Assembly of ${i.pieces.length} pieces` : await nameOf(`${i.pieces[0].colour} 0 0 0 1 0 0 0 1 0 0 0 1 ${i.pieces[0].part}.dat`), ...await pack(i.pieces.map(line).join('\n')) }))),
     connectors: join, corners: edges, places: mine.joinsApart && mine.joins ? [] : found.filter((p) => !!p.alone === mine.alone), alone: mine.alone, canStart: !isFirst(step) && !mine.now && !mine.joins, canJoin: mine.joinsApart, joining: mine.joinsApart && mine.joins, unknown: mine.unknown, stamp: mine.stamp,
     pictures: smallNames(set, booklet, step, readSubsteps(ROOT, set, booklet, step)), exists: !!mine.now, joins: mine.joins, later: laterOf(files, step).length,
   };
@@ -236,7 +255,7 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
   const rowsOf = (i, k, inner) => {
     if (!places[k]) return [];
     const m = i.row?.match(/^\s*1\s+(\S+)\s+((?:\S+\s+){12})(.+?)\s*$/);
-    if (i.row && stays(i, k)) return [i.row, '0 STEP'];
+    if ((i.row || i.rows) && stays(i, k)) return (i.rows ?? [i.row]).flatMap((r) => [r, '0 STEP']);
     if (m && inner.has(m[3].toLowerCase())) return [`1 ${m[1]} ${combine(combine(places[k], inverse(i.at)), m[2].trim().split(/\s+/).map(Number)).map((v) => Math.round(v * 1e4) / 1e4 || 0).join(' ')} ${m[3]}`, '0 STEP'];
     return put(i, places[k]).flatMap((p) => [lineOf(p), '0 STEP']);
   };
@@ -247,6 +266,10 @@ export async function saveByHand({ set, booklet, step, alone, split, stamp, plac
     ...left.filter((i) => i.element).map((i) => `0 // Left out: ${i.element}`), ...base.rows.map((r) => r.row), ...items.flatMap((i, k) => rowsOf(i, k, base.inner))], base.inner);
   const pieces = [...base.all.map(pieceOf), ...fresh], keep = path.join(ROOT, 'data', set, 'by-hand', `${path.basename(booklet, '.pdf')}-step-${number(step)}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`);
   const change = async (f, t) => { if (fs.existsSync(f)) { await fsp.mkdir(keep, { recursive: true }); await fsp.copyFile(f, path.join(keep, path.basename(f))); } await writeWhole(f, t); };
+
+  // A later step can have joined this part already, elsewhere. There it goes along to where it is now.
+  const part = mine.joins && !swaps[0]?.old.length && places[0] && items[0].pieces.length > 1 ? await standsLater(files, step, mine.waits, items[0].pieces, base.all) : null;
+  if (part && part.some((v, k) => Math.abs(v - places[0][k]) > 0.01)) { swaps.splice(0, swaps.length, { old: put(items[0], part), fresh: (inner) => rowsOf(items[0], 0, inner) }); old.push(...swaps[0].old); }
 
   const together = mine.joins && mine.joinsApart, guess = guessView(together ? { ...mine, now: null } : mine, pieces); // joined, it stands as the rest of the model does, not as the part did
   await change(file, text(guess, ''));
@@ -274,6 +297,22 @@ async function saveSmall({ set, booklet, step, small, stamp, places, leave }) {
   for (const p of after) { p.pieces = null; delete p.by; delete p.nothing; }
   writeSubsteps(ROOT, set, booklet, step, all);
   return { step, small, next: after.length ? small + 1 : null, waits: !prior && !submodelsOf(set, booklet).includes(step) }; // waits: there is no model yet for it to go on
+}
+
+// Where the pieces of a part stand together in the first later step that has it on the model of step "waits", or null.
+async function standsLater(files, step, waits, pieces, before) {
+  for (const [n, file] of [...files].sort(([a], [b]) => a - b)) {
+    if (!after(step, n)) continue;
+    const text = await fsp.readFile(file, 'utf8');
+    if (apartOf(text).some((s) => s >= waits)) continue;
+    const { all } = await open(file, text), fresh = compare(before, all).fresh, [first] = pieces;
+    for (const own of fresh.map(pieceOf).filter((p) => p.part === first.part && p.colour === first.colour)) {
+      const at = combine(own.at, inverse(first.at));
+      if (!compare(pieces.map((p) => lineOf({ ...p, at: combine(at, p.at) }).slice(2)), fresh).gone.length) return at;
+    }
+    return null;
+  }
+  return null;
 }
 
 // The steps after this one show its pieces too: there they go to their new place. "stale" are the steps where that did not work.
@@ -323,7 +362,8 @@ function viewOf(set, booklet, step) {
   }));
 }
 // Until then: as the step before, with the model in the middle of this step's part of the page.
-function guessView({ now, before, prior, regions: [{ page, rect }] }, pieces) {
+function guessView({ now, before, prior, alone, regions }, pieces) {
+  const { page, rect } = alone ? regions[0] : regions.at(-1); // on two pages, the model stands on the second
   const text = (now ?? before ?? prior)?.text ?? '', t = text.match(/^0 !PRINTED (.*)$/m)?.[1].trim().split(' ');
   if (now && t) return `0 !PRINTED ${t.join(' ')}`;
   const [around, up, scale] = t ? t.slice(1, 4).map(Number) : [33, 35, 0.8], flat = Number(t?.[6] ?? 0) || 0, over = / over\b/.test(t?.join(' ') ?? ''), aim = middle(pieces);
