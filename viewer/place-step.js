@@ -466,7 +466,7 @@ if (copies > 1) console.log(`  It was built ${copies} times`);
 let units = joins ? Array(copies).fill(joins) : (opening ? [fresh] : pieces).map((p) => [{ ...p, at: turned(0) }]), rect = null, boxes = [], ghost = null;
 // Black arrows run from a box to the spot where its small build goes: what it is made of -> where they end.
 const calls = plain && !check && !viewing ? calloutArrows(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), SCALE) : [], called = new Map(), nameOf = (unit) => unit.map((p) => `${p.element} ${p.at.map((v) => Math.round(v))}`).sort().join('|');
-const call = (unit, box) => { const list = arrowsFrom(calls, box); if (list.length) { called.set(nameOf(unit), list.map((a) => a.tip)); console.log(`  From the box an arrow runs to ${list.map((a) => a.tip.map(Math.round).join(',')).join(' and ')}`); } };
+const call = (unit, box) => { const list = arrowsFrom(calls, box); if (list.length) { called.set(nameOf(unit), [...called.get(nameOf(unit)) ?? [], ...list.map((a) => a.tip)]); console.log(`  From the box an arrow runs to ${list.map((a) => a.tip.map(Math.round).join(',')).join(' and ')}`); } };
 const closeups = []; // pictures in boxes that show one of the new pieces by itself
 // A pole with pieces turned freely about it: its own pictures only say what goes where, and the model's picture tells the angles.
 const onPole = benched && onThePole(pieces.map((p) => p));
@@ -1406,8 +1406,9 @@ function matched() {
   // What was built on the page before comes in from the side of the page.
   const edge = calls.filter((a) => a.start[0] < 3 || a.start[0] > canvas.width / SCALE - 3 || a.start[1] < 3), fromAfar = joins ? (edge.length ? edge : calls.length === units.length ? calls : []).map((a) => a.tip) : [];
   if (fromAfar.length) console.log(`  An arrow runs to ${fromAfar.map((a) => a.map(Math.round).join(',')).join(' and ')}`);
-  // "4x" in a box with two arrows: some of the four have none, so the arrows say nothing about each of them (step 58 of 21319).
-  const aims = units.map((u) => { const tips = joins ? fromAfar : called.get(nameOf(u)) ?? []; return units.filter((o) => nameOf(o) === nameOf(u)).length > tips.length ? [] : tips; }).map((tips) => tips.map(([x, y]) => [x * SCALE - L, y * SCALE - T]));
+  // "4x" in a box with two arrows, or one piece in a box and the same piece without one: some of them have no arrow (steps 58 and 18 of 21319).
+  // Then every arrow gets one of them, and the others can go anywhere.
+  const aims = units.map((u, i) => { const tips = joins ? fromAfar : called.get(nameOf(u)) ?? [], same = units.map((o, k) => k).filter((k) => nameOf(units[k]) === nameOf(u)); return same.length > tips.length ? tips.slice(same.indexOf(i), same.indexOf(i) + 1) : tips; }).map((tips) => tips.map(([x, y]) => [x * SCALE - L, y * SCALE - T]));
   // A small build that was turned over in its box can go on the model the way it was turned, or the way it stood before.
   const upright = units.map((u) => { if (u.length < 2 || Math.abs(u[0].at[7]) > 0.9) return u; const back = inverse([0, 0, 0, ...u[0].at.slice(3)]); return u.map((p) => ({ ...p, at: combine(back, p.at).map((v, k) => (k < 3 ? v : Math.round(v * 1e4) / 1e4 || 0)) })); });
   const lookWith = (units) => {

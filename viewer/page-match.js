@@ -320,7 +320,7 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
   const drawnAt = (unit, q, o) => { const shift = o.frame ? place(o.frame, o.move) : o.move, s = sprite(unit, q, o.frame ? place(inverse([0, 0, 0, ...o.frame.slice(3)]), shift) : shift, o.frame); return { shift, s, spot: at(s, shift) }; };
   // An arrow from its box ends on a small build or right beside it: never more than 14 points off in the 80 steps of set 21319 that have one.
   const ends = aims.map((list) => { const big = toWhole(camera), f = big.scale / camera.scale; return list.map(([x, y]) => [camera.x + (x - big.x) / f, camera.y + (y - big.y) / f, 14 * point / f]); });
-  const pointedAt = (u, o) => !ends[u]?.length || (o.aimed ??= ends[u].some(([x, y, far]) => { const { s, spot: [ox, oy] } = o.drawn; if (x < s.box[0] + ox - far || x > s.box[2] + ox + far || y < s.box[1] + oy - far || y > s.box[3] + oy + far) return false; for (let n = 0; n < s.own.length; n += 5) if (Math.hypot(s.own[n][0] + ox - x, s.own[n][1] + oy - y) < far) return true; return false; }));
+  const pointedAt = (u, o) => !ends[u]?.length || ((o.aimed ??= {})[u] ??= ends[u].some(([x, y, far]) => { const { s, spot: [ox, oy] } = o.drawn; if (x < s.box[0] + ox - far || x > s.box[2] + ox + far || y < s.box[1] + oy - far || y > s.box[3] + oy + far) return false; for (let n = 0; n < s.own.length; n += 5) if (Math.hypot(s.own[n][0] + ox - x, s.own[n][1] + oy - y) < far) return true; return false; }));
   const drawOn = ({ labels, depth, worth }, { s, spot }) => {
     for (const [dx, dy, v, d] of s.own) {
       const X = spot[0] + dx, Y = spot[1] + dy, i = Y * w + X;
@@ -375,7 +375,7 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
     for (const state of states) {
       const kinds = new Set();
       for (const u of state.left) {
-        const unit = units[u], kind = kindOf(unit);
+        const unit = units[u], kind = `${kindOf(unit)} ${ends[u]?.join(';') ?? ''}`;
         if (kinds.has(kind)) continue;
         kinds.add(kind);
         // All hinges of a step stand open equally far, to either side.
@@ -401,7 +401,7 @@ export function placeOnPage({ page, whole, camera, toWhole, built, units, shown:
     const had = Math.max(...states.map((s) => s.gain));
     const kept = new Map();
     for (const n of next.slice(0, short ? 150 : 500).map((n) => ({ ...n, gain: n.from.gain + bring(n, 1) })).sort((a, b) => b.gain - a.gain)) {
-      const pieces = moved(unitOf(n), n.q, n.o.move, n.o.frame), key = [...n.from.placed.flatMap((p) => p.pieces), ...pieces].map(known).sort().join('\n');
+      const pieces = moved(unitOf(n), n.q, n.o.move, n.o.frame), key = [...n.from.placed.flatMap((p) => p.pieces), ...pieces].map(known).sort().join('\n') + n.from.left.filter((u) => u !== n.u && ends[u]?.length).join();
       if (kept.has(key) || short && n.gain < n.from.gain + Math.max(60, 0.08 * n.s.own.length)) continue; // one that changes nothing in the picture is not in it, or cannot be known
       kept.set(key, { ...n, pieces });
       if (kept.size >= (round === units.length - 1 ? (many ? 10 : 2) : units.length > 4 ? WIDE : many ? 3 : 1) * KEEP) break; // many pieces can go wrong in many ways
