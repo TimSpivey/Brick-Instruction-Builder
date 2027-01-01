@@ -25,6 +25,7 @@ import { printed, label, edgeColour, shrink, lay, RED, UNSURE, redPieces, redGla
 import { paintedOver, readPaint, ringed, snapped } from './paint.js';
 import { learned, lessonsLearned, refused, sureness } from './judge.js';
 import { openPage, pictures as findPictures } from './page-pictures.js';
+import { movedAlong } from './same-view.js';
 import { pagesOf, signsBy, smallPictures } from './find-substeps.js';
 import { smallLists } from './step-list.js';
 import { body, joinSpots, joinSpotsOn, framesOf, offStuds, useHalves } from './joints.js';
@@ -1497,14 +1498,43 @@ function thoroughView() {
 const thoroughPlace = (camera) => [0, 1, 2, 3].flatMap(spots).map((o) => judge({ ...o, placed: [{ ...o, unit: 0 }] }, camera)).sort((x, y) => y.score - x.score).slice(0, 8)
   .map((o) => judge(o, tune(large, o.model, camera, { around: 1, up: 1, scale: 0.01, x: 1, y: 1 }, false).camera)).sort((x, y) => y.score - x.score);
 
+// The same picture as on a page before, moved along on the paper: the view of that step, moved as far. Up to four steps back, as the view that was saved with a step
+// can be that of the page before it, when its pieces were placed in another way. Each is laid over the page with its lines; "which" are the pieces to do that with.
+let pagesBefore = null, pagesDone = 0, pageNow = null;
+async function alongViews(most = 4) {
+  if (pagesBefore && pagesDone >= most) return pagesBefore;
+  pagesBefore ??= [];
+  if (opening || begins || threaded || matches || signs.length || option('--from') || standIn || option('--base') && !given || !before) return pagesBefore;
+  const sheet = async (n) => { const p = await openPage(doc, n), viewport = p.getViewport({ scale: 2 }), c = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height)); await p.render({ canvas: c, canvasContext: c.getContext('2d'), viewport }).promise; return c.getContext('2d').getImageData(0, 0, c.width, c.height); };
+  pageNow ??= await sheet(region.page);
+  for (const seen = new Set(pagesBefore.map((v) => v.page)); pagesDone < most; ) {
+    const back = step - ++pagesDone;
+    if (!fs.existsSync(stepFile(back))) { pagesDone = 4; break; }
+    const [n, around, up, scale, x, y, flat, ...more] = fs.readFileSync(stepFile(back), 'utf8').match(/^0 !PRINTED (.*)$/m)?.[1].trim().split(/\s+/) ?? [];
+    if (!n || more.length || Number(n) === region.page || seen.has(n)) continue; // a view from below or a leaning one has other ways
+    seen.add(n);
+    const camera = { around: Number(around), up: Number(up), scale: Number(scale), x: Number(x), y: Number(y), flat: Number(flat ?? 0) }, by = movedAlong(await sheet(Number(n)), pageNow, built, camera, 2);
+    console.log(`  Page ${n} (step ${back}) ${by?.sure ? `is the same picture, ${by.x} and ${by.y} points along` : 'is no picture of the same'}: ${by ? `${(100 * by.share).toFixed()}% of its lines` : 'too few lines'}`);
+    if (!by?.sure) { pagesDone = 4; break; }
+    pagesBefore.push({ ...camera, page: n, scale: camera.scale * SCALE, x: (camera.x + by.x) * SCALE - L, y: (camera.y + by.y) * SCALE - T });
+  }
+  return pagesBefore;
+}
+
 // A hinge can stand at another angle on this page than in the model (step 55 of build 2 of booklet 1 of 60494). Then the model as a whole fits from no side.
 // What was placed while it was turned, as it goes into the model: back with the half it sits on.
 const asSaved = (unit) => { if (!swung) return unit; const back = swung.home(unit); return back ? unit.map((p) => ({ ...p, at: combine(back, p.at) })) : null; };
 const eachSaved = (list) => asSaved(list) ?? list.flatMap((p) => asSaved([p]) ?? [p]);
 let swung = null;
-const hinged = before && !opening && !begins && !threaded && !joins && !matches && !given && !flags.includes('--as-saved') ? halves(built) : null;
+const hinged = before && !opening && !begins && !threaded && !joins && !matches && (!given || (await alongViews(1)).length) && !flags.includes('--as-saved') ? halves(built) : null;
 if (hinged) {
-  const o = swingOnPage(whole, built, hinged, (half, turned, wide) => { // each half by itself, from the angle of the step before or a quarter turn from it
+  // The same picture as on a page before is the quickest way, and it also tells where the model stands when a part of it is off the paper (step 69 of the same build).
+  // New pieces are looked for along the studs, so the half that stands square stays, and the other one is turned.
+  const askew = (half) => { const by = new Map(); for (const p of half) if (p.at[7] > 0.999) { const a = Math.round(yawOf(p.at)) % 90; by.set(a, (by.get(a) ?? 0) + 1); } return [...by].sort((a, b) => b[1] - a[1])[0]?.[0] > 0; };
+  const both = [true, false].map((on) => askew(built.filter((_, i) => hinged.swings.has(i) === on))), free = both[0] === both[1];
+  let o = null;
+  for (const most of [1, 4]) { const views = o?.sure ? [] : await alongViews(most); if (views.length) o = swingOnPage(whole, built, hinged, (half) => (free || !askew(half) ? views.map((v) => ({ ...v, aim: middle(half) })) : [])); }
+  if (!o?.sure) { const tried = swingOnPage(whole, built, hinged, (half, turned, wide) => { // each half by itself, from the angle of the step before or a quarter turn from it
     const labels = [0, ...half.map((p) => p.label)], [around, up, perUnit, flat] = before;
     if (wide) {
       const see = (by) => ({ by, o: lay(large, half, { around: around + by, up: PARTS_VIEW[1], scale: 0.805 * SCALE * large.f, flat: 0.00024, aim: middle(half), over: wasOver }, labels, freshLabels) }), best = (list) => list.sort((a, b) => b.o.score - a.o.score)[0]; // the size and angle that nearly every page has
@@ -1512,10 +1542,10 @@ if (hinged) {
       return [toWhole(closer.o.camera)];
     }
     return (turned ? [90, 180, 270] : [0]).map((by) => lay(large, half, { around: around + by, up, scale: perUnit * SCALE * large.f, flat, aim: middle(half), over: wasOver }, labels, freshLabels)).sort((a, b) => b.score - a.score).slice(0, 1).map((o) => toWhole(o.camera));
-  });
+  }); if (!o || tried.sure || tried.stays > o.stays) o = tried; }
   console.log(`A hinge swings ${hinged.swings.size} of ${built.length} pieces. As it is in the model ${(100 * o.was).toFixed()}% of the lines of the half that turns are on the page, ${o.degrees.toFixed(1)} degrees further ${(100 * o.now).toFixed()}%, any other way ${(100 * o.next).toFixed()}%; of the other half ${(100 * o.stays).toFixed()}%`);
   if (o.sure) {
-    swung = { ...posed(built, { ...hinged, swings: o.swings }, o.degrees), told: { saved: built, swings: [...o.swings], axis: hinged.axis, degrees: o.degrees } };
+    swung = { ...posed(built, { ...hinged, swings: o.swings }, o.degrees), told: { saved: built, swings: [...o.swings], axis: hinged.axis, degrees: o.degrees }, camera: o.camera };
     swung.saved = built;
     built = swung.model;
     before = [o.camera.around, o.camera.up, o.camera.scale / SCALE, o.camera.flat];
@@ -1554,7 +1584,18 @@ function betterSeen(view) {
   camera.around = ((camera.around + 540) % 360) - 180;
   return { ...best.o, camera };
 }
-let slow = flags.includes('--thorough') && !matches, view = matches ? matchedView() : threaded ? { camera: { ...toLarge(axleView), aim: middle(built) }, score: compare(large, built, toLarge(axleView), true) } : slow ? null : quickView();
+// The same picture as on a page before: then the lines tell whether the model stands there. Null when they do not.
+async function alongView() {
+  if (!line || built.length < 5) return null;
+  const best = (swung ? [swung.camera] : await alongViews()).map((v) => settle(whole, { ...v, aim: middle(built) }, built)).sort((a, b) => b.share - a.share)[0];
+  if (!best) return null;
+  console.log(`  As on that page ${(100 * best.share).toFixed()}% of the model's lines are on this one, ${(best.off / SCALE).toFixed(2)} points off`);
+  if (best.share < 0.4) return null;
+  const camera = toLarge(best.camera);
+  return { camera, score: compare(large, built, camera, partly), lined: true };
+}
+let slow = flags.includes('--thorough') && !matches, along = pagesBefore?.length && !slow ? await alongView() : null, view = along ?? (matches ? matchedView() : threaded ? { camera: { ...toLarge(axleView), aim: middle(built) }, score: compare(large, built, toLarge(axleView), true) } : slow ? null : quickView());
+if (view && !along && !slow && !threaded && !matches && !view.lined && !settles && view.score < GOOD - 0.1) view = await alongView() ?? view; // the colors hardly agree
 if (!threaded && !matches && !(ghost && begins && view?.score > 0.55) && (!view || (!settles && view.score < GOOD - (line ? before && built.length < 5 ? 0.2 : 0.1 : 0) && !view.lined))) { if (view) console.log(`Quick view only agrees ${view.score.toFixed(3)}, so looking from every side`); view = thoroughView(); }
 console.log(`Already built, alone: ${angles(view)}`);
 // Seen from below, the insides of tubes and hollows are printed dark, which the drawing does not have.
@@ -1580,6 +1621,8 @@ if (viewFile) {
   fs.writeFileSync(viewFile, JSON.stringify({ page: region.page, left: L, top: T, size: SCALE, camera: toWhole(view.camera), score: view.score, w: whole.w, h: whole.h, box: whole.box, colours: [...paletteOf], labels: Buffer.from(whole.labels.buffer, whole.labels.byteOffset, whole.labels.byteLength).toString('base64') }));
   process.exit(0);
 }
+// Also kept this early, for when the program gives up on the way to the places: then there is something to ask about all the same.
+if ((option('--knows') || option('--keeps')) && !matches && !opening && built.length && units.length) tellKnown({ page: large, whole, camera: view.camera, toWhole, built, units }, true);
 // The pins and holes that a pulled out unit is in line with, on the side it is pulled out to.
 function alongPins(model, pulled, seen, camera, home = false) { // home: it is on the pin already
   const page = { ...camera, flat: 0 };
@@ -2118,13 +2161,13 @@ function byNextPicture(list) {
   return list.map((o, n) => ({ ...o, next: all ? right[n] / all : 0 })).sort((a, b) => b.next - a.next);
 }
 // For ask-step.js: the page, the camera, the model so far and the new pieces, right before the pieces are placed. --knows ends the program there, --keeps goes on, so that the page is not read twice.
-function tellKnown({ page: small, whole: large, camera, toWhole, built: before, units: own }) {
-  const file = option('--knows') ?? option('--keeps'); if (!option('--knows') && fs.existsSync(file)) return;
+function tellKnown({ page: small, whole: large, camera, toWhole, built: before, units: own }, early = false) {
+  const file = option('--knows') ?? option('--keeps');
   const packed = (o) => ({ w: o.w, h: o.h, cut: o.cut, labels: Buffer.from(Uint16Array.from(o.labels).buffer).toString('base64') });
   const [l, t] = region.rect.map((v) => Math.round(v * SCALE)), look = createCanvas(large.w, large.h);
   look.getContext('2d').drawImage(canvas, -l, -t);
-  fs.writeFileSync(file, JSON.stringify({ built: before, units: own, swung: swung?.told ?? null, camera, big: toWhole(camera), page: packed(small), whole: packed(large), picture: look.toBuffer('image/png').toString('base64') }));
-  if (option('--knows')) process.exit(0);
+  fs.writeFileSync(file, JSON.stringify({ built: before, units: own, swung: swung?.told ?? null, paper: { page: region.page, left: l, top: t, size: SCALE }, camera, big: toWhole(camera), page: packed(small), whole: packed(large), picture: look.toBuffer('image/png').toString('base64') }));
+  if (option('--knows') && !early) process.exit(0);
 }
 // What practice.js compares with the model that was made by hand: the likely places, best first, and at the end why the best one was refused.
 var answer;

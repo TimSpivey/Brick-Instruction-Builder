@@ -125,6 +125,8 @@ The step is written only if one option is left and the next step has a clear ans
 
 ### Asking Claude
 
+Claude is also asked when a step ran out of time, or when the app could not tell how a piece is lifted off the model, as long as the page itself was read.
+
 With "Ask Claude when unsure" switched on, the build asks Claude (Opus) before it looks at the steps after an unsure one (`ask-step.js`). The app does the exact work, and Claude only looks:
 
 1. The app reads the page and lists the places where a new piece can go, from the connection points of the pieces: studs, recesses, pins and clips (`point-placer.js`). Arrows on the page tell where a hovering piece lands (`page-arrows.js`).
@@ -241,6 +243,8 @@ A small assembly shown in its own box is built first, following the arrows in th
 An answer that does not match well enough, or has a rival that fits about as well, is not written. `--accept` writes it anyway, and `--check` repeats the close look for a step that is already placed.
 
 A model with a hinge brick (3831 with 3830) can stand at another angle on the page than in the saved model. `hinge-pose.js` measures that angle on each page. If it is clear, `place-step.js` turns that half to match while it compares and places, then turns it back before it saves, so saved steps keep their own angle.
+
+Booklets often print the same picture on the next page, only moved along on the paper. `same-view.js` recognizes that by the printed lines, and then the view of the step before is moved along as well. That is quick, and it also works where a part of the model runs off the paper.
 
 Some booklets, such as the one of set 60447, draw no line around new pieces. Then the page is compared with the model so far (`page-match.js`): every way to add the pieces in the parts box is drawn with its lines, and the one that explains the page best wins, if no other comes close. Drawing something where the page is bare counts heaviest against it. The model is also tried turned whenever it does not fit, with or without a sign to turn it. A piece with a sticker or a print is compared by its outline only, because the page shows other colors on it.
 

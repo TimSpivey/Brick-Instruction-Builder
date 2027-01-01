@@ -441,7 +441,7 @@ async function run(mine) {
       if (mine.stopping) return user();
       // The backward pass: the steps after it can tell which of its likely places is right.
       let more = '';
-      const told = result.code && !result.late && !guess && !/this picture does not show/.test(result.output) && !/^Error: (step-\d+\.ldr does not exist|Step \d+ has 0 new)/m.test(result.errors) ? await askClaude(booklet, step, files.get(step - 1), knows) : '';
+      const told = (result.late ? knows && fs.existsSync(knows) : result.code) && !guess && !/this picture does not show/.test(result.output) && !/^Error: (step-\d+\.ldr does not exist|Step \d+ has 0 new)/m.test(result.errors) ? await askClaude(booklet, step, files.get(step - 1), knows) : '';
       if (knows) fs.rmSync(knows, { force: true });
       if (mine.stopping) return user();
       if (await byClaude(booklet, step)) continue;
@@ -459,7 +459,7 @@ async function run(mine) {
         if (mine.stopping) return user();
       }
       more ||= told;
-      if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.`, result);
+      if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.${more || (claudeOn() ? ' I had not read enough of the page yet to ask Claude about it.' : '')}`, result);
       const lacks = Number(result.errors.match(/^Error: step-(\d+)\.ldr does not exist yet/m)?.[1]);
       if (lacks && lacks < step - 1) return { ...halt('waits', `The part that was built apart is finished, and goes back on the model of ${stepName(lacks)} here. That one is not there yet.`), on: lacks };
       return halt(result.code === 2 ? /this picture does not show/.test(result.output) ? 'before' : 'unsure' : 'failed', `${plainly(result, step, found.booklets.findIndex((b) => b.booklet === booklet))}${more}`, result, /^Error: Step \d+ has 0 new pieces/m.test(result.errors) && YOUNG);

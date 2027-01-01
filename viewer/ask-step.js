@@ -13,7 +13,7 @@ import { boxOnPage, different, nameOfUnit, picture, sameLook } from './question.
 import { stepFiles } from './placements.js';
 import { stampOf } from './report.js';
 import { place, saveAs } from './settle.js';
-import { combine } from './ldraw-shape.js';
+import { combine, place as pointAt, shape } from './ldraw-shape.js';
 import { posed } from './hinge-pose.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '..');
@@ -86,12 +86,16 @@ export async function askStep(set, booklet, step, { ask, tell = () => {}, dry = 
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }
 
+// A bush that is rolled about its axle fills the same room, so it makes no difference which of the two it is.
+const corners = (p) => [...new Map(shape(p.part).triangles.flatMap((t) => t.v).map((v) => [v.map((c) => Math.round(c * 2)).join(), pointAt(p.at, v)])).values()];
+const beside = (a, b) => a.every((p) => b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 2.6));
+const rolled = (a, b) => a.length === b.length && a.every((p, i) => { if (p.part !== b[i].part) return false; const u = corners(p), v = corners(b[i]); return beside(u, v) && beside(v, u); });
 // The pieces of which another place looks just the same on the page, though it is another place: seen from behind and below it differs.
 export function twins(list, { built, big, options }) {
   const back = { ...big, around: big.around + 180, up: -big.up }, close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 80), bare = (pieces) => ({ pieces });
   return list.flatMap(({ c }, k) => {
     const model = [...built, ...list.filter((_, i) => i !== k).flatMap((o) => o.c.pieces)], box = boxOnPage(bare(c.pieces), big);
-    return options(k, 200, list).some((o) => keyOf(o.pieces) !== keyOf(c.pieces) && close(boxOnPage(bare(o.pieces), big), box) && sameLook(bare(c.pieces), bare(o.pieces), { model, big }) && !sameLook(bare(c.pieces), bare(o.pieces), { model: [], big: back })) ? [nameOfUnit(c.pieces)] : [];
+    return options(k, 200, list).some((o) => keyOf(o.pieces) !== keyOf(c.pieces) && close(boxOnPage(bare(o.pieces), big), box) && sameLook(bare(c.pieces), bare(o.pieces), { model, big }) && !sameLook(bare(c.pieces), bare(o.pieces), { model: [], big: back }) && !rolled(c.pieces, o.pieces)) ? [nameOfUnit(c.pieces)] : [];
   });
 }
 
