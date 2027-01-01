@@ -62,6 +62,7 @@ Each option has three squares of the SAME part of the page, at the same scale:
 The crops differ between options because each is centred on its own place. An option is right when the middle square matches the page on the left: the same outlines, studs, seams between pieces, openings and height.
 Good to know:
 - The computer model has plain colours and no stickers or prints; ignore small colour differences.
+- In some booklets a red line runs around the new pieces of a step. It is not part of the model, but the right piece lies inside it.
 - Red or black arrows, frames and small boxes on the page are not part of the model. When a piece on the page hovers above the model with an arrow, the right place is where the piece ends up, so the page then shows it higher than the model does.
 - Other pieces of the step may be missing or wrong elsewhere in the model; judge only the pink piece.
 - It can happen that NONE of the options is right. Then answer 0. Do not pick the best of a bad lot.

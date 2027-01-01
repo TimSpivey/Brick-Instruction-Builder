@@ -11,6 +11,7 @@ import { settle } from './closeup.js';
 import { pin, mouths, pinSpots } from './pins.js';
 import { plugs } from './plugs.js';
 import { clipsIn } from './clip.js';
+import { outOfStuds } from './stalk.js';
 import { windowOf } from './windows.js';
 
 const LINE = 65531, SOFT = 65530, GLASS = 65529, PALE = 65528, RIM = 65527, STUCK = 60000; // PALE: a line on a black piece // a printed line; right beside one, where a pixel may be either; clear plastic
@@ -570,7 +571,7 @@ export function boxSteps(pictures, given, views, { log = () => {} } = {}) {
   const [top] = states;
   if (!top) return null;
   const rest = (s) => s.left.flatMap((u) => own[u]);
-  return { made: top.made, camera: { ...top.view, x: top.view.x - EDGE, y: top.view.y - EDGE }, left: rest(top), score: explainsShare(bigs.at(-1), top.drawn, top.view), rank: top.sum, stages: top.stages, options: states.map((s) => ({ made: s.made, left: rest(s), sum: s.sum })) };
+  return { made: outOfStuds(top.made), camera: { ...top.view, x: top.view.x - EDGE, y: top.view.y - EDGE }, left: rest(top), score: explainsShare(bigs.at(-1), top.drawn, top.view), rank: top.sum, stages: top.stages, options: states.map((s) => ({ made: outOfStuds(s.made), left: rest(s), sum: s.sum })) };
 }
 // The same for a box with smaller boxes inside it: { crop, times }. What one of those shows is built first, as often as it says, and goes in as one piece.
 export function boxesInBox(crops, inside, pieces, views, options) {

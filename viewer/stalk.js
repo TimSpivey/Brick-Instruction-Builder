@@ -2,6 +2,7 @@
 // and both can be turned to any angle.
 import { shape, place, project, layer } from './ldraw-shape.js';
 import { body } from './joints.js';
+import { overlap } from './overlaps.js';
 import { redFit } from './hang.js';
 import { RED } from './page-labels.js';
 
@@ -65,6 +66,18 @@ export function pegsOf(part) {
 export const freePegs = (unit) => { const tops = unit.flatMap((p) => shape(p.part).allStuds.filter((s) => s.hollow).map((s) => place(p.at, s.at.map((v, k) => v - 4 * s.down[k])))); return unit.flatMap((p) => pegsOf(p.part).map((peg) => ({ piece: p, peg }))).filter(({ piece, peg }) => { const at = place(piece.at, peg.at); return !tops.some((t) => Math.hypot(...t.map((v, k) => v - at[k])) < 2); }); };
 // Every way a part's bar stands in a hollow stud of a model that points up.
 export const inStuds = (model, part) => { const [peg] = pegsOf(part); return !peg ? [] : model.flatMap((p) => shape(p.part).allStuds.filter((s) => s.hollow && spin(p.at, s.down)[1] > 0.999).map((s) => { const [x, y, z] = place(p.at, s.at), top = [x, y - 4, z]; return { top, at: bring(peg.at, peg.dir, top, [0, 1, 0], 0) }; })); };
+// A bar in a hollow stud stops where the part around it meets the stud. In a small picture a piece that is 4 too deep looks about the same (step 62 of 21319), so it comes out by that much when nothing is in the way there.
+export function outOfStuds(pieces) {
+  const list = [...pieces], sunk = (p, others) => others.some((o) => { const c = overlap(p, o, 1); return c.count && c.depth > 2; });
+  list.forEach((p, i) => {
+    if (!pegsOf(p.part).length) return;
+    const others = list.filter((_, k) => k !== i);
+    if (!sunk(p, others.filter((o) => shape(o.part).allStuds.some((s) => s.hollow)))) return;
+    const out = pegsOf(p.part).map(({ dir }) => { const way = spin(p.at, dir); return { ...p, at: p.at.map((v, k) => (k < 3 ? v - 4 * way[k] : v)) }; }).find((o) => !sunk(o, others));
+    if (out) list[i] = out;
+  });
+  return list;
+}
 // The placement `p` moved along with the frame `f`.
 export const carried = (f, p) => ({ ...p, at: [...place(f, p.at.slice(0, 3)), ...[0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => dot([f[3 + 3 * i], f[4 + 3 * i], f[5 + 3 * i]], [p.at[3 + j], p.at[6 + j], p.at[9 + j]])))].map((v) => Math.round(v * 1e6) / 1e6 || 0) });
 // A unit drawn pulled out of the hollow stud that its peg goes into (step 166). `blob` is what was cut out of the page.

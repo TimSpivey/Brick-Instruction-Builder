@@ -1756,6 +1756,7 @@ const asBuilt = units[0]; // before any other way to turn it is tried
 const stemmed = !pulledPeg && line && !joins && units.length === 1 && units[0].some((p) => stalk(p.part)); // no studs hold it, so it has a way of its own below
 const roof = line && !joins && !onPole && ontoHinges(built, units); // onto hinges that are there already, at an angle
 const glazed = windowed && line && !joins && !slow && units.length < 4 && units.every((u) => u.length === 2 && windowOf(u[0].part, u[1].part)) ? glaze() : []; // windows with their glass
+if ((option('--knows') || option('--keeps')) && !matches && !opening && built.length && units.length && view) tellKnown({ page: large, whole, camera: view.camera, toWhole, built, units });
 let options = glazed.length ? glazed : matches ? matched() : stemmed || pulledPeg || onPole || roof ? [] : tilts.length ? tilted() : folds.length ? folded() : chained ? hungChain(view.camera) : slow && !line ? [] : line || begins && !units.length ? (crooked.length ? followCrooked(view.camera) : units.some(hingeOf) ? followHinge(view.camera, units.findIndex(hingeOf)) : followLine(view.camera)) : quickPlace(view.camera);
 if (units.length && !line && !matches && !settles && !pulledPeg && (!options.length || options[0].score < GOOD)) {
   if (!slow) { console.log(`Quick placing does not fit the page (${options[0]?.score.toFixed(3) ?? 'nothing joins'}), so looking from every side`); }

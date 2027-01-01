@@ -356,7 +356,7 @@ async function run(mine) {
       const { errors, late } = await program(mine, ['ask-step.js', set, booklet, String(step), ...(knows && fs.existsSync(knows) ? ['--knows', knows] : [])], 2 * mine.minutes), wrong = errors.match(/Error: (.+)/)?.[1];
       if (wrong || late) return ` I tried to ask Claude about it, but that did not work: ${wrong ?? 'it took too long'}.`;
     }
-    return saidBy(askedBefore(set, booklet, step, prior));
+    return saidBy(askedBefore(set, booklet, step, prior, true));
   };
   const byClaude = async (booklet, step) => {
     if (!(await stepFiles(modelsOf(set, booklet))).has(step)) return false;

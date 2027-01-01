@@ -23,18 +23,19 @@ const keyOf = (pieces) => pieces.map((p) => `${p.part}/${p.at.map((v) => Math.ro
 // What was asked about a step, kept so that the same is not asked twice. It holds while the model before the step is the same.
 const askedFile = (set, booklet, step) => path.join(ROOT, 'data', set, 'asked', `${path.basename(booklet, '.pdf')}-step-${String(step).padStart(3, '0')}.json`);
 const priorStamp = (prior) => stampOf(fs.readFileSync(prior, 'utf8'));
-export function askedBefore(set, booklet, step, prior) {
-  try { const saved = JSON.parse(fs.readFileSync(askedFile(set, booklet, step), 'utf8')); return saved.before === priorStamp(prior) ? saved : null; } catch { return null; }
+const UNREAD = 'the step could not be read'; // no answer: a later version of the app may be able to read it
+export function askedBefore(set, booklet, step, prior, unread = false) {
+  try { const saved = JSON.parse(fs.readFileSync(askedFile(set, booklet, step), 'utf8')); return saved.before === priorStamp(prior) && (unread || saved.why !== UNREAD) ? saved : null; } catch { return null; }
 }
 // What Claude said about each new piece of a step it settled, for who looks at the step later: [{ name, why }].
 export function reasonsOf(set, booklet, step) { try { const o = JSON.parse(fs.readFileSync(askedFile(set, booklet, step), 'utf8')); return o.settled ? o.reasons ?? [] : []; } catch { return []; } }
-export const saidBy = (o) => (!o ? ' I tried to ask Claude about it, but that did not work.' : o.settled || !o.asked ? '' : ` I asked Claude ${o.asked} question${o.asked > 1 ? 's' : ''} about it: ${o.why}.`);
+export const saidBy = (o) => (!o ? ' I tried to ask Claude about it, but that did not work.' : o.settled ? '' : o.why === UNREAD ? ' I could not read enough of the step to ask Claude about it.' : !o.asked ? '' : ` I asked Claude ${o.asked} question${o.asked > 1 ? 's' : ''} about it: ${o.why}.`);
 
 export async function askStep(set, booklet, step, { ask, tell = () => {}, dry = false, minutes = 15, limit = null, knows = null } = {}) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-')), file = knows ?? path.join(temp, 'knows.json');
   try {
     if (!knows) await place([set, booklet, String(step), '--dry', '--knows', file], minutes);
-    if (!fs.existsSync(file)) return { settled: false, why: 'the step could not be read', asked: 0 };
+    if (!fs.existsSync(file)) return { settled: false, why: UNREAD, asked: 0 };
     const d = JSON.parse(fs.readFileSync(file, 'utf8')); d.page = unpack(d.page); d.whole = unpack(d.whole);
     const page = await loadImage(Buffer.from(d.picture, 'base64')), found = solveStep(d, { weights: JSON.parse(fs.readFileSync(path.join(HERE, 'point-weights.json'), 'utf8')), keep: 60 });
     if (!found) return { settled: false, why: 'no places were found', asked: 0 };
