@@ -146,12 +146,17 @@ function placeByHand(options) {
   showTree();
 }
 $('hand').onclick = () => placeByHand();
-$('join').onclick = () => placeByHand({ join: 'yes' });
+$('join').onclick = () => placeByHand(partReady() ? { alone: 'no' } : { join: 'yes' });
+// What the small pictures of this step lead to is put together, and the step itself has no model yet: that part goes on the model of the step before.
+function partReady() {
+  const modelOf = (step) => files.models.some((m) => m.path.replace(/\.(ldr|mpd)$/, '') === `${setName()}/${fileName().replace(/\.pdf$/i, '')}/step-${String(step).padStart(3, '0')}`), pictures = outlook[fileName()]?.[state.step]?.pictures ?? [];
+  return pictures.length > 0 && pictures.every((p) => ['built', 'hand'].includes(p)) && !modelOf(state.step) && modelOf(state.step - 1);
+}
 // Whether the part of this step is still built apart and may go on the rest of the model here.
 async function offerJoin() {
   $('join').hidden = $('move').hidden = true;
   const { step } = state, booklet = fileName(), answer = await fetch('/api/join?' + new URLSearchParams({ set: setName(), booklet, step })).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (state.step === step && fileName() === booklet && !byHand.open && !mover.open) { $('join').hidden = !answer?.join || $('hand').hidden; if (answer?.move) { $('move').hidden = false; $('hand').hidden = true; } }
+  if (state.step === step && fileName() === booklet && !byHand.open && !mover.open) { $('join').hidden = !(answer?.join || partReady()) || $('hand').hidden; if (answer?.move) { $('move').hidden = false; $('hand').hidden = true; } }
 }
 const report = createReport({
   get booklet() { return fileName(); },
