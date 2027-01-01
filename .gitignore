@@ -30,6 +30,10 @@
 /data/*/ahead/
 /data/*/by-hand/
 
+# What Claude was asked about a step and said, and whether this PC asks at all
+/data/*/asked/
+/data/claude.json
+
 # What this PC learned from steps that were placed by hand or checked; the start of it comes with the program
 /data/*/learned.json
 /data/*/practice.json

@@ -32,8 +32,8 @@ button:disabled { opacity: .4; cursor: default; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
 #build-progress { flex: 0 1 140px; accent-color: var(--blue); }
 #build-text { flex: 1 1 260px; }
-#build-following { display: flex; align-items: center; gap: 6px; }
-#build-following input { height: auto; }
+#build-following, #build-claude { display: flex; align-items: center; gap: 6px; }
+#build-following input, #build-claude input { height: auto; }
 #report-piece { flex: 1 0 100%; min-height: 1.4em; color: var(--muted); }
 #report-note { flex: 1 0 100%; font: inherit; color: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; resize: vertical; }
 #step-pages button { margin-left: 4px; }
@@ -232,6 +232,9 @@ button.option.other { height: auto; min-height: 100px; align-items: center; just
 #go-on input { width: 16px; height: 16px; accent-color: var(--blue); }
 #by-hand-row:not(:has(> button:not([hidden]))) { display: none; }
 #check-text { margin-right: 6px; }
+#claude-said[open] { flex: 1 0 100%; order: 1; }
+#claude-said summary { cursor: pointer; color: var(--blue); }
+#claude-list { margin: 4px 0 0; padding-left: 18px; max-height: 120px; overflow-y: auto; }
 #hand-tools { display: flex; align-items: stretch; min-height: 244px; }
 #hand-body { max-height: none; }
 @media (max-width: 900px) {

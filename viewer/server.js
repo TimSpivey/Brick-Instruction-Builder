@@ -17,6 +17,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportStep, exportSteps, listBuilds } from './export-ldraw.js';
 import { modelNames } from './public/decal-shape.js';
+import { reasonsOf } from './ask-step.js';
+import { claudeKnown, claudeOn, setClaude } from './llm.js';
 import { buildFrom, building, buildPainted, buildStatus, placedByHand, startBuild, stepsChanged, stopBuild, takeBack } from './build-set.js';
 import { addStatus, cancelAdd, findBooklets, startAdd, takeBooklet } from './add-set.js';
 import { bookletsOf, inOrder } from './booklets.js';
@@ -242,7 +244,7 @@ async function readModel(file) {
   const known = modelCache.get(file);
   if (known?.modified === mtimeMs) return known;
   const text = await fsp.readFile(file, 'utf8'), around = text.match(/^0 !PRINTED \S+ (\S+)/m)?.[1];
-  const model = { modified: mtimeMs, pieces: await readPlacements(file), around: around === undefined ? null : Number(around), moved: !!movedIn(text) };
+  const model = { modified: mtimeMs, pieces: await readPlacements(file), around: around === undefined ? null : Number(around), moved: !!movedIn(text), claude: /^0 \/\/ Settled by Claude/m.test(text) };
   modelCache.set(file, model);
   return model;
 }
@@ -276,7 +278,8 @@ async function readChecks(set, booklet) {
       }
     }
     const named = (list) => Promise.all(list.map(async (m) => ({ step: m.step, at: m.at, piece: m.piece, now: m.now, kind: m.kind, hint: m.hint, note: m.note, name: await pieceName(m.piece) })));
-    answer[step] = { state, worth, changed, gone: gone.length, excepted: except.length, wrong: await named(wrong), earlier: await named(earlier) };
+    const claude = model.claude ? reasonsOf(set, booklet, step) : null; // settled by Claude, and what it said of each piece
+    answer[step] = { state, worth, ...(claude && { claude }), changed, gone: gone.length, excepted: except.length, wrong: await named(wrong), earlier: await named(earlier) };
   }
   return answer;
 }
@@ -334,7 +337,8 @@ async function savePartCheck(folder, { set, element, state, note, part, colour }
   });
 }
 // "Build this set": starts or stops the builder, which goes on by itself in this server.
-async function changeBuild(folder, { set, action, booklet, step }) {
+async function changeBuild(folder, { set, action, booklet, step, on }) {
+  if (action === 'claude') return setClaude(on === true);
   const at = typeof booklet === 'string' && Number.isInteger(step) ? { booklet, step } : null; // the stop that a guess is about
   const act = { start: () => { startBuild(set); }, stop: () => stopBuild(set), guess: () => { if (!at) throw bad('Which step? Reload the page first'); startBuild(set, { guess: at }); }, back: () => takeBack(set, at), from: () => { if (!at) throw bad('Which step?'); return buildFrom(set, at); } }[action];
   if (!act) throw bad('Unknown action');
@@ -524,7 +528,7 @@ async function handle(req, res) {
     const set = url.searchParams.get('set') ?? '';
     if (!/^\w+$/.test(set)) throw bad('Unknown set');
     const booklet = url.searchParams.get('booklet'), step = Number(url.searchParams.get('step'));
-    return sendJson(res, await buildStatus(set, booklet && Number.isInteger(step) ? { booklet, step } : null));
+    return sendJson(res, { ...await buildStatus(set, booklet && Number.isInteger(step) ? { booklet, step } : null), claude: { on: claudeOn(), ...await claudeKnown() } });
   }
   if (pathname === '/api/model') {
     const full = inside(MODELS, url.searchParams.get('path') ?? '');

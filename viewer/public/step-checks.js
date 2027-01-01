@@ -42,13 +42,16 @@ export function createChecks(source, view) {
     if (!c) return;
     const state = stateOf(c);
     const elsewhere = c.earlier.length ? ` The model still has ${count(c.earlier.length, 'piece')} marked wrong in an earlier step.` : '';
+    const worked = c.claude ? 'Claude helped the app with this step' : 'The app worked this out';
     $('check-text').textContent = problem || (picking ? `Click the piece that is ${kind === 'orientation' ? 'turned the wrong way' : 'wrong'}. Esc cancels.` : {
       wrong: '',
       again: c.changed.length || c.gone ? `${count(Math.max(c.changed.length, c.gone), 'piece')} changed since you last looked.` : 'The model changed since you last looked.',
       checked: 'You checked this step.',
-      worth: `The app worked this out, and you have not checked it. It has ${c.worth.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`,
-      none: 'The app worked this out, and you have not checked it.',
+      worth: `${worked}, and you have not checked it. It has ${c.worth.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`,
+      none: `${worked}, and you have not checked it.`,
     }[state] + elsewhere);
+    $('claude-said').hidden = !c.claude?.length || picking || !!picked;
+    $('claude-list').replaceChildren(...(c.claude ?? []).map((o) => make('li', { textContent: `${o.name}: ${o.why || 'no reason given'}` })));
     $('check-yes').textContent = state === 'checked' ? 'Take the check back' : 'Mark as checked';
     $('check-yes').classList.toggle('main', state !== 'checked');
     $('check-next').hidden = state === 'checked';

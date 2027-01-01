@@ -74,6 +74,7 @@ Run these inside `viewer\`:
 - `node scan.js <set>` finds the steps and pieces in the booklets. It never touches the corrections made by hand.
 - `node identify.js <set>` links each LEGO ID to an LDraw part.
 - `node place-step.js <set> <booklet.pdf> <step>` works out where a step's new piece or small assembly goes and writes the step's model. Add `--dry` to try it without saving, or `--trial` to place a finished step as if its booklet did not outline new pieces and compare that with the saved model. Where the pictures are not enough, `--assembly <file.ldr>` gives how the pieces of a small assembly go together, `--rest "x,y,z,turn"` gives where a piece lies that nothing holds, and `--without <element>` leaves a piece out.
+- `node ask-step.js <set> <booklet.pdf> <step> [--dry]` asks Claude about a step that `place-step.js` is not sure of. See "Asking Claude" below.
 - `node settle.js <set> <booklet.pdf> <step> [--dry]` tries to settle a step that `place-step.js` is not sure of, from the steps after it. See "Settling an unsure step" below.
 - `node build-set.js <set>` does that for every step without a model, one after the other. See "Build a whole set" below.
 - `node join-booklets.js <set> <booklet.pdf>` puts a finished booklet's model on what the booklets before it built, and writes the booklet's last steps. It tries every place where free studs meet, on level and leaning plates, compares each with the last page, turns a hinge under it a little if that fits better, and stops when two places fit about as well. Do the booklets in order. Add `--dry` to try it without saving, `--replace` to write the steps again, and `--quick` to look only from the side this set is printed from.
@@ -121,6 +122,22 @@ When a step has several likely places, or its best one does not match well enoug
 3. It places the next step on each option that is left, once each. An option is out if the next step does not show its pieces where it has them, has no clear answer on it, or explains its page clearly worse.
 
 The step is written only if one option is left and the next step has a clear answer on it. If no place matched the step's own page well, the one left must also stand out on the pages by itself, because the right place may be missing from the list. Otherwise it stays pending, with the best option first. This takes a few minutes for each unsure step. A step that stayed pending is not looked at again until something it depends on changes. A step settled this way shows as Solved, so it is worth a look, like every other solved step.
+
+### Asking Claude
+
+With "Ask Claude when unsure" switched on, the build asks Claude (Opus) before it looks at the steps after an unsure one (`ask-step.js`). The app does the exact work, and Claude only looks:
+
+1. The app reads the page and lists the places where a new piece can go, from the connection points of the pieces: studs, recesses, pins and clips (`point-placer.js`). Arrows on the page tell where a hovering piece lands (`page-arrows.js`).
+2. For each new piece it makes one picture with up to six numbered places. Each place has the page, the model with the piece there, and the same model with the piece in pink (`question.js`).
+3. Claude names the place that the page shows, or none of them. After "none" the next six are shown, up to four times. When a piece moves, the pieces beside it are asked about again. An answer that is not sure counts only when a second look says the same.
+
+The step is written only if every new piece is confirmed. Otherwise the build goes on as described above. A step can take up to four questions per piece, and four more. A question is about 3,800 tokens.
+
+It is off until you switch it on, because it sends pictures of the page and of the model to Claude and counts towards your Claude plan. It uses [Claude Code](https://code.claude.com/docs/en/setup) on your own PC with your own sign-in: install it, type `claude` in PowerShell, and sign in once. There is no API key. What was asked and answered is kept in `data/<set>/asked/`, so the same is not asked twice.
+
+When another place looks just the same on the page but is not the same, such as a panel with a plate behind it that could be upside down, the step stays open. Under the model of a step that was settled this way, "What Claude said" gives the reason for each piece.
+
+On 24 steps of set 21319, most of which the app got wrong or was not sure of, 19 were confirmed and right, 1 was confirmed with a tile a little too low, 3 stayed open, and 1 could not be compared. With this on, set 60500 was built from step 1 to 108 in one run of 70 minutes, without a stop and the same as the checked models. Claude was asked about 2 of its steps. That set was also used to improve the app, so a new set will do less well.
 
 ### Going on past a pending step
 

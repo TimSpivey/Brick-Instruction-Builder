@@ -600,3 +600,7 @@ export function startOnPage(crop, units, angles, known, { log = () => {} } = {})
   const second = from(fine[0].scale);
   return second && !(first?.score > second.score) ? { ...second, scale: fine[0].scale } : first && { ...first, scale: known };
 }
+
+// For point-placer.js, which places by connection points.
+export const worthOfAll = (e, labels) => { const out = new Float32Array(labels.length); for (let i = 0; i < out.length; i++) out[i] = good(e, labels[i], i); return out; };
+export { good, sketch, total };

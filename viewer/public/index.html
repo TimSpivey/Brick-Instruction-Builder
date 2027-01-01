@@ -14,6 +14,7 @@
   <select id="set" aria-label="Set"></select>
   <button id="add-set">Add a set</button>
   <button id="build" hidden>Build this set</button>
+  <label id="build-claude" hidden><input id="build-ask" type="checkbox"> Ask Claude when unsure</label>
   <button id="build-from" hidden>Build from this step</button>
   <span class="gap"></span>
   <a class="button" id="steps-link" href="/steps.html" title="Go through the steps that were found in the booklets, and put them right">Steps list</a>
@@ -178,6 +179,7 @@
     <div id="acts">
     <div class="tools" id="check-tools" hidden>
       <span id="check-text" role="status"></span>
+      <details id="claude-said" hidden><summary>What Claude said</summary><ul id="claude-list"></ul></details>
       <button id="check-yes" class="main">Mark as checked</button>
       <button id="check-next">Mark as checked, go to next</button>
       <button id="options-open" hidden>See other options</button>

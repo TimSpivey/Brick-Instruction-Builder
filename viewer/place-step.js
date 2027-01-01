@@ -478,11 +478,13 @@ if (onPole) {
 } else if (benched) {
   const wide = (part) => { const v = shape(part).triangles.flatMap((t) => t.v); return [0, 1, 2].map((k) => [Math.min(...v.map((c) => c[k])), Math.max(...v.map((c) => c[k]))]); };
   // Glass and its frame are drawn around the same point in the parts library, so a pane that lies within a frame belongs in it.
+  // In a real frame nothing is in the way of the glass. A small clear lamp would also lie within a brick, but right through its plastic (step 73 of 60500).
+  const holdsPane = (frame, pane) => !/^\W*(?:0\s+)?\W*(Tile|Plate|Brick)\b/.test(shape(pane).title) && overlap({ part: frame, at: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] }, { part: pane, at: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] }, 1).count < 4;
   const panes = [], rest = pieces.map((p) => ({ ...p }));
   if (twice > 1) for (const [, same] of Map.groupBy([...rest], (p) => p.element)) { if (same.length % twice) throw new Error(`${same.length} of ${same[0].element} do not make ${twice} the same`); for (const p of same.slice(same.length / twice)) rest.splice(rest.indexOf(p), 1); }
   for (const pane of rest.filter((p) => p.colour > 32 && p.colour < 58)) {
     const own = wide(pane.part), room = (p) => wide(p.part).reduce((n, [a, b]) => n * (b - a), 1); // the tightest one: a slope can be roomy enough as well
-    const frame = rest.filter((f) => f !== pane && !(f.colour > 32 && f.colour < 58) && !panes.some((o) => o.frame === f) && wide(f.part).every(([a, b], k) => a < own[k][0] && b > own[k][1])).sort((a, b) => room(a) - room(b))[0];
+    const frame = rest.filter((f) => f !== pane && !(f.colour > 32 && f.colour < 58) && !panes.some((o) => o.frame === f) && wide(f.part).every(([a, b], k) => a < own[k][0] && b > own[k][1]) && holdsPane(f.part, pane.part)).sort((a, b) => room(a) - room(b))[0];
     if (frame) { panes.push({ pane, frame }); rest.splice(rest.indexOf(pane), 1); console.log(`${pane.element} (${pane.part}) goes into ${frame.element} (${frame.part})`); }
   }
   const see = new Set(rest.filter((p) => p.colour > 32 && p.colour < 58).map((p) => paletteOf.get(p.colour)));
@@ -1413,6 +1415,7 @@ function matched() {
   const upright = units.map((u) => { if (u.length < 2 || Math.abs(u[0].at[7]) > 0.9) return u; const back = inverse([0, 0, 0, ...u[0].at.slice(3)]); return u.map((p) => ({ ...p, at: combine(back, p.at).map((v, k) => (k < 3 ? v : Math.round(v * 1e4) / 1e4 || 0)) })); });
   const lookWith = (units) => {
     const all = { page: large, whole, camera: view.camera, toWhole, built, units, shown, rests, many };
+    if (option('--knows') || option('--keeps')) tellKnown(all);
     if (!aims.some((a) => a.length)) return placeOnPage(all);
     const near = placeOnPage({ ...all, aims, unit: SCALE });
     return near.list.length ? near : placeOnPage(all);
@@ -2112,6 +2115,15 @@ function byNextPicture(list) {
     all++; drawn.forEach((d, n) => { if (d[i] === a) right[n]++; });
   }
   return list.map((o, n) => ({ ...o, next: all ? right[n] / all : 0 })).sort((a, b) => b.next - a.next);
+}
+// For ask-step.js: the page, the camera, the model so far and the new pieces, right before the pieces are placed. --knows ends the program there, --keeps goes on, so that the page is not read twice.
+function tellKnown({ page: small, whole: large, camera, toWhole, built: before, units: own }) {
+  const file = option('--knows') ?? option('--keeps'); if (!option('--knows') && fs.existsSync(file)) return;
+  const packed = (o) => ({ w: o.w, h: o.h, cut: o.cut, labels: Buffer.from(Uint16Array.from(o.labels).buffer).toString('base64') });
+  const [l, t] = region.rect.map((v) => Math.round(v * SCALE)), look = createCanvas(large.w, large.h);
+  look.getContext('2d').drawImage(canvas, -l, -t);
+  fs.writeFileSync(file, JSON.stringify({ built: before, units: own, camera, big: toWhole(camera), page: packed(small), whole: packed(large), picture: look.toBuffer('image/png').toString('base64') }));
+  if (option('--knows')) process.exit(0);
 }
 // What practice.js compares with the model that was made by hand: the likely places, best first, and at the end why the best one was refused.
 var answer;

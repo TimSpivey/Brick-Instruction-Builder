@@ -21,6 +21,8 @@ import { canMove } from './movement.js';
 import { LAYOUT } from './step-layout.js';
 import { buildOf, isFirst, numberOf, stepName } from './public/step-name.js';
 import { canSettle, knownAhead, writeLocked } from './ahead.js';
+import { askedBefore, saidBy } from './ask-step.js';
+import { claudeOn, claudeReady } from './llm.js';
 import { lookedAt } from './settle.js';
 import { lookedFor, submodelsOf } from './submodels.js';
 import { readPages } from './step-list.js';
@@ -343,6 +345,25 @@ async function run(mine) {
     const found = knownAhead(set, booklet, step, prior) ?? [], names = (clear) => found.filter((s) => s.clear === clear).map((s) => stepName(s.step).replace(/^step /, '')), list = (l) => `${l.length > 1 ? 'steps' : 'step'} ${l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]}`, clear = names(true), pending = names(false);
     return clear.length ? ` I looked at the steps after it as well, without its pieces: ${list(clear)} ${clear.length > 1 ? 'are' : 'is'} clear${pending.length ? `, ${list(pending)} ${pending.length > 1 ? 'are' : 'is'} pending too` : ''}.` : '';
   };
+  // Claude looks at the page beside the places that fit, when the user has that switched on. The answer is '' once the step has a model, and else tells how it went.
+  const askClaude = async (booklet, step, prior, knows = null) => {
+    if (!claudeOn() || !prior) return '';
+    if (!askedBefore(set, booklet, step, prior)) {
+      const { ready, why } = await claudeReady();
+      if (!ready) return ` I could not ask Claude: ${why}`;
+      mine.note.now = { ...mine.note.now, doing: `Asking Claude about ${stepName(step)}` };
+      save(mine);
+      const { errors, late } = await program(mine, ['ask-step.js', set, booklet, String(step), ...(knows && fs.existsSync(knows) ? ['--knows', knows] : [])], 2 * mine.minutes), wrong = errors.match(/Error: (.+)/)?.[1];
+      if (wrong || late) return ` I tried to ask Claude about it, but that did not work: ${wrong ?? 'it took too long'}.`;
+    }
+    return saidBy(askedBefore(set, booklet, step, prior));
+  };
+  const byClaude = async (booklet, step) => {
+    if (!(await stepFiles(modelsOf(set, booklet))).has(step)) return false;
+    mine.note.steps.push({ booklet, step, seconds: seconds(mine.note.now.since) });
+    mine.tell(`S${stepName(step).slice(1)} of ${booklet}: settled by Claude, ${seconds(mine.note.now.since)} s`);
+    return true;
+  };
   const buildOn = async (steps) => {
     for (const { booklet, step } of steps) {
       if (mine.stopping) return user();
@@ -401,10 +422,14 @@ async function run(mine) {
         }
       }
       // The steps after it did not settle this one before, and nothing it depends on has changed. Trying again would take minutes and end the same.
-      if (!guess && !painted && files.has(step - 1) && lookedAt(set, booklet, step, files.get(step - 1))) { const more = await goOn(booklet, step, files.get(step - 1)); return mine.stopping ? user() : halt('unsure', `Several places fit, and the steps after it do not tell which is right.${more}`); }
-      const result = await program(mine, painted ? ['paint-step.js', set, booklet, String(step)] : ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : [])], mine.minutes);
+      if (!guess && !painted && files.has(step - 1) && lookedAt(set, booklet, step, files.get(step - 1))) { const said = await askClaude(booklet, step, files.get(step - 1)); if (mine.stopping) return user(); if (await byClaude(booklet, step)) continue; const more = said + await goOn(booklet, step, files.get(step - 1)); return mine.stopping ? user() : halt('unsure', `Several places fit, and the steps after it do not tell which is right.${more}`); }
+      // What it read of the page is kept for Claude, so that it is not read a second time.
+      const knows = claudeOn() && !painted && !guess && files.has(step - 1) ? path.join(os.tmpdir(), `knows-${process.pid}-${set}-${step}.json`) : null;
+      if (knows) fs.rmSync(knows, { force: true });
+      const result = await program(mine, painted ? ['paint-step.js', set, booklet, String(step)] : ['place-step.js', set, booklet, String(step), ...(guess ? ['--accept'] : []), ...(knows ? ['--keeps', knows] : [])], mine.minutes);
       const file = path.join(modelsOf(set, booklet), `step-${String(step).padStart(3, '0')}.ldr`), took = seconds(mine.note.now.since);
       await keepLog(set, booklet, step, result, took, file);
+      if (knows && fs.existsSync(file)) fs.rmSync(knows, { force: true });
       // Ended in the middle of writing: half a model is worse than none. Only a file this run began can be cut short.
       if ((result.late || mine.stopping) && !/^Wrote /m.test(result.output) && fs.existsSync(file) && fs.statSync(file).birthtimeMs >= mine.note.now.since && !fs.readFileSync(file, 'utf8').endsWith('\n')) fs.unlinkSync(file);
       if (fs.existsSync(file)) {
@@ -416,6 +441,10 @@ async function run(mine) {
       if (mine.stopping) return user();
       // The backward pass: the steps after it can tell which of its likely places is right.
       let more = '';
+      const told = result.code && !result.late && !guess && !/this picture does not show/.test(result.output) && !/^Error: (step-\d+\.ldr does not exist|Step \d+ has 0 new)/m.test(result.errors) ? await askClaude(booklet, step, files.get(step - 1), knows) : '';
+      if (knows) fs.rmSync(knows, { force: true });
+      if (mine.stopping) return user();
+      if (await byClaude(booklet, step)) continue;
       if (result.code === 2 && !guess && !/this picture does not show/.test(result.output)) {
         mine.note.now = { ...mine.note.now, doing: `Looking at the steps after ${stepName(step)} to settle it` };
         save(mine);
@@ -426,9 +455,10 @@ async function run(mine) {
           mine.tell(`S${stepName(step).slice(1)} of ${booklet}: settled by the step after it, ${seconds(mine.note.now.since)} s`);
           continue;
         }
-        more = await goOn(booklet, step, files.get(step - 1));
+        more = told + await goOn(booklet, step, files.get(step - 1));
         if (mine.stopping) return user();
       }
+      more ||= told;
       if (result.late) return halt('late', `It was not done after ${mine.minutes} minutes, so I ended it.`, result);
       const lacks = Number(result.errors.match(/^Error: step-(\d+)\.ldr does not exist yet/m)?.[1]);
       if (lacks && lacks < step - 1) return { ...halt('waits', `The part that was built apart is finished, and goes back on the model of ${stepName(lacks)} here. That one is not there yet.`), on: lacks };

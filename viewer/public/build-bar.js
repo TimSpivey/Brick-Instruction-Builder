@@ -52,6 +52,12 @@ export function createBuildBar(source) {
     $('build').disabled = done || !!busy;
     $('build').title = done ? 'Every step has a model' : busy ? `Set ${busy} is being built` : next ? `Starts at ${named(next)}. Steps that have a model stay as they are.` : 'Reads the booklets first, then builds step by step';
     $('build-bar').hidden = !running && !stopped && !problem;
+    const claude = status.claude; // an older server does not know it
+    $('build-claude').hidden = !claude || done;
+    if (claude) {
+      $('build-ask').checked = claude.on;
+      $('build-claude').title = `Sends pictures of the page and of the likely places to Claude, through your own Claude sign-in. Counts towards your Claude plan.${claude.ready ? '' : ` Not ready: ${claude.why}`}`;
+    }
     $('build-stop').hidden = $('build-following').hidden = !running;
     $('build-stop').disabled = stopping;
     // The open step's own build. Where an earlier step of it has no model, that one comes first.
@@ -95,6 +101,12 @@ export function createBuildBar(source) {
   $('build-paint').onclick = () => source.paint(status.stopped.step, status.stopped.booklet);
   $('build-start').onclick = () => source.point(stopped());
   $('build-stop').onclick = () => act('stop');
+  $('build-ask').onchange = async () => {
+    problem = '';
+    try { await source.save({ action: 'claude', on: $('build-ask').checked }); } catch (e) { problem = `That did not work: ${e.message}`; }
+    await load().catch((e) => { problem = e.message; });
+    if (!problem && status?.claude?.on && !status.claude.ready) { problem = `Claude cannot be asked yet. ${status.claude.why}`; render(); }
+  };
   $('build-next').onclick = () => {
     status.stopped = status.stops[(status.stops.indexOf(status.stopped) + 1) % status.stops.length];
     shown = key(status.stopped);

@@ -127,6 +127,13 @@ export function project([x, y, z], { around, up, flat = 0, aim, over, roll = 0 }
   const m = see(...aim), size = 1 / (1 - flat * (p[2] - m[2])), still = 1 / (1 + flat * m[2]);
   return [(p[0] - m[0]) * size + m[0] * still, (p[1] - m[1]) * size + m[1] * still, p[2]];
 }
+// The same for many points: what only depends on the camera is worked out once.
+function projector({ around, up, flat = 0, aim, over, roll = 0 }) {
+  const a = around * Math.PI / 180, e = up * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), cr = Math.cos(roll * Math.PI / 180), sr = Math.sin(roll * Math.PI / 180), deep = flat && aim;
+  const see = (x, y, z) => { if (over) { y = -y; z = -z; } const back = x * sa - z * ca; const u = x * ca + z * sa, v = back * se + y * ce, d = back * ce - y * se; return roll ? [u * cr - v * sr, u * sr + v * cr, d] : [u, v, d]; };
+  const m = deep ? see(...aim) : null, still = deep ? 1 / (1 + flat * m[2]) : 1;
+  return ([x, y, z]) => { const p = see(x, y, z); if (!deep) return p; const size = 1 / (1 - flat * (p[2] - m[2])); p[0] = (p[0] - m[0]) * size + m[0] * still; p[1] = (p[1] - m[1]) * size + m[1] * still; return p; };
+}
 // The middle of the box around the pieces: what the booklet's camera looks at.
 export function middle(pieces) {
   const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
@@ -134,7 +141,7 @@ export function middle(pieces) {
   return low.map((v, k) => (v + high[k]) / 2);
 }
 
-const corners = (pieces, camera) => pieces.flatMap(({ part, at }, i) => shape(part).triangles.map((t) => ({ v: t.v.map((p) => project(place(at, p), camera)), label: t.side ? DARK : i + 1 })));
+const corners = (pieces, camera) => { const see = projector(camera), out = []; pieces.forEach(({ part, at }, i) => { for (const t of shape(part).triangles) out.push({ v: [see(place(at, t.v[0])), see(place(at, t.v[1])), see(place(at, t.v[2]))], label: t.side ? DARK : i + 1 }); }); return out; };
 
 // Adds the scale and position that make the pieces fill `box` ([left, top, right, bottom]).
 export function fit(pieces, camera, box) {
@@ -154,17 +161,22 @@ export function layer(pieces, camera, w, h) {
   const { scale, x: ox, y: oy } = camera;
   const labels = new Uint16Array(w * h), depth = new Float32Array(w * h).fill(-Infinity);
   for (const { v, label } of corners(pieces, camera)) {
-    const [a, b, c] = v.map(([x, y, z]) => [x * scale + ox, y * scale + oy, z]);
-    const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (const p of v) { p[0] = p[0] * scale + ox; p[1] = p[1] * scale + oy; }
+    const [a, b, c] = v, area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if (Math.abs(area) < 1e-9) continue;
     const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - 0.5)), x1 = Math.min(w - 1, Math.floor(Math.max(a[0], b[0], c[0]) - 0.5));
     const y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - 0.5)), y1 = Math.min(h - 1, Math.floor(Math.max(a[1], b[1], c[1]) - 0.5));
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const px = x + 0.5, py = y + 0.5;
-      const p = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area, q = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area, r = 1 - p - q;
-      if (p < -1e-6 || q < -1e-6 || r < -1e-6) continue;
-      const z = p * a[2] + q * b[2] + r * c[2], i = y * w + x;
-      if (z > depth[i] + 1e-3) { depth[i] = z; labels[i] = label; }
+    if (x1 < x0) continue;
+    const ax = a[0], az = a[2], bx = b[0], bz = b[2], cx = c[0], cz = c[2];
+    for (let y = y0; y <= y1; y++) {
+      const py = y + 0.5, ay = a[1] - py, by = b[1] - py, cy = c[1] - py;
+      for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, p = ((bx - px) * cy - by * (cx - px)) / area; if (p < -1e-6) continue;
+        const q = ((cx - px) * ay - cy * (ax - px)) / area; if (q < -1e-6) continue;
+        const r = 1 - p - q; if (r < -1e-6) continue;
+        const z = p * az + q * bz + r * cz, i = y * w + x;
+        if (z > depth[i] + 1e-3) { depth[i] = z; labels[i] = label; }
+      }
     }
   }
   return { labels, depth };
@@ -172,9 +184,9 @@ export function layer(pieces, camera, w, h) {
 
 // The printed outlines of the pieces: 1 where a line shows, given how near each pixel of the drawing is.
 export function outlines(pieces, camera, w, h, depth) {
-  const out = new Uint16Array(w * h), { scale, x: ox, y: oy } = camera;
+  const out = new Uint16Array(w * h), { scale, x: ox, y: oy } = camera, see = projector(camera), on = (at, v) => { const p = see(place(at, v)); p[0] = p[0] * scale + ox; p[1] = p[1] * scale + oy; return p; };
   for (const { part, at } of pieces) for (const { ends, sides } of shape(part).lines) {
-    const [a, b, c, d] = [...ends, ...sides].map((v) => { const p = project(place(at, v), camera); return [p[0] * scale + ox, p[1] * scale + oy, p[2]]; });
+    const a = on(at, ends[0]), b = on(at, ends[1]), c = sides.length ? on(at, sides[0]) : undefined, d = sides.length ? on(at, sides[1]) : undefined;
     if (c) {
       const side = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
       if (side(c) * side(d) <= 0) continue;
