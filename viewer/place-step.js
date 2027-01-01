@@ -1515,7 +1515,7 @@ if (hinged) {
   });
   console.log(`A hinge swings ${hinged.swings.size} of ${built.length} pieces. As it is in the model ${(100 * o.was).toFixed()}% of the lines of the half that turns are on the page, ${o.degrees.toFixed(1)} degrees further ${(100 * o.now).toFixed()}%, any other way ${(100 * o.next).toFixed()}%; of the other half ${(100 * o.stays).toFixed()}%`);
   if (o.sure) {
-    swung = posed(built, { ...hinged, swings: o.swings }, o.degrees);
+    swung = { ...posed(built, { ...hinged, swings: o.swings }, o.degrees), told: { saved: built, swings: [...o.swings], axis: hinged.axis, degrees: o.degrees } };
     swung.saved = built;
     built = swung.model;
     before = [o.camera.around, o.camera.up, o.camera.scale / SCALE, o.camera.flat];
@@ -2123,7 +2123,7 @@ function tellKnown({ page: small, whole: large, camera, toWhole, built: before, 
   const packed = (o) => ({ w: o.w, h: o.h, cut: o.cut, labels: Buffer.from(Uint16Array.from(o.labels).buffer).toString('base64') });
   const [l, t] = region.rect.map((v) => Math.round(v * SCALE)), look = createCanvas(large.w, large.h);
   look.getContext('2d').drawImage(canvas, -l, -t);
-  fs.writeFileSync(file, JSON.stringify({ built: before, units: own, camera, big: toWhole(camera), page: packed(small), whole: packed(large), picture: look.toBuffer('image/png').toString('base64') }));
+  fs.writeFileSync(file, JSON.stringify({ built: before, units: own, swung: swung?.told ?? null, camera, big: toWhole(camera), page: packed(small), whole: packed(large), picture: look.toBuffer('image/png').toString('base64') }));
   if (option('--knows')) process.exit(0);
 }
 // What practice.js compares with the model that was made by hand: the likely places, best first, and at the end why the best one was refused.

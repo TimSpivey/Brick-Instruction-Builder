@@ -13,6 +13,8 @@ import { boxOnPage, different, nameOfUnit, picture, sameLook } from './question.
 import { stepFiles } from './placements.js';
 import { stampOf } from './report.js';
 import { place, saveAs } from './settle.js';
+import { combine } from './ldraw-shape.js';
+import { posed } from './hinge-pose.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '..');
 const PAGES = 4, ROUNDS = 5; // how many times six places are shown for a piece, and how often moved pieces are looked at again
@@ -75,7 +77,10 @@ export async function askStep(set, booklet, step, { ask, tell = () => {}, dry = 
     // Two places can look the same on the page, such as a panel with a plate behind it, upside down. The page does not tell which it is, so neither can Claude.
     const same = why ? [] : twins(list, { built: d.built, big, options: found.options });
     if (same.length) why = `two places look the same on the page for ${same[0]}`;
-    const pieces = list.flatMap((o) => o.c.pieces).map(({ part, colour, at }) => ({ part, colour, at })), result = { settled: !why, why, asked, usage, reasons: list.map((o) => ({ name: nameOfUnit(o.c.pieces), why: o.why ?? '' })), pieces, start: start.map(({ part, colour, at }) => ({ part, colour, at })), open: list.map((_, k) => k).filter((k) => !sure.has(k)).length };
+    // A hinge of the model can be turned for this page. What was placed on the half that turns goes back with it, as in place-step.js.
+    const turned = d.swung && posed(d.swung.saved, { swings: new Set(d.swung.swings), axis: d.swung.axis }, d.swung.degrees), back = list.map((o) => turned && turned.home(o.c.pieces));
+    if (!why && turned && back.some((b) => !b)) why = 'a piece holds both halves of a hinge that stands at another angle in the model';
+    const pieces = list.flatMap((o, k) => o.c.pieces.map(({ part, colour, at }) => ({ part, colour, at: back[k] ? combine(back[k], at) : at }))), result = { settled: !why, why, asked, usage, reasons: list.map((o) => ({ name: nameOfUnit(o.c.pieces), why: o.why ?? '' })), pieces, start: start.map(({ part, colour, at }) => ({ part, colour, at })), open: list.map((_, k) => k).filter((k) => !sure.has(k)).length };
     if (!dry && !why && !await saveAs(set, booklet, step, [pieces], 'Settled by Claude from the places that fit')) return { ...result, settled: false, why: 'the answer does not use all pieces' };
     return result;
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
